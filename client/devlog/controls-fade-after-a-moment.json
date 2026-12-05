@@ -1,0 +1,9 @@
+{
+	"version": "next",
+	"date": "2026-12-05",
+	"title": "Controls fade after a moment",
+	"notes": [
+		"Control hints appear when you start playing and when you switch between keyboard and controller. They fade after a few seconds.",
+		"Press H or the right shoulder button to pin the full list. Press it again to hide it."
+	]
+}
