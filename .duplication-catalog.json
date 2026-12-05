@@ -632,17 +632,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "63bda757dade5f70149a8f9fbec3b18483b4c8997241e438f9c2875ab08cc0a9",
-      "format": "gdscript",
-      "files": [
-        "client/scripts/ragged_drape.gd",
-        "client/scripts/ragged_drape.gd"
-      ],
-      "fragmentSHA256": "12501e277a5951e7d95ac5545d126da46d50cd28ce9260d2fa689fa5dcf36614",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "64c545c5f93af199e6eda37eb4e4533bb3d294cf94e29463f8376a56b992f01e",
       "format": "go",
       "files": [

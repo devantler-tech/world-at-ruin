@@ -43,10 +43,7 @@ static func mesh(source: ArrayMesh, refine: bool = false, shapes: Dictionary = {
 		_transform(arrays, offsets, frames, true)
 		for blend: Array in blends:
 			_transform(blend, offsets, frames, source.blend_shape_mode == Mesh.BLEND_SHAPE_MODE_NORMALIZED)
-		var flags := source.surface_get_format(surface) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
-		result.add_surface_from_arrays(source.surface_get_primitive_type(surface), arrays, blends, {}, flags)
-		result.surface_set_material(surface, source.surface_get_material(surface))
-		result.surface_set_name(surface, source.surface_get_name(surface))
+		_append_surface(result, source, surface, arrays, blends)
 	return result
 
 
@@ -152,11 +149,16 @@ static func waist_skin(source: ArrayMesh) -> ArrayMesh:
 						var normal_value = intact[index] if source.blend_shape_mode == Mesh.BLEND_SHAPE_MODE_NORMALIZED else intact[index] * 0.0
 						values[index] = values[index].lerp(normal_value, reveal) if slot == Mesh.ARRAY_NORMAL else lerpf(values[index], normal_value, reveal)
 				blends[hide][slot] = values
-		var flags := source.surface_get_format(surface) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
-		result.add_surface_from_arrays(source.surface_get_primitive_type(surface), arrays, blends, {}, flags)
-		result.surface_set_material(surface, source.surface_get_material(surface))
-		result.surface_set_name(surface, source.surface_get_name(surface))
+		_append_surface(result, source, surface, arrays, blends)
 	return result
+
+
+static func _append_surface(
+		result: ArrayMesh, source: ArrayMesh, surface: int, arrays: Array, blends: Array) -> void:
+	var flags := source.surface_get_format(surface) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
+	result.add_surface_from_arrays(source.surface_get_primitive_type(surface), arrays, blends, {}, flags)
+	result.surface_set_material(surface, source.surface_get_material(surface))
+	result.surface_set_name(surface, source.surface_get_name(surface))
 
 
 static func _deform(point: Vector3, refine: bool, scale: float = 0.28) -> Vector3:
