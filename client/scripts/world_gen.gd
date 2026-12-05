@@ -301,18 +301,8 @@ func surface_normal_at(x: float, z: float) -> Vector3:
 	var cell := _terrain_cell(x, z)
 	if cell.is_empty():
 		return Vector3.UP
-	var fx: float = cell[&"fx"]
-	var fz: float = cell[&"fz"]
-	var vertices := _terrain_cell_vertices(cell)
-	var v00 := vertices[0]
-	var v10 := vertices[1]
-	var v01 := vertices[2]
-	var v11 := vertices[3]
-	# Same two triangles and same clockwise front-face convention as
-	# _build_terrain/_add_tri. These operand orders point upward.
-	if fx >= fz:
-		return (v11 - v00).cross(v10 - v00).normalized()
-	return (v01 - v00).cross(v11 - v00).normalized()
+	var vertices := _terrain_triangle_vertices(cell, float(cell[&"fx"]) >= float(cell[&"fz"]))
+	return (vertices[1] - vertices[0]).cross(vertices[2] - vertices[0]).normalized()
 
 
 ## The grid cell and its exact corner heights, shared by rendered-surface queries.
@@ -334,17 +324,19 @@ func _terrain_cell(x: float, z: float) -> Dictionary:
 	}
 
 
-func _terrain_cell_vertices(cell: Dictionary) -> Array[Vector3]:
+## The selected face in the same clockwise order as _build_terrain.
+func _terrain_triangle_vertices(cell: Dictionary, right_of_diagonal: bool) -> Array[Vector3]:
 	var step := SIZE / QUADS
 	var half := SIZE / 2.0
 	var x0 := int(cell[&"ix"]) * step - half
 	var z0 := int(cell[&"iz"]) * step - half
 	var x1 := x0 + step
 	var z1 := z0 + step
-	return [
-		Vector3(x0, cell[&"h00"], z0), Vector3(x1, cell[&"h10"], z0),
-		Vector3(x0, cell[&"h01"], z1), Vector3(x1, cell[&"h11"], z1),
-	]
+	var v00 := Vector3(x0, cell[&"h00"], z0)
+	var v11 := Vector3(x1, cell[&"h11"], z1)
+	if right_of_diagonal:
+		return [v00, v11, Vector3(x1, cell[&"h10"], z0)]
+	return [v00, Vector3(x0, cell[&"h01"], z1), v11]
 
 
 func _build_terrain() -> void:
@@ -707,23 +699,16 @@ func rendered_ground_color_at(x: float, z: float) -> Color:
 			_ground_color(Vector3(x, fallback_y, z), Vector3(x, fallback_y, z)))
 	var fx: float = cell[&"fx"]
 	var fz: float = cell[&"fz"]
-	var vertices := _terrain_cell_vertices(cell)
-	var v00 := vertices[0]
-	var v10 := vertices[1]
-	var v01 := vertices[2]
-	var v11 := vertices[3]
-	if fx >= fz:
-		var centre := (v00 + v11 + v10) / 3.0
-		return (
-			_mesh_vertex_color(_ground_color(centre, v00)) * (1.0 - fx)
-			+ _mesh_vertex_color(_ground_color(centre, v10)) * (fx - fz)
-			+ _mesh_vertex_color(_ground_color(centre, v11)) * fz
-		)
-	var centre := (v00 + v01 + v11) / 3.0
+	var right_of_diagonal := fx >= fz
+	var vertices := _terrain_triangle_vertices(cell, right_of_diagonal)
+	var centre := (vertices[0] + vertices[1] + vertices[2]) / 3.0
+	var first_weight := 1.0 - (fx if right_of_diagonal else fz)
+	var second_weight := fz if right_of_diagonal else fz - fx
+	var third_weight := fx - fz if right_of_diagonal else fx
 	return (
-		_mesh_vertex_color(_ground_color(centre, v00)) * (1.0 - fz)
-		+ _mesh_vertex_color(_ground_color(centre, v11)) * fx
-		+ _mesh_vertex_color(_ground_color(centre, v01)) * (fz - fx)
+		_mesh_vertex_color(_ground_color(centre, vertices[0])) * first_weight
+		+ _mesh_vertex_color(_ground_color(centre, vertices[2])) * third_weight
+		+ _mesh_vertex_color(_ground_color(centre, vertices[1])) * second_weight
 	)
 
 
