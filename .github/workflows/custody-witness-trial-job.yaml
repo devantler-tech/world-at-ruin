@@ -1,0 +1,61 @@
+name: Custody witness trial job
+
+on:
+  workflow_call:
+    inputs:
+      confirmation:
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  verify:
+    name: Validate GitHub OIDC claims
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Admit the approved dispatch from signed main
+        env:
+          CONFIRMATION: ${{ inputs.confirmation }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [[ $GITHUB_REPOSITORY != devantler-tech/world-at-ruin ||
+            $GITHUB_EVENT_NAME != workflow_dispatch ||
+            $GITHUB_REF != refs/heads/main ||
+            $GITHUB_REF_PROTECTED != true ||
+            $GITHUB_WORKFLOW_REF != devantler-tech/world-at-ruin/.github/workflows/custody-witness-trial.yaml@refs/heads/main ||
+            $GITHUB_ACTOR != devantler ||
+            $GITHUB_ACTOR_ID != 26203420 ||
+            $GITHUB_RUN_ATTEMPT != 1 ||
+            $RUNNER_ENVIRONMENT != github-hosted ||
+            $CONFIRMATION != verify-witness-identity ||
+            ! $GITHUB_SHA =~ ^[0-9a-f]{40}$ ]]; then
+            echo 'WITNESS_GITHUB_IDENTITY=UNVERIFIED dispatch' >&2
+            exit 2
+          fi
+          if ! signed_main="$(gh api repos/devantler-tech/world-at-ruin/commits/main \
+            --jq '[.sha, .commit.verification.verified] | join(" ")')" ||
+            [[ $signed_main != "$GITHUB_SHA true" ]]; then
+            echo 'WITNESS_GITHUB_IDENTITY=UNVERIFIED signed-main' >&2
+            exit 2
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: tools/custody-witness-identity/go.mod
+          cache: false
+      - name: Verify the issued identity
+        env:
+          GOWORK: "off"
+          GOTOOLCHAIN: local
+        run: |
+          go -C tools/custody-witness-identity test -mod=readonly -count=1 ./...
+          go -C tools/custody-witness-identity run -mod=readonly .
