@@ -113,7 +113,8 @@ const HALF := WorldGen.SIZE / 2.0
 ## change, and a different one for `cinderreach` alone. The shrine's ground is
 ## inside `ashflats` and did not move at all — `region_landform_test` arm 2
 ## measures its eased core at 0.000000 mm.
-const GOLDEN_FINGERPRINT := "9cdce7d5"
+## The ordinary cave-foot talus contributes its cosmetic batch to the world hash.
+const GOLDEN_FINGERPRINT := "fff18976"
 
 
 
