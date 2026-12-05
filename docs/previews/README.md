@@ -1,10 +1,8 @@
 # Pending look-and-feel previews
 
-Every unfinished look-and-feel change ships switched off, behind a launch setting that a
-player has to turn on (product law 2). Eleven of those previews each have an open issue
-that decides whether the preview ships and removes its launch setting, and ten of them are
-waiting for a judgement of how they look. This page puts all eleven side by side, so they
-can be decided in one sitting.
+Unfinished look-and-feel changes ship switched off, behind a launch setting that a player
+has to turn on (product law 2). This page lists the previews that still use a launch
+setting. Each retirement issue tracks the decision and the checks for removing that setting.
 
 Each section names the launch setting, the issue that retires it, what the player sees
 change, the frames that already exist for it, and what that issue says is still
@@ -32,7 +30,6 @@ given, saved characters must keep their shape and equipment.
 |---|---|---|---|---|
 | [Layered outfit pickers](#layered-outfit-pickers) | `WAR_LAYERED_OUTFIT_PICKERS` | [#336](https://github.com/devantler-tech/world-at-ruin/issues/336) | 2026-07-22 | — |
 | [Walk cycle](#walk-cycle) | `WAR_WALK_CYCLE` | [#405](https://github.com/devantler-tech/world-at-ruin/issues/405) | 2026-07-27 | — |
-| [Contextual control hints](#contextual-control-hints) | `WAR_CONTEXTUAL_HINTS` | [#459](https://github.com/devantler-tech/world-at-ruin/issues/459) | 2026-07-28 | — |
 | [Cave-foot talus](#cave-foot-talus) | `WAR_CAVE_FOOT_TALUS` | [#563](https://github.com/devantler-tech/world-at-ruin/issues/563) | 2026-07-29 | — |
 | [Drifting ash](#drifting-ash) | `WAR_ASH_FIELD_DRIFT` | [#577](https://github.com/devantler-tech/world-at-ruin/issues/577) | 2026-07-29 | — |
 | [Regional foliage](#regional-foliage) | `WAR_REGION_FOLIAGE` | [#613](https://github.com/devantler-tech/world-at-ruin/issues/613) | 2026-07-29 | — |
@@ -90,30 +87,6 @@ instead of the standing pose sliding across the ground.
 
 **Decide:** flip on · iterate (name the gap) · remove. #868 says the walk and run may be
 retired together, provided each gait's evidence is recorded.
-
-## Contextual control hints
-
-**Launch setting:** `WAR_CONTEXTUAL_HINTS=1` (with `WAR_HINT_DWELL_SECONDS`, which exists
-only for testing). **Retires through:**
-[#459](https://github.com/devantler-tech/world-at-ruin/issues/459).
-
-**What the player sees change:** the list of controls along the bottom of the screen shows
-for a few seconds, then fades, and a small `[H] controls` label brings it back.
-
-| Switch off | Switch on, after the fade |
-|---|---|
-| ![The control bar along the bottom](../evidence/issue-1457-preview-judgement/contextual-hints-off.png) | ![The bar has faded; only the H controls label remains](../evidence/issue-1457-preview-judgement/contextual-hints-on.png) |
-
-[All frames and how they were taken](../evidence/issue-1457-preview-judgement/README.md#contextual-control-hints-war_contextual_hints-459)
-
-**Still unfinished, from #459:**
-
-> What is missing is a taste call, which is the maintainer's, not a measurement.
-
-> A third outcome ("leave it opt-in") is not acceptable; that is the flag debt this issue exists to prevent.
-
-**Decide:** flip on · iterate (name the gap) · remove. #459 rules out leaving it switched off,
-so an iterate answer means the named gap is closed in the same change that retires the setting.
 
 ## Cave-foot talus
 

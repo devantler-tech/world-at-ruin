@@ -25,11 +25,6 @@ extends Node
 ##
 ## Run: godot --headless --path client res://tests/hud_contextual_hints_test.tscn
 
-# The protected runner uses this test from main with the proposed HUD. Cover
-# the opt-in preview and the approved default while that change crosses main.
-const HUD_SCRIPT := preload("res://scripts/hud.gd")
-const PREVIEW_ENV := "WAR_CONTEXTUAL_HINTS"
-const DWELL_ENV := "WAR_HINT_DWELL_SECONDS"
 const SETTLE_SECONDS := 7.0
 
 ## Independent literals. Reading `InputDevice`'s own tables here would let the
@@ -44,7 +39,6 @@ const WINDOW_WIDTH := 1600
 const WINDOW_HEIGHT := 900
 
 var _failed := false
-var _has_preview := false
 
 
 func _ready() -> void:
@@ -62,27 +56,6 @@ func _ready() -> void:
 			+ "the placement assertions would be measuring the dummy window")
 		get_tree().quit(1)
 		return
-
-	var hud_script: Script = HUD_SCRIPT
-	var constants := hud_script.get_script_constant_map()
-	_has_preview = constants.has("CONTEXTUAL_HINTS_ENV")
-	_check(_has_preview == constants.has("HINT_DWELL_ENV"),
-		"the two preview settings are retired together")
-	if _failed:
-		return
-	if _has_preview:
-		_check(constants.get("CONTEXTUAL_HINTS_ENV") == PREVIEW_ENV,
-			"the preview setting matches the name published to players")
-		_check(constants.get("HINT_DWELL_ENV") == DWELL_ENV,
-			"the dwell setting matches its published name")
-		if _failed:
-			return
-		await _test_legacy_preview()
-		if _failed:
-			return
-		await _test_styling_comes_from_the_theme(false)
-		if _failed:
-			return
 
 	await _test_reveals_then_fades()
 	if _failed:
@@ -104,27 +77,6 @@ func _ready() -> void:
 		+ "a device change and the derived toggle key both bring it back, "
 		+ "and every HUD colour and size comes from UiTheme")
 	get_tree().quit(0)
-
-
-func _test_legacy_preview() -> void:
-	var hud := await _build_hud(false)
-	_check(hud.hints_visible(), "the legacy default shows the full control set")
-	_check(hud.hint_text() == InputDevice.hint_line(InputDevice.KEYBOARD),
-		"the legacy default carries the full keyboard control set")
-	_check(hud.get("_hint_affordance") == null, "the legacy default has no toggle label")
-	_advance_hint_tween(hud, SETTLE_SECONDS)
-	_check(hud.hints_visible(), "the legacy default stays visible after the dwell")
-	await _press_key(KEY_H)
-	await _press_key(KEY_H)
-	_check(hud.hints_visible(), "two toggles leave the legacy default visible")
-	await _drop_hud(hud)
-	if _failed:
-		return
-
-	var short_dwell := await _build_hud(true, "0.12")
-	_advance_hint_tween(short_dwell, 1.0)
-	_check(not short_dwell.hints_visible(), "the legacy preview honors its dwell override")
-	await _drop_hud(short_dwell)
 
 
 # --- 1. reveal, then give the frame back ------------------------------------
@@ -247,8 +199,8 @@ func _test_toggle_pins_against_the_fade() -> void:
 ## #270 authored the palette; #271's other half is the HUD actually using it.
 ## Asserted on the built labels rather than by reading the source, so a second
 ## hard-coded copy of the same colours would still fail once either drifts.
-func _test_styling_comes_from_the_theme(preview_enabled := true) -> void:
-	var hud := await _build_hud(preview_enabled)
+func _test_styling_comes_from_the_theme() -> void:
+	var hud := await _build_hud()
 
 	var hints := hud.get("_hints") as Label
 	_check(hints.get_theme_color("font_color") == UiTheme.BONE_DIM,
@@ -273,14 +225,7 @@ func _test_styling_comes_from_the_theme(preview_enabled := true) -> void:
 
 # --- helpers ----------------------------------------------------------------
 
-func _build_hud(preview_enabled := true, dwell := "") -> Hud:
-	if _has_preview:
-		OS.set_environment(PREVIEW_ENV, "1" if preview_enabled else "")
-		OS.set_environment(DWELL_ENV, dwell)
-	else:
-		# Stale launch settings must leave the approved default and dwell intact.
-		OS.set_environment(PREVIEW_ENV, "0")
-		OS.set_environment(DWELL_ENV, "0")
+func _build_hud() -> Hud:
 	var hud := Hud.new()
 	add_child(hud)
 	await get_tree().process_frame

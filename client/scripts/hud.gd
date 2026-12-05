@@ -4,20 +4,7 @@ extends CanvasLayer
 ## and the F1 dev log — the panel the owner opens to watch development
 ## progress by playing.
 
-## Opt-in: contextual control hints (#271). Default-off, so the shipped build is
-## unchanged until this is proven by eye.
-##
-## OFF — the bar lists every verb along the bottom of every frame, forever.
-## ON  — the bar reveals, dwells, and fades, giving the composition back to the
-##       world; a device change reveals it again (the bindings just changed
-##       under the player), and a permanent one-token affordance names the key
-##       that brings it back for good.
-const CONTEXTUAL_HINTS_ENV := "WAR_CONTEXTUAL_HINTS"
-
-## How long the full set stays up before fading. Long enough to read eight short
-## verbs without hurrying; tests shorten it through `WAR_HINT_DWELL_SECONDS`
-## rather than simulating the timing, so the real tween is what gets exercised.
-const HINT_DWELL_ENV := "WAR_HINT_DWELL_SECONDS"
+## Give the player time to read the full control set before it fades.
 const HINT_DWELL_SECONDS := 6.0
 
 ## Slow enough to read as the HUD stepping back rather than a draw glitch.
@@ -43,15 +30,12 @@ const TOAST_HEIGHT := 120.0
 var _toast: Label
 var _prompt: Label
 var _hints: Label
-## Only built in contextual mode: with the full set permanently on screen there
-## is nothing for an affordance to reveal.
 var _hint_affordance: Label
 var _devlog_panel: PanelContainer
 var _devlog_label: RichTextLabel
 var _toast_tween: Tween
 var _hints_tween: Tween
 var _device: InputDevice
-var _contextual_hints := false
 ## Built only when Main opens an explicitly configured private server trial.
 var _zone_trial: Label
 ## Set by the player through `toggle_hints`: the bar stays up until they say
@@ -63,7 +47,6 @@ func _ready() -> void:
 	# exists before reading it: HUD and Player are siblings and this must not
 	# depend on which of them reaches _ready first. The call is idempotent.
 	Player.ensure_input_actions()
-	_contextual_hints = OS.get_environment(CONTEXTUAL_HINTS_ENV) == "1"
 	_device = InputDevice.new()
 	_device.name = "InputDevice"
 	_device.device_changed.connect(_on_device_changed)
@@ -94,10 +77,7 @@ func _on_device_changed(device: int) -> void:
 	reveal_hints()
 
 func _unhandled_input(event: InputEvent) -> void:
-	# Gated on the flag, not just on `toggle_hints()`'s own guard: consuming the
-	# event in a build that then does nothing with it would be a change to the
-	# default path, and the whole point of default-off is that there is none.
-	if _contextual_hints and event.is_action_pressed("toggle_hints"):
+	if event.is_action_pressed("toggle_hints"):
 		toggle_hints()
 		get_viewport().set_input_as_handled()
 		return
@@ -162,8 +142,6 @@ func _build_hints() -> void:
 	_hints.position.y -= 46
 	add_child(_hints)
 
-	if not _contextual_hints:
-		return
 	_build_hint_affordance()
 	reveal_hints()
 
@@ -200,11 +178,9 @@ func _affordance_text(device: int) -> String:
 	return "" if label == "" else "[%s] controls" % label
 
 
-## Show the full set, then let it fade. A no-op on the permanent bar, which is
-## already opaque and has no tween to restart, and on a pinned one, which the
-## player has asked to keep.
+## Show the full set. A pinned bar stays visible until the player hides it.
 func reveal_hints() -> void:
-	if _hints == null or not _contextual_hints:
+	if _hints == null:
 		return
 	if _hints_tween and _hints_tween.is_valid():
 		_hints_tween.kill()
@@ -212,28 +188,18 @@ func reveal_hints() -> void:
 	if _hints_pinned:
 		return
 	_hints_tween = create_tween()
-	_hints_tween.tween_interval(_hint_dwell_seconds())
+	_hints_tween.tween_interval(HINT_DWELL_SECONDS)
 	_hints_tween.tween_property(_hints, "modulate:a", 0.0, HINT_FADE_SECONDS)
 
 
-## Pin the full set up, or put it away. Inert on the permanent bar: there the
-## set is already the frame's baseline and hiding it would be a change the
-## player never opted into.
+## Pin the full set up, or put it away.
 func toggle_hints() -> void:
-	if not _contextual_hints or _hints == null:
+	if _hints == null:
 		return
 	_hints_pinned = not _hints_pinned
 	if _hints_tween and _hints_tween.is_valid():
 		_hints_tween.kill()
 	_hints.modulate.a = 1.0 if _hints_pinned else 0.0
-
-
-## Clamped at zero: `is_valid_float()` accepts "-5", and a negative interval is
-## not a shorter dwell but an undefined one. A malformed value falls back to the
-## shipped dwell rather than to no dwell at all.
-func _hint_dwell_seconds() -> float:
-	var raw := OS.get_environment(HINT_DWELL_ENV)
-	return maxf(0.0, float(raw)) if raw.is_valid_float() else HINT_DWELL_SECONDS
 
 
 ## Read-only inspection of the hint bar, for the regression test.
