@@ -33,6 +33,12 @@ type witnessDiscovery struct {
 	key     string
 }
 
+type witnessDiscoveryResponse struct {
+	keysPath   string
+	metadata   []byte
+	publicKeys []byte
+}
+
 func newWitnessDiscovery(fixture *nativeFixture) *witnessDiscovery {
 	fixture.t.Helper()
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -86,7 +92,11 @@ func (d *witnessDiscovery) write(path string, contents []byte, mode os.FileMode)
 
 func (d *witnessDiscovery) start(name string, issuer nativeIssuer, endpoint, expectedIssuer string) *ownedProcess {
 	d.fixture.t.Helper()
-	config := filepath.Join(d.fixture.dir, name+"-discovery.conf")
+	dir := filepath.Join(d.fixture.dir, name+"-discovery")
+	if err := os.Mkdir(dir, 0700); err != nil {
+		d.fixture.t.Fatal(err)
+	}
+	const configName = "provider.conf"
 	body := fmt.Sprintf(`log_level = "error"
 domains = ["127.0.0.1"]
 jwt_issuer = %q
@@ -101,11 +111,13 @@ server_api {
 }
 `, expectedIssuer, endpoint+"/keys", strings.TrimPrefix(endpoint, "https://"),
 		d.cert, d.key, "unix://"+filepath.Join(issuer.private, "server", "api.sock"))
-	d.write(config, []byte(body), 0600)
-	return d.fixture.start(exec.CommandContext(d.fixture.ctx, "/opt/spire/bin/oidc-discovery-provider", "-config", config))
+	d.write(filepath.Join(dir, configName), []byte(body), 0600)
+	cmd := exec.CommandContext(d.fixture.ctx, "/opt/spire/bin/oidc-discovery-provider", "-config", configName)
+	cmd.Dir = dir
+	return d.fixture.start(cmd)
 }
 
-func (d *witnessDiscovery) fetch(name, endpoint, expectedIssuer string) (string, []byte) {
+func (d *witnessDiscovery) fetch(name, endpoint, expectedIssuer string) witnessDiscoveryResponse {
 	d.fixture.t.Helper()
 	ctx, cancel := context.WithTimeout(d.fixture.ctx, 12*time.Second)
 	defer cancel()
@@ -141,7 +153,7 @@ func (d *witnessDiscovery) fetch(name, endpoint, expectedIssuer string) (string,
 	}
 	publicBundle := filepath.Join(d.fixture.dir, name+"-witness-jwks.json")
 	d.write(publicBundle, publicKeys, 0644)
-	return publicBundle, metadata
+	return witnessDiscoveryResponse{keysPath: publicBundle, metadata: metadata, publicKeys: publicKeys}
 }
 
 func (d *witnessDiscovery) get(ctx context.Context, endpoint string) ([]byte, error) {

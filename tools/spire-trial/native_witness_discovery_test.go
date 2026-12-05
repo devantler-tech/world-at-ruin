@@ -13,11 +13,8 @@ import (
 var witnessR2Issuer = flag.String("war-witness-r2-issuer", "", "issuer for an explicit public witness artifact")
 
 func TestNativeSPIREWitnessDiscovery(t *testing.T) {
-	const (
-		primaryURL   = "https://127.0.0.1:18543"
-		alternateURL = "https://127.0.0.1:18544"
-	)
-	issuer := primaryURL
+	const alternateURL = "https://127.0.0.1:18544"
+	issuer := witnessPrimaryDiscoveryURL
 	if *witnessR2Issuer != "" {
 		if !witnessR2IssuerPattern.MatchString(*witnessR2Issuer) {
 			t.Fatal("invalid public witness issuer")
@@ -28,10 +25,10 @@ func TestNativeSPIREWitnessDiscovery(t *testing.T) {
 	primary := fixture.startJWTIssuer("witness-primary", 18443, issuer)
 	alternate := fixture.startJWTIssuer("witness-alternate", 18444, issuer)
 	discovery := newWitnessDiscovery(fixture)
-	primaryProvider := discovery.start("primary", primary, primaryURL, issuer)
+	primaryProvider := discovery.start("primary", primary, witnessPrimaryDiscoveryURL, issuer)
 	alternateProvider := discovery.start("alternate", alternate, alternateURL, issuer)
-	primaryKeys, primaryMetadata := discovery.fetch("primary", primaryURL, issuer)
-	alternateKeys, _ := discovery.fetch("alternate", alternateURL, issuer)
+	primaryDiscovery := discovery.fetch("primary", witnessPrimaryDiscoveryURL, issuer)
+	alternateDiscovery := discovery.fetch("alternate", alternateURL, issuer)
 
 	custodian := fixture.startWorker("custodian", primary)
 	alternateCustodian := fixture.startWorker("custodian", alternate)
@@ -44,11 +41,7 @@ func TestNativeSPIREWitnessDiscovery(t *testing.T) {
 
 	var export []byte
 	if !t.Failed() && *witnessR2Issuer != "" {
-		metadata, err := witnessPublicDiscovery(primaryMetadata, primaryURL+"/keys", issuer)
-		if err != nil {
-			t.Fatal(err)
-		}
-		jwks, err := os.ReadFile(primaryKeys)
+		metadata, err := witnessPublicDiscovery(primaryDiscovery.metadata, issuer)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -57,7 +50,7 @@ func TestNativeSPIREWitnessDiscovery(t *testing.T) {
 		export, err = json.Marshal(struct {
 			Discovery json.RawMessage `json:"discovery"`
 			JWKS      json.RawMessage `json:"jwks"`
-		}{metadata, jwks})
+		}{metadata, primaryDiscovery.publicKeys})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -70,15 +63,15 @@ func TestNativeSPIREWitnessDiscovery(t *testing.T) {
 		credential string
 		refusal    string
 	}{
-		{name: "custodian and primary keys", worker: custodian, keys: primaryKeys},
-		{name: "alternate custodian and alternate keys", worker: alternateCustodian, keys: alternateKeys},
+		{name: "custodian and primary keys", worker: custodian, keys: primaryDiscovery.keysPath},
+		{name: "alternate custodian and alternate keys", worker: alternateCustodian, keys: alternateDiscovery.keysPath},
 		{
 			name:   "same custodian and issuer spelling with an untrusted signer",
-			worker: alternateCustodian, keys: primaryKeys, refusal: "JWTVerification",
+			worker: alternateCustodian, keys: primaryDiscovery.keysPath, refusal: "JWTVerification",
 		},
-		{name: "wrong workload", worker: supervisor, keys: primaryKeys, refusal: "JWTPrincipal"},
+		{name: "wrong workload", worker: supervisor, keys: primaryDiscovery.keysPath, refusal: "JWTPrincipal"},
 		{
-			name: "wrong audience", worker: custodian, keys: primaryKeys,
+			name: "wrong audience", worker: custodian, keys: primaryDiscovery.keysPath,
 			credential: "wrong-audience", refusal: "JWTVerification",
 		},
 	} {
@@ -92,7 +85,7 @@ func TestNativeSPIREWitnessDiscovery(t *testing.T) {
 
 	fixture.stop(primaryProvider)
 	fixture.stop(alternateProvider)
-	discovery.requireRetired(primaryURL)
+	discovery.requireRetired(witnessPrimaryDiscoveryURL)
 	discovery.requireRetired(alternateURL)
 	fixture.close()
 	if _, err := os.Stat(fixture.dir); !os.IsNotExist(err) {

@@ -9,11 +9,13 @@ import (
 	"testing"
 )
 
+const witnessPrimaryDiscoveryURL = "https://127.0.0.1:18543"
+
 // The protected caller obtains the exact issuer from the dedicated bucket's
 // managed domain. The fixture accepts only the root of an R2 development URL.
 var witnessR2IssuerPattern = regexp.MustCompile(`^https://pub-[0-9a-f]{32}\.r2\.dev$`)
 
-func witnessPublicDiscovery(body []byte, localKeys, issuer string) (json.RawMessage, error) {
+func witnessPublicDiscovery(body []byte, issuer string) (json.RawMessage, error) {
 	var document struct {
 		Issuer        string   `json:"issuer"`
 		JWKS          string   `json:"jwks_uri"`
@@ -24,7 +26,7 @@ func witnessPublicDiscovery(body []byte, localKeys, issuer string) (json.RawMess
 	}
 	if !witnessR2IssuerPattern.MatchString(issuer) ||
 		json.Unmarshal(body, &document) != nil ||
-		document.Issuer != issuer || document.JWKS != localKeys || document.Authorization != "" ||
+		document.Issuer != issuer || document.JWKS != witnessPrimaryDiscoveryURL+"/keys" || document.Authorization != "" ||
 		!slices.Equal(document.ResponseTypes, []string{"id_token"}) ||
 		!slices.Equal(document.SubjectTypes, []string{"public"}) ||
 		!slices.Equal(document.Algorithms, []string{"RS256", "ES256", "ES384"}) {
@@ -36,9 +38,8 @@ func witnessPublicDiscovery(body []byte, localKeys, issuer string) (json.RawMess
 
 func TestWitnessPublicDiscoveryUsesOnlyTheBoundIssuerAndKeysURL(t *testing.T) {
 	const issuer = "https://pub-0123456789abcdef0123456789abcdef.r2.dev"
-	const localKeys = "https://127.0.0.1:18543/keys"
 	document := map[string]any{
-		"issuer": issuer, "jwks_uri": localKeys, "authorization_endpoint": "",
+		"issuer": issuer, "jwks_uri": witnessPrimaryDiscoveryURL + "/keys", "authorization_endpoint": "",
 		"response_types_supported": []string{"id_token"}, "subject_types_supported": []string{"public"},
 		"id_token_signing_alg_values_supported": []string{"RS256", "ES256", "ES384"},
 		"local_diagnostics":                     "private fixture metadata",
@@ -47,7 +48,7 @@ func TestWitnessPublicDiscoveryUsesOnlyTheBoundIssuerAndKeysURL(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	exported, err := witnessPublicDiscovery(source, localKeys, issuer)
+	exported, err := witnessPublicDiscovery(source, issuer)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +68,7 @@ func TestWitnessPublicDiscoveryUsesOnlyTheBoundIssuerAndKeysURL(t *testing.T) {
 		issuer + ".example.invalid",
 		"https://unrelated.r2.dev",
 	} {
-		if got, err := witnessPublicDiscovery(source, localKeys, invalid); err == nil || len(got) != 0 {
+		if got, err := witnessPublicDiscovery(source, invalid); err == nil || len(got) != 0 {
 			t.Fatal("export accepted a different publication origin")
 		}
 	}
@@ -82,7 +83,7 @@ func TestWitnessPublicDiscoveryUsesOnlyTheBoundIssuerAndKeysURL(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got, err := witnessPublicDiscovery(source, localKeys, issuer); err == nil || len(got) != 0 {
+		if got, err := witnessPublicDiscovery(source, issuer); err == nil || len(got) != 0 {
 			t.Errorf("export accepted unexpected %s", field)
 		}
 		document[field] = original
