@@ -105,7 +105,7 @@ server_api {
 	return d.fixture.start(exec.CommandContext(d.fixture.ctx, "/opt/spire/bin/oidc-discovery-provider", "-config", config))
 }
 
-func (d *witnessDiscovery) fetch(name, endpoint, expectedIssuer string) string {
+func (d *witnessDiscovery) fetch(name, endpoint, expectedIssuer string) (string, []byte) {
 	d.fixture.t.Helper()
 	ctx, cancel := context.WithTimeout(d.fixture.ctx, 12*time.Second)
 	defer cancel()
@@ -114,6 +114,7 @@ func (d *witnessDiscovery) fetch(name, endpoint, expectedIssuer string) string {
 		JWKS   string `json:"jwks_uri"`
 	}
 	metadataURL := endpoint + "/.well-known/openid-configuration"
+	var metadata []byte
 	for {
 		data, err := d.get(ctx, metadataURL)
 		if err == nil {
@@ -121,6 +122,7 @@ func (d *witnessDiscovery) fetch(name, endpoint, expectedIssuer string) string {
 				document.JWKS != endpoint+"/keys" {
 				d.fixture.t.Fatal("discovery advertised an unexpected issuer or JWKS URL")
 			}
+			metadata = data
 			break
 		}
 		select {
@@ -139,7 +141,7 @@ func (d *witnessDiscovery) fetch(name, endpoint, expectedIssuer string) string {
 	}
 	publicBundle := filepath.Join(d.fixture.dir, name+"-witness-jwks.json")
 	d.write(publicBundle, publicKeys, 0644)
-	return publicBundle
+	return publicBundle, metadata
 }
 
 func (d *witnessDiscovery) get(ctx context.Context, endpoint string) ([]byte, error) {
