@@ -64,3 +64,10 @@ updates:
       # devantler-tech actions/workflows are our own code — bump now, no cooldown.
       exclude:
         - "devantler-tech/*"
+    groups:
+      devantler-tech-actions:
+        patterns:
+          - "devantler-tech/*"
+        update-types:
+          - minor
+          - patch
