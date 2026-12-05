@@ -463,11 +463,10 @@ settled into terrain over centuries and for cave interiors that are composed rat
 Diablo IV's **Fractured Peaks** for weathered worked stone.
 
 **Current implementation.** The cave hull and entrance boulders inherit the local ground region at
-their contact seam. `WAR_CAVE_FOOT_TALUS=1` additionally derives a deterministic, render-only rubble
-skirt from the sky-exposed `TerrainContact` triangles, drops it onto the supplied ground and leaves
-the mouth corridor clear. It remains a default-off taste preview pending #563. The massif still
-lacks the target's planar fractures, and the seam still lacks drifted ash, dirt buildup and
-returning vegetation.
+their contact seam. The cave derives a deterministic, render-only rubble skirt from the sky-exposed
+`TerrainContact` triangles, places it on the ground and leaves the mouth corridor clear. The massif
+still needs planar fractures. Drifted ash, dirt buildup and returning vegetation remain future work
+at the seam. [Cave-foot frame comparison](../evidence/issue-558-cave-foot-talus/README.md)
 
 ### Characters, clothing and equipment (#222, #224, #228)
 

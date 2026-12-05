@@ -30,7 +30,6 @@ given, saved characters must keep their shape and equipment.
 |---|---|---|---|---|
 | [Layered outfit pickers](#layered-outfit-pickers) | `WAR_LAYERED_OUTFIT_PICKERS` | [#336](https://github.com/devantler-tech/world-at-ruin/issues/336) | 2026-07-22 | — |
 | [Walk cycle](#walk-cycle) | `WAR_WALK_CYCLE` | [#405](https://github.com/devantler-tech/world-at-ruin/issues/405) | 2026-07-27 | — |
-| [Cave-foot talus](#cave-foot-talus) | `WAR_CAVE_FOOT_TALUS` | [#563](https://github.com/devantler-tech/world-at-ruin/issues/563) | 2026-07-29 | — |
 | [Drifting ash](#drifting-ash) | `WAR_ASH_FIELD_DRIFT` | [#577](https://github.com/devantler-tech/world-at-ruin/issues/577) | 2026-07-29 | — |
 | [Regional foliage](#regional-foliage) | `WAR_REGION_FOLIAGE` | [#613](https://github.com/devantler-tech/world-at-ruin/issues/613) | 2026-07-29 | — |
 | [Run cycle](#run-cycle) | `WAR_RUN_CYCLE` | [#868](https://github.com/devantler-tech/world-at-ruin/issues/868) | 2026-09-23 | — |
@@ -87,26 +86,6 @@ instead of the standing pose sliding across the ground.
 
 **Decide:** flip on · iterate (name the gap) · remove. #868 says the walk and run may be
 retired together, provided each gait's evidence is recorded.
-
-## Cave-foot talus
-
-**Launch setting:** `WAR_CAVE_FOOT_TALUS=1`. **Retires through:**
-[#563](https://github.com/devantler-tech/world-at-ruin/issues/563).
-
-**What the player sees change:** small heaps of broken stone gather where the starter
-cave's entrance slabs meet the ground, instead of a hard line between slab and ground.
-
-| Switch off | Switch on |
-|---|---|
-| ![Bare cave foot](../evidence/issue-558-cave-foot-talus/cave-mouth-off.png) | ![Talus at the cave foot](../evidence/issue-558-cave-foot-talus/cave-mouth-on.png) |
-
-[Cave-foot evidence and measurements](../evidence/issue-558-cave-foot-talus/README.md)
-
-**Still unfinished, from #563:**
-
-> Record the maintainer taste decision against the named cave-blending reference target.
-
-**Decide:** flip on · iterate (name the gap) · remove.
 
 ## Drifting ash
 
