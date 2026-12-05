@@ -1,10 +1,10 @@
 # Cave-foot talus (#558)
 
-Fixed-vantage evidence for the default-off `WAR_CAVE_FOOT_TALUS` treatment.
-These are raw, ungraded 1600×900 frames from the shipping world, held to the
-committed `cave-mouth` camera in `client/tools/frame_capture.gd`.
+Fixed-vantage evidence from the original cave-foot talus preview. These are
+raw, ungraded 1600×900 frames from the game world, held to the committed
+`cave-mouth` camera in `client/tools/frame_capture.gd`.
 
-| Flag off | `WAR_CAVE_FOOT_TALUS=1` |
+| Bare cave foot | Cave foot with talus |
 |---|---|
 | ![Bare cave foot](cave-mouth-off.png) | ![Talus at the cave foot](cave-mouth-on.png) |
 
@@ -43,8 +43,9 @@ approach and view into the torch-lit bore remain unchanged.
 
 This is only the loose-stone layer. The generated massif still reads smoother
 and more curved than the target's planar broken rock, and neither frame gains
-drifted ash, dirt buildup or returning vegetation at the seam. The treatment
-therefore remains default-off pending the taste decision tracked by #563.
+drifted ash, dirt buildup or returning vegetation at the seam. The
+[recorded preview decision](https://github.com/devantler-tech/world-at-ruin/issues/1456#issuecomment-6892765031)
+approved the talus treatment for ordinary play.
 
 ## Originality
 
@@ -62,6 +63,5 @@ therefore remains default-off pending the taste decision tracked by #563.
   generated `FoliageArt` rubble mesh/material only. The two tracked PNGs are
   first-party captures bound in `docs/first-party-captures.sha256`.
 - **Remaining similarity risk:** low at the individual talus-layer level because
-  fallen rock at a rock foot is generic; the complete cave composition still
-  requires the normal human taste and originality review before the flag is
-  retired.
+  fallen rock at the foot of a formation is generic. The complete cave
+  composition remains subject to human taste and originality review.

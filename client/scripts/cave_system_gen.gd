@@ -1042,8 +1042,7 @@ func rebuild(terrain_h: Callable = func(_x: float, _z: float) -> float: return 0
 		contact_mi.mesh = contact_mesh
 		add_child(contact_mi)
 		_built.append(contact_mi)
-		if OS.get_environment("WAR_CAVE_FOOT_TALUS") == "1":
-			_build_cave_foot_talus(contact_mesh, terrain_h, lay[&"mouth"] as Vector3)
+		_build_cave_foot_talus(contact_mesh, terrain_h, lay[&"mouth"] as Vector3)
 	var body := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
 	var trimesh := mesh.create_trimesh_shape() as ConcavePolygonShape3D

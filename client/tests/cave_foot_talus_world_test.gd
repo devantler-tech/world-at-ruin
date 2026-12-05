@@ -1,11 +1,8 @@
 extends Node
-## Shipping-path regression for #558. The placement library is insufficient on
-## its own: the real CaveSystemGen rebuild must keep talus default-off and render
-## the opted-in treatment as one cosmetic MultiMesh batch.
+## The ordinary cave build renders talus as one cosmetic MultiMesh batch.
 ##
 ## Run: godot --headless --path client res://tests/cave_foot_talus_world_test.tscn
 
-const FLAG_ENV := "WAR_CAVE_FOOT_TALUS"
 const SEED := 42
 const MAX_PLACEMENTS := 72
 
@@ -14,36 +11,21 @@ func _ready() -> void:
 	var flat_ground := CaveTestSupport.flat_ground
 	var material := CaveTestSupport.flat_material
 
-	OS.unset_environment(FLAG_ENV)
-	var off := _build_cave(flat_ground, material)
-	if off.get_node_or_null("CaveFootTalus") != null:
-		_fail("the default-off rebuild rendered cave-foot talus")
-		return
+	var cave := _build_cave(flat_ground, material)
 	var baseline := CaveSystemGen.build_geometry(SEED)
-	if _rock_fingerprint(off) != CaveSystemGen.fingerprint(baseline[&"mesh"]):
-		_fail("the off state moved the cave rock/collision geometry")
-		return
-
-	OS.set_environment(FLAG_ENV, "true")
-	var malformed := _build_cave(flat_ground, material)
-	if malformed.get_node_or_null("CaveFootTalus") != null:
-		_fail("a malformed flag value enabled the treatment")
-		return
-
-	OS.set_environment(FLAG_ENV, "1")
-	var on := _build_cave(flat_ground, material)
-	var batches := _named_batches(on)
+	var rock_fingerprint := CaveSystemGen.fingerprint(baseline[&"mesh"])
+	var batches := _named_batches(cave)
 	if batches.size() != 1:
-		_fail("the on state rendered %d CaveFootTalus batches, expected exactly one" %
+		_fail("an ordinary build rendered %d CaveFootTalus batches, expected exactly one" %
 			batches.size())
 		return
 	var batch := batches[0]
 	if batch.multimesh == null or batch.multimesh.mesh == null:
-		_fail("the on-state batch has no MultiMesh geometry")
+		_fail("the batch has no MultiMesh geometry")
 		return
 	if batch.multimesh.instance_count <= 0 \
 			or batch.multimesh.instance_count > MAX_PLACEMENTS:
-		_fail("the on-state batch has %d instances, outside 1..%d" %
+		_fail("the batch has %d instances, outside 1..%d" %
 			[batch.multimesh.instance_count, MAX_PLACEMENTS])
 		return
 	if _mesh_fingerprint(batch.multimesh.mesh) \
@@ -59,19 +41,25 @@ func _ready() -> void:
 		if child is CollisionObject3D or child is CollisionShape3D:
 			_fail("the cosmetic talus batch gained collision")
 			return
-	if _rock_fingerprint(on) != _rock_fingerprint(off):
-		_fail("enabling cosmetic talus changed the cave rock/collision geometry")
+	if _rock_fingerprint(cave) != rock_fingerprint:
+		_fail("cosmetic talus changed the cave rock/collision geometry")
 		return
 
 	var instance_count: int = batch.multimesh.instance_count
-	OS.unset_environment(FLAG_ENV)
-	on.rebuild(flat_ground, material)
-	if on.get_node_or_null("CaveFootTalus") != null:
-		_fail("rebuilding with the flag off retained the old talus batch")
+	var batch_id := batch.get_instance_id()
+	cave.rebuild(flat_ground, material)
+	batches = _named_batches(cave)
+	if batches.size() != 1 or batches[0].get_instance_id() == batch_id:
+		_fail("rebuild did not replace the talus with one batch")
+		return
+	if batches[0].multimesh == null or batches[0].multimesh.instance_count != instance_count:
+		_fail("rebuild changed the talus count")
+		return
+	if _rock_fingerprint(cave) != rock_fingerprint:
+		_fail("rebuild changed the cave rock/collision geometry")
 		return
 
-	OS.unset_environment(FLAG_ENV)
-	print("TEST PASS: cave-foot talus world — default off, malformed off, opted-in %d stones in one textured cosmetic MultiMesh; rebuild removes it; rock geometry unchanged" %
+	print("TEST PASS: cave-foot talus world — %d stones in one cosmetic batch; rebuild preserves cave geometry" %
 		instance_count)
 	get_tree().quit(0)
 
@@ -112,7 +100,6 @@ func _mesh_fingerprint(mesh: Mesh) -> String:
 
 
 func _fail(message: String) -> void:
-	OS.unset_environment(FLAG_ENV)
 	push_error(message)
 	print("TEST FAIL: cave-foot talus world — %s" % message)
 	get_tree().quit(1)
