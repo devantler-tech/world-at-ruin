@@ -1650,6 +1650,11 @@ jobs:
           tags: world-at-ruin-spire-native:ci
       - name: Prove native issuance, exact roles and owned cleanup
         run: bash tools/smoke-spire-native.sh world-at-ruin-spire-native:ci --experimental
+      - name: Validate the public witness artifact from the isolated fixture
+        run: |
+          bash tools/spire-witness-export.test.sh
+          bash tools/smoke-spire-native.sh world-at-ruin-spire-native:ci --experimental \
+            --witness-public-export https://pub-0123456789abcdef0123456789abcdef.r2.dev >/dev/null
 
   owned-child-native:
     name: Owned child native (${{ matrix.arch }})
