@@ -31,6 +31,8 @@ case "$1 $2" in
       echo '--- PASS: TestNativeSPIREAttestedRoles (0.1s)'; echo 'SPIRE NATIVE PASS: fixture'
       if [[ $HARNESS_FAILURE != missing-claim ]]; then echo '--- PASS: TestNativeSPIREPrivateClaim (0.1s)'; fi
       if [[ $HARNESS_FAILURE != missing-claim-verdict ]]; then echo 'SPIRE CLAIM NATIVE PASS: fixture'; fi
+      if [[ $HARNESS_FAILURE != missing-witness ]]; then echo '--- PASS: TestNativeSPIREWitnessDiscovery (0.1s)'; fi
+      if [[ $HARNESS_FAILURE != missing-witness-verdict ]]; then echo 'SPIRE WITNESS NATIVE PASS: fixture'; fi
     else
       echo '--- PASS: TestNativeOwnedChild (0.1s)'; echo 'OWNED CHILD NATIVE PASS: fixture'
       if [[ $HARNESS_FAILURE != missing ]]; then echo '--- PASS: TestNativeOwnedRetirement (0.1s)'; fi
@@ -68,7 +70,7 @@ for kind in spire owned-child; do
   grep -Fq 'container ls --all --filter id=fixture-owned-id' "$HARNESS_RECORD"
 done
 export HARNESS_KIND=spire
-for failure in missing-claim missing-claim-verdict; do
+for failure in missing-claim missing-claim-verdict missing-witness missing-witness-verdict; do
   export HARNESS_FAILURE=$failure
   if bash "$root/tools/smoke-native-private-server.sh" spire fixture --experimental >"$scratch/result" 2>&1; then
     echo "TEST FAIL -- SPIRE wrapper accepted $failure" >&2

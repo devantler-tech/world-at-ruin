@@ -187,6 +187,16 @@ func (f *nativeFixture) close() {
 // requires each worker's own exact SVID fetch.
 func (f *nativeFixture) startIssuer(name string, port int) nativeIssuer {
 	f.t.Helper()
+	return f.startFixtureIssuer(name, port, "")
+}
+
+func (f *nativeFixture) startJWTIssuer(name string, port int, issuerURL string) nativeIssuer {
+	f.t.Helper()
+	return f.startFixtureIssuer(name, port, issuerURL)
+}
+
+func (f *nativeFixture) startFixtureIssuer(name string, port int, issuerURL string) nativeIssuer {
+	f.t.Helper()
 	var entries []spire.Entry
 	for _, role := range []string{"supervisor", "custodian", "child", "zone", "wrong-zone", "claims", "URI-only-claims", "wrong-claims"} {
 		entry := spire.Entry{ID: roleID(role).String(), UID: roleUID(role)}
@@ -215,7 +225,12 @@ func (f *nativeFixture) startIssuer(name string, port int) nativeIssuer {
 			return p.joined
 		}
 	}
-	issuer := spire.Start(f.t, f.ctx, f.dir, name, port, entries, spire.Runner{Launch: launch, Admin: runCLI})
+	runner := spire.Runner{Launch: launch, Admin: runCLI}
+	if issuerURL != "" {
+		issuer := spire.StartJWT(f.t, f.ctx, f.dir, name, port, entries, runner, issuerURL)
+		return nativeIssuer{api: issuer.API, bundle: issuer.Bundle, private: issuer.Private}
+	}
+	issuer := spire.Start(f.t, f.ctx, f.dir, name, port, entries, runner)
 	return nativeIssuer{api: issuer.API, bundle: issuer.Bundle, private: issuer.Private}
 }
 

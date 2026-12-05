@@ -200,6 +200,8 @@ func runWorker(role, api, private string) int {
 			r = callDiagnostic(c, material)
 		case "claim":
 			r = callPrivateClaim(c, material)
+		case "witness-jwt":
+			r = verifyWitnessJWT(client, role, c)
 		default:
 			r.Error = "unknown private diagnostic command"
 		}
