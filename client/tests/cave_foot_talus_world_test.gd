@@ -4,8 +4,7 @@ extends Node
 ##
 ## Run: godot --headless --path client res://tests/cave_foot_talus_world_test.tscn
 
-const FLAG_ENV := "WAR_CAVE_FOOT_TALUS"
-const CAVE_SCRIPT := preload("res://scripts/cave_system_gen.gd")
+const FLAG_ENV := CaveTestSupport.TALUS_PREVIEW_ENV
 const SEED := 42
 const MAX_PLACEMENTS := 72
 
@@ -13,17 +12,12 @@ const MAX_PLACEMENTS := 72
 func _ready() -> void:
 	var flat_ground := CaveTestSupport.flat_ground
 	var material := CaveTestSupport.flat_material
-	var cave_script: Script = CAVE_SCRIPT
-	var constants := cave_script.get_script_constant_map()
-	var has_preview := constants.has("CAVE_FOOT_TALUS_ENV")
+	var has_preview := CaveTestSupport.has_talus_preview()
 
 	OS.unset_environment(FLAG_ENV)
 	var baseline := CaveSystemGen.build_geometry(SEED)
 	var rock_fingerprint := CaveSystemGen.fingerprint(baseline[&"mesh"])
 	if has_preview:
-		if constants["CAVE_FOOT_TALUS_ENV"] != FLAG_ENV:
-			_fail("the cave preview setting differs from its published name")
-			return
 		var off := _build_cave(flat_ground, material)
 		if off.get_node_or_null("CaveFootTalus") != null or _rock_fingerprint(off) != rock_fingerprint:
 			_fail("the default-off preview changed the ordinary cave")

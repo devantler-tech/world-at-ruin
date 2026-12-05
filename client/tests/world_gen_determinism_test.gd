@@ -114,6 +114,9 @@ const HALF := WorldGen.SIZE / 2.0
 ## inside `ashflats` and did not move at all — `region_landform_test` arm 2
 ## measures its eased core at 0.000000 mm.
 const GOLDEN_FINGERPRINT := "9cdce7d5"
+## #563 adds the cosmetic talus batch to the ordinary world. The trusted test
+## pins both builds while the preview reader is retired.
+const TALUS_WORLD_FINGERPRINT := "fff18976"
 
 
 
@@ -124,6 +127,8 @@ const GOLDEN_FINGERPRINT := "9cdce7d5"
 const CAVE_KEEPOUT_PADDING := 3.0
 
 func _ready() -> void:
+	# Measure the ordinary launch regardless of the caller's preview settings.
+	OS.unset_environment(CaveTestSupport.TALUS_PREVIEW_ENV)
 	# Perturb the process-global RNG to DIFFERENT states before each build: a
 	# generator that leaked global randf()/randi() would then diverge, so
 	# identical worlds here prove independence from that process-scoped source.
@@ -138,11 +143,12 @@ func _ready() -> void:
 		return
 
 	# 1b. DETERMINISM — the whole world matches the committed golden (cross-boot).
-	if GOLDEN_FINGERPRINT == "__RECORD__":
+	var expected := GOLDEN_FINGERPRINT if CaveTestSupport.has_talus_preview() else TALUS_WORLD_FINGERPRINT
+	if expected == "__RECORD__":
 		print("RECORD world golden: %s" % fp1)
-	elif fp1 != GOLDEN_FINGERPRINT:
+	elif fp1 != expected:
 		_fail("world fingerprint %s != golden %s — the world changed (intended? update the golden) or a boot-varying source crept in" %
-			[fp1, GOLDEN_FINGERPRINT])
+			[fp1, expected])
 		return
 
 	# 2. RUIN KEEP-OUTS and exact count.
