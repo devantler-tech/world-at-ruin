@@ -1,11 +1,10 @@
 extends Node
-## Shipping-path regression for #558. The placement library is insufficient on
-## its own: the real CaveSystemGen rebuild must keep talus default-off and render
-## the opted-in treatment as one cosmetic MultiMesh batch.
+## The trusted runner uses this test from main with the proposed cave generator.
+## Check the live preview controls until the approved ordinary launch replaces them.
 ##
 ## Run: godot --headless --path client res://tests/cave_foot_talus_world_test.tscn
 
-const FLAG_ENV := "WAR_CAVE_FOOT_TALUS"
+const FLAG_ENV := CaveTestSupport.TALUS_PREVIEW_ENV
 const SEED := 42
 const MAX_PLACEMENTS := 72
 
@@ -13,28 +12,27 @@ const MAX_PLACEMENTS := 72
 func _ready() -> void:
 	var flat_ground := CaveTestSupport.flat_ground
 	var material := CaveTestSupport.flat_material
+	var has_preview := CaveTestSupport.has_talus_preview()
 
 	OS.unset_environment(FLAG_ENV)
-	var off := _build_cave(flat_ground, material)
-	if off.get_node_or_null("CaveFootTalus") != null:
-		_fail("the default-off rebuild rendered cave-foot talus")
-		return
 	var baseline := CaveSystemGen.build_geometry(SEED)
-	if _rock_fingerprint(off) != CaveSystemGen.fingerprint(baseline[&"mesh"]):
-		_fail("the off state moved the cave rock/collision geometry")
-		return
+	var rock_fingerprint := CaveSystemGen.fingerprint(baseline[&"mesh"])
+	if has_preview:
+		var off := _build_cave(flat_ground, material)
+		if off.get_node_or_null("CaveFootTalus") != null or _rock_fingerprint(off) != rock_fingerprint:
+			_fail("the default-off preview changed the ordinary cave")
+			return
+		OS.set_environment(FLAG_ENV, "true")
+		var malformed := _build_cave(flat_ground, material)
+		if malformed.get_node_or_null("CaveFootTalus") != null:
+			_fail("a malformed preview setting enabled the treatment")
+			return
+		OS.set_environment(FLAG_ENV, "1")
 
-	OS.set_environment(FLAG_ENV, "true")
-	var malformed := _build_cave(flat_ground, material)
-	if malformed.get_node_or_null("CaveFootTalus") != null:
-		_fail("a malformed flag value enabled the treatment")
-		return
-
-	OS.set_environment(FLAG_ENV, "1")
-	var on := _build_cave(flat_ground, material)
-	var batches := _named_batches(on)
+	var cave := _build_cave(flat_ground, material)
+	var batches := _named_batches(cave)
 	if batches.size() != 1:
-		_fail("the on state rendered %d CaveFootTalus batches, expected exactly one" %
+		_fail("the cave rendered %d CaveFootTalus batches, expected exactly one" %
 			batches.size())
 		return
 	var batch := batches[0]
@@ -59,20 +57,36 @@ func _ready() -> void:
 		if child is CollisionObject3D or child is CollisionShape3D:
 			_fail("the cosmetic talus batch gained collision")
 			return
-	if _rock_fingerprint(on) != _rock_fingerprint(off):
+	if _rock_fingerprint(cave) != rock_fingerprint:
 		_fail("enabling cosmetic talus changed the cave rock/collision geometry")
 		return
 
 	var instance_count: int = batch.multimesh.instance_count
+	var batch_id := batch.get_instance_id()
 	OS.unset_environment(FLAG_ENV)
-	on.rebuild(flat_ground, material)
-	if on.get_node_or_null("CaveFootTalus") != null:
-		_fail("rebuilding with the flag off retained the old talus batch")
+	if not has_preview:
+		OS.set_environment(FLAG_ENV, "0")
+	cave.rebuild(flat_ground, material)
+	batches = _named_batches(cave)
+	if has_preview:
+		if cave.get_node_or_null("CaveFootTalus") != null:
+			_fail("rebuilding with the preview off retained the talus batch")
+			return
+	else:
+		if batches.size() != 1 or batches[0].get_instance_id() == batch_id:
+			_fail("a stale setting prevented the rebuild from replacing the talus batch")
+			return
+		if batches[0].multimesh == null or batches[0].multimesh.instance_count != instance_count:
+			_fail("rebuilding with a stale setting changed the talus count")
+			return
+	if _rock_fingerprint(cave) != rock_fingerprint:
+		_fail("rebuilding changed the cave rock/collision geometry")
 		return
 
 	OS.unset_environment(FLAG_ENV)
-	print("TEST PASS: cave-foot talus world — default off, malformed off, opted-in %d stones in one textured cosmetic MultiMesh; rebuild removes it; rock geometry unchanged" %
-		instance_count)
+	var path := "opt-in preview" if has_preview else "ordinary launch"
+	print("TEST PASS: cave-foot talus world — %s, %d stones in one cosmetic batch; cave geometry stable" %
+		[path, instance_count])
 	get_tree().quit(0)
 
 
