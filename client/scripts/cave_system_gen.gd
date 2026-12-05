@@ -35,6 +35,7 @@ extends Node3D
 
 const CELL := 0.65 ## Surface-net grid resolution in metres.
 const SMIN_K := 2.4 ## Chamber/tunnel blend radius.
+const CAVE_FOOT_TALUS_ENV := "WAR_CAVE_FOOT_TALUS"
 ## Vertical distance over which the exposed massif foot inherits the ground it
 ## meets. Wide enough to span several surface-net cells so interpolation makes
 ## a material transition, narrow enough that the far hull keeps its weathered
@@ -1042,7 +1043,7 @@ func rebuild(terrain_h: Callable = func(_x: float, _z: float) -> float: return 0
 		contact_mi.mesh = contact_mesh
 		add_child(contact_mi)
 		_built.append(contact_mi)
-		if OS.get_environment("WAR_CAVE_FOOT_TALUS") == "1":
+		if OS.get_environment(CAVE_FOOT_TALUS_ENV) == "1":
 			_build_cave_foot_talus(contact_mesh, terrain_h, lay[&"mouth"] as Vector3)
 	var body := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
