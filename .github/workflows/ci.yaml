@@ -1482,6 +1482,10 @@ jobs:
             directory: tools/spire-trial
             go-version-file: tools/spire-trial/go.mod
             cache-dependency-path: tools/spire-trial/go.sum
+          - name: Custody witness identity
+            directory: tools/custody-witness-identity
+            go-version-file: tools/custody-witness-identity/go.mod
+            cache-dependency-path: tools/custody-witness-identity/go.sum
           - name: Owned child trial
             directory: tools/owned-child-trial
             go-version-file: tools/owned-child-trial/go.mod
@@ -1525,6 +1529,9 @@ jobs:
       - name: SPIRE source race tests
         if: matrix.module.name == 'SPIRE trial'
         run: go -C tools/spire-trial test -race -mod=readonly ./...
+      - name: Custody witness identity race tests
+        if: matrix.module.name == 'Custody witness identity'
+        run: go -C tools/custody-witness-identity test -race -mod=readonly ./...
       - name: Scan the actual owned-child test executable graph
         if: matrix.module.name == 'Owned child trial'
         working-directory: tools/owned-child-trial
