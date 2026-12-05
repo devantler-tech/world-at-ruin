@@ -1232,7 +1232,7 @@ jobs:
         id: capture-exported
         if: needs.detect-visual-changes.outputs.export_affecting == 'true'
         timeout-minutes: 15
-        uses: devantler-tech/world-at-ruin/.github/actions/capture-exported-head@dee0c4f32a69eadafbc06bcc2d9d54672a9d3641
+        uses: devantler-tech/world-at-ruin/.github/actions/capture-exported-head@6244cc259073851b1230e6b3c2e81022fc8c83ee
         with:
           archive-sha256: ${{ steps.export-client.outputs.archive-sha256 }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -2759,13 +2759,13 @@ jobs:
     steps:
       - name: Capture the first complete cloth mode
         timeout-minutes: 15
-        uses: devantler-tech/world-at-ruin/.github/actions/capture-cloth-mode@dee0c4f32a69eadafbc06bcc2d9d54672a9d3641
+        uses: devantler-tech/world-at-ruin/.github/actions/capture-cloth-mode@6244cc259073851b1230e6b3c2e81022fc8c83ee
         with:
           mode: ${{ matrix.first }}
       - name: Capture the second complete cloth mode
         if: always() && !cancelled()
         timeout-minutes: 15
-        uses: devantler-tech/world-at-ruin/.github/actions/capture-cloth-mode@dee0c4f32a69eadafbc06bcc2d9d54672a9d3641
+        uses: devantler-tech/world-at-ruin/.github/actions/capture-cloth-mode@6244cc259073851b1230e6b3c2e81022fc8c83ee
         with:
           mode: ${{ matrix.second }}
 
