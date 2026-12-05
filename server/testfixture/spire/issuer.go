@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -50,6 +51,23 @@ type Runner struct {
 // exact SVID. The caller retains its existing process and whole-fixture deadline.
 func Start(t *testing.T, ctx context.Context, directory, name string, port int, entries []Entry, runner Runner) Issuer {
 	t.Helper()
+	return start(t, ctx, directory, name, port, entries, runner, "")
+}
+
+// StartJWT also binds the JWT-SVID issuer to the caller's fixture discovery URL.
+// The caller still owns the discovery listener and every process handle.
+func StartJWT(t *testing.T, ctx context.Context, directory, name string, port int, entries []Entry, runner Runner, issuerURL string) Issuer {
+	t.Helper()
+	endpoint, err := url.Parse(issuerURL)
+	if err != nil || endpoint.Scheme != "https" || endpoint.Hostname() == "" || endpoint.User != nil ||
+		endpoint.RawQuery != "" || endpoint.Fragment != "" {
+		t.Fatal("invalid fixture JWT issuer URL")
+	}
+	return start(t, ctx, directory, name, port, entries, runner, issuerURL)
+}
+
+func start(t *testing.T, ctx context.Context, directory, name string, port int, entries []Entry, runner Runner, jwtIssuer string) Issuer {
+	t.Helper()
 	private := filepath.Join(directory, name+"-private")
 	public := filepath.Join(directory, name+"-public")
 	for _, d := range []struct {
@@ -78,6 +96,10 @@ func Start(t *testing.T, ctx context.Context, directory, name string, port int, 
 	}
 	socket := filepath.Join(private, "server", "api.sock")
 	serverConf := filepath.Join(private, "server.conf")
+	jwtSetting := ""
+	if jwtIssuer != "" {
+		jwtSetting = fmt.Sprintf(" jwt_issuer=%q\n", jwtIssuer)
+	}
 	write(serverConf, fmt.Sprintf(`server {
  bind_address="127.0.0.1"
  bind_port=%d
@@ -86,13 +108,13 @@ func Start(t *testing.T, ctx context.Context, directory, name string, port int, 
  data_dir=%q
  log_level="ERROR"
  experimental { cache_reload_interval="1s" }
-}
+%s}
 plugins {
  DataStore "sql" { plugin_data { database_type="sqlite3" connection_string=%q } }
  NodeAttestor "join_token" { plugin_data {} }
  KeyManager "memory" { plugin_data {} }
 }
-`, port, socket, filepath.Join(private, "server"), filepath.Join(private, "server", "store.sqlite3")), 0600)
+`, port, socket, filepath.Join(private, "server"), jwtSetting, filepath.Join(private, "server", "store.sqlite3")), 0600)
 	serverExited := runner.Launch(Server, serverConf)
 	readyCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()

@@ -26,7 +26,9 @@ The amd64-musl archive SHA256 is
 `ca1a4d1155317bdd2afc7f36663828a10410c7c840e54725b90b4064b0a301c7`;
 arm64-musl is
 `a9982b3ca7de489def22265fd4586d8e13091ecb6fddf6adcea9291313b18886`.
-Both binaries are verified before execution. SPIRE and go-spiffe **v2.9.0** use
+The OIDC Discovery Provider comes from the same release's architecture-specific
+SPIRE Extras archives. The Dockerfile checks both archives before extraction.
+SPIRE and go-spiffe **v2.9.0** use
 Apache-2.0 licensing; dependencies and the Go toolchain live solely in this
 experiment's module/build graph. No downloaded executable is committed or
 included in normal gameplay/Nakama images.
@@ -90,9 +92,20 @@ the observed storage version/generation. The alternate issuer must also supply i
 zone/server positive. A malformed multiple-URI certificate is a separately labelled SDK parser
 fixture; it is never presented as an invalid SVID issued by SPIRE.
 
-The wrapper requires both named native proofs and both verdict markers. Missing the private-claim
-proof fails acceptance. The ordinary server module is unchanged; only this separate trial module
-imports the real client/handler through a local module replacement.
+Only the separate trial module imports the real client/handler through a local module replacement.
+
+## Custody witness discovery
+
+The pinned OIDC Discovery Provider serves the discovery document and JWKS over verified loopback
+HTTPS. The controller checks the exact issuer and JWKS URL. The custodian obtains its own JWT-SVID
+from the Workload API and verifies it against the fetched public keys for the exact custodian
+principal and fixture audience. A second issuer runs with fresh private keys and the same issuer
+and subject strings. Its custodian must pass with its own keys and fail against the first issuer's
+keys. Separate controls reject a supervisor identity and a wrong audience. The processes never
+transfer tokens through the controller. Teardown confirms both HTTPS listeners are gone.
+
+The wrapper requires all three named native proofs and their verdict markers. [Issue #1790](https://github.com/devantler-tech/world-at-ruin/issues/1790)
+tracks the external HTTPS check and the protected GitHub workload proof.
 
 ## Deadlines and validation
 

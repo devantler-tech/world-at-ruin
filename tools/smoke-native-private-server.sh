@@ -11,7 +11,7 @@ case "$kind" in
 spire)
   refusal='SPIRE trial requires explicit opt-in before any state or process'
   proof='SPIRE NATIVE PASS:'
-  tests=(TestNativeSPIREAttestedRoles TestNativeSPIREPrivateClaim)
+  tests=(TestNativeSPIREAttestedRoles TestNativeSPIREPrivateClaim TestNativeSPIREWitnessDiscovery)
   ;;
 owned-child)
   refusal='owned child trial requires explicit opt-in before any process'
@@ -84,6 +84,10 @@ for required in "${tests[@]}"; do
 done
 if [[ $kind == spire ]] && ! grep -q '^SPIRE CLAIM NATIVE PASS:' "$state/trial.log"; then
   echo 'native acceptance lacks the issued private-claim proof' >&2
+  exit 1
+fi
+if [[ $kind == spire ]] && ! grep -q '^SPIRE WITNESS NATIVE PASS:' "$state/trial.log"; then
+  echo 'native acceptance lacks the custody-witness discovery proof' >&2
   exit 1
 fi
 if [[ $kind == owned-child ]]; then
