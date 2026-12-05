@@ -1,0 +1,27 @@
+name: Custody witness trial
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: Verify the custody-witness workflow identity without AWS access
+        required: true
+        type: choice
+        options: [verify-witness-identity]
+
+permissions: {}
+
+concurrency:
+  group: custody-witness-identity-main
+  cancel-in-progress: false
+
+jobs:
+  # Keep the caller and reusable paths stable for the trial role's reviewed identity binding.
+  verify:
+    name: Verify the trial workflow identity
+    uses: ./.github/workflows/custody-witness-trial-job.yaml
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      confirmation: ${{ inputs.confirmation }}
