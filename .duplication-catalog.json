@@ -731,17 +731,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "7472559d8fce07f42f2081df4d2d0730c374669ff6e4afb097648b93deec09d9",
-      "format": "gdscript",
-      "files": [
-        "client/scripts/world_gen.gd",
-        "client/scripts/world_gen.gd"
-      ],
-      "fragmentSHA256": "7bd57593e8f64f96008b9f1f71d837478776d908f88f6656f5834b9af6aea048",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "75ab8a979b1facd6a1347c888fa51d58d4c723811311f472a1237375ee6e5a67",
       "format": "go",
       "files": [

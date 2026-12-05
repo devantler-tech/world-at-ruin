@@ -13,9 +13,9 @@ key baked into that shell. The update contract already pins the signed bytes to
 RFC 8785 JCS, but it also named Ed25519 before the Godot client had a verifier.
 
 The shipped client is a Godot 4.7 GDScript project. Godot's built-in
-[`Crypto`](https://docs.godotengine.org/en/stable/classes/class_crypto.html)
+[`Crypto`](https://github.com/godotengine/godot/blob/ed1daf0bf001b61586d9930840f2f1394092c079/doc/classes/Crypto.xml)
 API verifies a caller-supplied SHA-256 hash with a `CryptoKey`, and
-[`CryptoKey`](https://docs.godotengine.org/en/stable/classes/class_cryptokey.html)
+[`CryptoKey`](https://github.com/godotengine/godot/blob/ed1daf0bf001b61586d9930840f2f1394092c079/doc/classes/CryptoKey.xml)
 loads RSA or elliptic-curve keys. That API does not expose Ed25519's pure
 message-verification operation.
 
