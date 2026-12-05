@@ -133,8 +133,12 @@ func (d *witnessDiscovery) fetch(name, endpoint, expectedIssuer string) string {
 	if err != nil {
 		d.fixture.t.Fatal("cannot retrieve the pinned discovery JWKS over HTTPS")
 	}
+	publicKeys, err := witnessPublicKeys(keys)
+	if err != nil {
+		d.fixture.t.Fatal(err)
+	}
 	publicBundle := filepath.Join(d.fixture.dir, name+"-witness-jwks.json")
-	d.write(publicBundle, keys, 0644)
+	d.write(publicBundle, publicKeys, 0644)
 	return publicBundle
 }
 
