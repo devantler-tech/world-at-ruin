@@ -17,9 +17,10 @@ complete-feedback objective.
 
 ## What must stay complete
 
-`tools/capture-cloth-evidence.sh` runs the existing windowed Metal scene with
-detail and drape off, detail only, drape only, and both enabled. Every mode has
-front, rear, profile and gameplay views, each with ten comparison arms. The
+`tools/capture-cloth-evidence.sh` runs the windowed Metal scene with baked and
+woven materials, each on both the original and draped meshes. The baked
+comparison applies only inside the evidence scene. Every mode has front, rear,
+profile and gameplay views, each with ten comparison arms. The
 result is **160 PNGs and 160 caption files**. All must be nonempty.
 With no argument the helper captures all four modes for local use; CI passes
 exactly one of `off`, `on`, `drape` or `both` to each invocation of the local

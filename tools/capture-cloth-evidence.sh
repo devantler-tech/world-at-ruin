@@ -17,12 +17,12 @@ if [[ $# -gt 0 ]]; then
   esac
 fi
 for mode in "${modes[@]}"; do
-  value=0
+  baked=1
   verdict=false
   drape=0
   drape_verdict=false
   if [ "$mode" = on ] || [ "$mode" = both ]; then
-    value=1
+    baked=0
     verdict=true
   fi
   if [ "$mode" = drape ] || [ "$mode" = both ]; then
@@ -37,7 +37,7 @@ for mode in "${modes[@]}"; do
     echo 'cloth capture: the mode output directory must be fresh' >&2
     exit 1
   fi
-  WAR_RAGGED_CLOTH_DETAIL="$value" WAR_RAGGED_CLOTH_DRAPE="$drape" WAR_RAGGED_WRAP_REFINEMENT="$drape" WAR_SCENARIO=ragged_cloth \
+  WAR_CLOTH_CAPTURE_BAKED="$baked" WAR_RAGGED_CLOTH_DRAPE="$drape" WAR_RAGGED_WRAP_REFINEMENT="$drape" WAR_SCENARIO=ragged_cloth \
     WAR_SHOT_DIR="$dir" \
     WAR_SAVE_PATH="${RUNNER_TEMP}/cloth_${mode}_absent.json" \
     WAR_VAULT_PATH="${RUNNER_TEMP}/cloth_${mode}_vault.json" \

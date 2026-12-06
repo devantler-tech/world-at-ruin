@@ -45,11 +45,8 @@ func _ready() -> void:
 		get_tree().quit(0)
 	capture.free()
 
-## Disabled detail must copy the active material without consulting source
-## metadata. A stale source is irrelevant when the experiment is off.
+## The baked comparison copies the active material without consulting stale source metadata.
 func _disabled_material_controls(capture: Node) -> bool:
-	var state := TestEnvironment.snapshot([RaggedCloth.FLAG_ENV])
-	OS.set_environment(RaggedCloth.FLAG_ENV, "")
 	var garment := MeshInstance3D.new()
 	garment.mesh = BoxMesh.new()
 	var original := StandardMaterial3D.new()
@@ -63,9 +60,8 @@ func _disabled_material_controls(capture: Node) -> bool:
 		valid = valid and copied != original and copied.albedo_color == original.albedo_color
 		valid = valid and copied.roughness == original.roughness and garment.get_active_material(0) == original
 	garment.free()
-	TestEnvironment.restore(state)
 	if not valid:
-		_fail("disabled cloth must copy the active material without mutating it")
+		_fail("the baked comparison must copy the active material without mutating it")
 	return valid
 
 

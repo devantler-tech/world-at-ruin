@@ -79,26 +79,17 @@ To build your own `.app` instead, export with the `macOS` preset in `client/expo
 **Watch the world grow:** press `L` in-game. Every player-visible change is a dev-log entry,
 newest first — replaying after each build shows exactly what the agents grew.
 
-**Previews waiting for a decision:** eleven unfinished looks, from clothing and gaits to
-ground cover, drifting ash and control hints, can be tried by turning on their launch settings; two of them also need a companion setting.
-The [preview page](docs/previews/README.md) lists the settings each one needs and shows them
-side by side with frames, what each still lacks and the decision it is waiting for.
+The [look-and-feel preview page](docs/previews/README.md) lists the available launch settings,
+comparison frames and the decisions still open.
 
-**Ragged-cloth material preview:** launch from source with
-`WAR_RAGGED_CLOTH_DETAIL=1 godot --path client`, or prefix the installed app's
-executable with the same environment setting. In the creator, leave the wardrobe
-bare to inspect the immutable base cloth. This opt-in previews woven fibres,
-worn sewing, broad gathered folds and rounded folded-edge lighting. The angular
-cut, thick waist silhouette, fraying and cloth motion remain unfinished.
-[Before/after frames and fold-only controls](docs/evidence/issue-958-gathered-wrap/README.md)
-show the current gap. Ordinary launches keep the shipped material and all saved
-characters retain their existing equipment and shapes.
+The base ragged wrap has woven fibres, worn sewing and rounded folds. Leave the
+creator's wardrobe empty to inspect it. The angular cut, thick waist, fraying
+and cloth motion still need work. [Material comparison frames](docs/evidence/issue-958-gathered-wrap/README.md)
 
 **Ragged-wrap geometry preview:** independently opt into
 `WAR_RAGGED_CLOTH_DRAPE=1` for static outward folds and a softer hanging outline.
-The hanging panels join the fixed waist gradually. Combine it with the material
-setting above to inspect both. Ordinary launches
-keep the shipped mesh. [Front, rear, profile and gameplay comparisons](docs/evidence/issue-949-ragged-drape/README.md)
+The hanging panels join the fixed waist gradually. Ordinary launches use the
+woven material on the original mesh. [Front, rear, profile and gameplay comparisons](docs/evidence/issue-949-ragged-drape/README.md)
 show the remaining rigid-panel and waist-band gaps. The
 [rear coverage repair](docs/evidence/issue-952-rear-coverage/README.md) closes the
 preview's small body opening below the belt. This is an
