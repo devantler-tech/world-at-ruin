@@ -31,7 +31,6 @@ given, saved characters must keep their shape and equipment.
 | [Layered outfit pickers](#layered-outfit-pickers) | `WAR_LAYERED_OUTFIT_PICKERS` | [#336](https://github.com/devantler-tech/world-at-ruin/issues/336) | 2026-07-22 | — |
 | [Walk cycle](#walk-cycle) | `WAR_WALK_CYCLE` | [#405](https://github.com/devantler-tech/world-at-ruin/issues/405) | 2026-07-27 | — |
 | [Drifting ash](#drifting-ash) | `WAR_ASH_FIELD_DRIFT` | [#577](https://github.com/devantler-tech/world-at-ruin/issues/577) | 2026-07-29 | — |
-| [Regional foliage](#regional-foliage) | `WAR_REGION_FOLIAGE` | [#613](https://github.com/devantler-tech/world-at-ruin/issues/613) | 2026-07-29 | — |
 | [Run cycle](#run-cycle) | `WAR_RUN_CYCLE` | [#868](https://github.com/devantler-tech/world-at-ruin/issues/868) | 2026-09-23 | — |
 | [Ragged-cloth material](#ragged-cloth-material) | `WAR_RAGGED_CLOTH_DETAIL` | [#947](https://github.com/devantler-tech/world-at-ruin/issues/947) | 2026-10-01 | 2026-11-01 |
 | [Ragged-wrap drape](#ragged-wrap-drape) | `WAR_RAGGED_CLOTH_DRAPE` | [#950](https://github.com/devantler-tech/world-at-ruin/issues/950) | 2026-10-01 | 2026-11-01 |
@@ -106,31 +105,6 @@ with the wind, instead of the whole pool swelling as one mass.
 > The measured field motion is quoted against the maximum same-run control-pair floor and a maintainer accepts the result against the exact named moving and still references.
 
 > The ash preserves readable terrain and silhouettes, no longer reads as one broad exposure shift, and shows no unacceptable froxel banding, temporal smearing, or supported-GPU performance regression.
-
-**Decide:** flip on · iterate (name the gap) · remove.
-
-## Regional foliage
-
-**Launch setting:** `WAR_REGION_FOLIAGE=1`. **Retires through:**
-[#613](https://github.com/devantler-tech/world-at-ruin/issues/613).
-
-**What the player sees change:** each region grows its own kind of cover. Cinderreach
-reads as burnt high ground and Bonepale as pale remains and stone, instead of the same mix
-of shrubs, grass, bone and rubble everywhere.
-
-| View | Switch off | Switch on |
-|---|---|---|
-| Crossfield | ![Crossfield with the shared cover](../evidence/issue-612-region-foliage/crossfield-off.png) | ![Crossfield with regional cover](../evidence/issue-612-region-foliage/crossfield-on.png) |
-| Bonepale | ![Bonepale with the shared cover](../evidence/issue-612-region-foliage/bonepale-off.png) | ![Bonepale favouring bone and rubble](../evidence/issue-612-region-foliage/bonepale-on.png) |
-| Cinderreach | ![Cinderreach with the shared cover](../evidence/issue-612-region-foliage/cinderreach-off.png) | ![Cinderreach with sparse rubble-led cover](../evidence/issue-612-region-foliage/cinderreach-on.png) |
-
-[Regional foliage evidence and measurements](../evidence/issue-612-region-foliage/README.md)
-
-**Still unfinished, from #613:**
-
-> Review the enabled treatment at every committed standard vantage against the World and terrain target and its named Numenera primary reference.
-
-> Record the remaining gap or the maintainer taste decision; do not infer approval from automated checks alone.
 
 **Decide:** flip on · iterate (name the gap) · remove.
 
