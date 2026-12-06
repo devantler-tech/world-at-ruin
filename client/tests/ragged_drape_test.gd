@@ -15,7 +15,9 @@ func _ready() -> void:
 	var recipe: Dictionary = CharacterFactory.load_recipe("res://recipes/wanderer.json")
 	var original := recipe.duplicate(true)
 	var off := CharacterFactory.build(recipe)
-	var source := _piece(off).mesh as ArrayMesh
+	var off_garment := _piece(off)
+	var source := off_garment.mesh as ArrayMesh
+	var default_material := off_garment.get_surface_override_material(0) as StandardMaterial3D
 	var before: Array = source.surface_get_arrays(0)
 	OS.set_environment(FLAG, "1")
 	var on := CharacterFactory.build(recipe)
@@ -23,8 +25,15 @@ func _ready() -> void:
 	_check(garment.mesh != source, "opt-in must change the actual equipped mesh without mutating the shared asset")
 	var changed := garment.mesh.surface_get_arrays(0)
 	_check(changed[Mesh.ARRAY_VERTEX] != before[Mesh.ARRAY_VERTEX], "geometric folds must move actual vertices")
-	_check(garment.skin == _piece(off).skin, "geometry keeps the exact skin binding")
-	_check(garment.get_active_material(0) == _piece(off).get_active_material(0), "geometry and material previews are independent")
+	_check(garment.skin == off_garment.skin, "geometry keeps the exact skin binding")
+	var draped_material := garment.get_surface_override_material(0) as StandardMaterial3D
+	_check(garment.mesh.surface_get_material(0) == source.surface_get_material(0)
+		and (draped_material != null) == (default_material != null), "drape preserves the chosen material")
+	if default_material != null and draped_material != null:
+		_check(draped_material.albedo_texture == default_material.albedo_texture
+			and draped_material.normal_texture == default_material.normal_texture
+			and draped_material.roughness_texture == default_material.roughness_texture,
+			"draped and undraped garments use the same woven maps")
 	for slot: int in [Mesh.ARRAY_INDEX, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS]:
 		_check(changed[slot] == before[slot], "geometry preserves topology, UVs and skin arrays")
 	_check(garment.mesh.get_blend_shape_count() == source.get_blend_shape_count(), "no historical morph is removed")
@@ -59,7 +68,7 @@ func _ready() -> void:
 	_check(_piece(after).mesh == source and recipe == original, "opting out restores the source and never rewrites recipes")
 	for character: Node3D in [off, on, another, malformed, after]:
 		character.free()
-	_historical()
+	_historical(default_material != null)
 	for flag: String in old_flags:
 		if old_flags[flag][0]:
 			OS.set_environment(flag, old_flags[flag][1])
@@ -70,7 +79,7 @@ func _ready() -> void:
 		get_tree().quit(0)
 
 
-func _historical() -> void:
+func _historical(woven_by_default: bool) -> void:
 	for recipe: Dictionary in [
 		{"version": 1, "shapes": {"hips_wide": CharacterFactory.SHAPE_WEIGHT_MAX + 0.01, "torso_vshape": -0.1}},
 		{"version": 2, "equipment": {"torso": "shirt_ragged"}},
@@ -95,7 +104,8 @@ func _historical() -> void:
 				_check(vertices.size() == garment.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX].size(), "the entire deformed garment reaches CPU skinning")
 				for point: Vector3 in vertices:
 					_check(point.is_finite(), "historical deformation keeps finite skinned positions")
-				_check((garment.get_surface_override_material(0) != null) == (detail == "1"), "material selection is independent of geometry")
+				_check((garment.get_surface_override_material(0) != null) == (woven_by_default or detail == "1"),
+					"material selection is independent of geometry")
 				_check(recipe == stored and CharacterFactory.refusal_reason(recipe) == "", "saved recipe fields and values are preserved")
 				character.free()
 
