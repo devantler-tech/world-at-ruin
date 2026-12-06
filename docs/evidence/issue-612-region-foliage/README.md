@@ -42,10 +42,9 @@ region shares make those decisions fade continuously at boundaries.
 ## Remaining gap
 
 The profiles make the four existing generated prop kinds carry more local
-meaning, but they do not add new silhouettes or materials. The treatment also
-has not cleared its human art decision, and Ashfall Reach still lacks the
-target's colossal inherited landmark. It therefore remains default-off until
-the explicit retirement decision in #613.
+meaning. New silhouettes, materials and the Reach's colossal inherited landmark
+remain future work. These captures record the original opt-in comparison that
+informed the decision in [#613](https://github.com/devantler-tech/world-at-ruin/issues/613).
 
 ## Originality
 
@@ -64,6 +63,5 @@ the explicit retirement decision in #613.
   `docs/first-party-captures.sha256`; the external reference remained
   link-only.
 - **Remaining similarity risk:** low for the individual regional-scatter rule
-  because weighted environmental distribution is generic. The whole zone still
-  needs the normal human taste and originality review before the flag is
-  retired.
+  because weighted environmental distribution is generic. The whole zone's
+  taste and originality review remains open.

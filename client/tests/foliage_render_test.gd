@@ -20,10 +20,9 @@ extends Node
 ##     surface, so nothing hovers or sinks out of sight.
 ##  5. COLLISION-FREE — foliage adds no physics body at all, so it cannot change
 ##     traversal. This is the guardrail that keeps scenery from becoming terrain.
-##  6. CROSS-BOOT GOLDEN (#152) — the real composition matches a committed
-##     fingerprint, the #58 reviewed-act discipline. Foliage never entered the
-##     WORLD golden (MultiMesh instances are unreadable headlessly), so without
-##     this a drifted density or kind field would be invisible to CI.
+##  6. CROSS-BOOT GOLDEN (#152) — the positions and kinds of the real
+##     composition match a committed fingerprint. The world golden cannot
+##     read individual MultiMesh instances headlessly.
 ##  7. COMPOSED, NOT CONFETTI (#152) — per-cell dispersion of the real
 ##     composition sits well above a uniform scatter's, so thickets and
 ##     clearings are a pinned property of the shipped world, not a hope.
@@ -54,19 +53,15 @@ const HALF := WorldGen.SIZE / 2.0
 ## before and after, 371 of the still-matching props changed height, and the
 ## rest of the movement is that re-deal. The scatter RULE is untouched; a
 ## change here still has to be a reviewed act.
-const GOLDEN_FINGERPRINT := "ba6074d1"
-## The reviewed #613 composition, measured on the opt-in world before retirement.
-const REGIONAL_FINGERPRINT := "4c63d34c"
+## Regional ground cover (#613) also pins the kind of each placement.
+const GOLDEN_FINGERPRINT := "e2098d6a"
 
 
 func _ready() -> void:
-	OS.unset_environment("WAR_REGION_FOLIAGE")
 	# Perturb the process-global RNG differently before each build: foliage that
 	# leaked randf()/randi() would diverge between the two.
 	var w1 := _build_world(0x51ed270b)
 	var w2 := _build_world(0x2f8a13c4)
-	# Admission runs this test from main against the proposed WorldGen.
-	var has_preview := w1.get("_region_foliage_enabled") is bool
 
 	# 1. PRESENT — the library is actually wired in, and the density field
 	# composes the SAME prop budget it inherited (#152's guardrail): clustering
@@ -95,8 +90,8 @@ func _ready() -> void:
 		return
 
 	# 2. DETERMINISTIC — two builds agree exactly.
-	var fp1 := _fingerprint(props1)
-	var fp2 := _fingerprint(_props(w2))
+	var fp1 := _fingerprint(w1)
+	var fp2 := _fingerprint(w2)
 	if fp1 != fp2:
 		_fail("two builds scattered different foliage — determinism broken or the global RNG leaked (%s vs %s)" % [fp1, fp2])
 		return
@@ -104,11 +99,10 @@ func _ready() -> void:
 	# 2b. CROSS-BOOT — the composition matches the committed golden. Placement
 	# is now driven by the density and kind fields (#152); a drift in either
 	# is invisible to the world golden, so it must be red HERE.
-	var expected := GOLDEN_FINGERPRINT if has_preview else REGIONAL_FINGERPRINT
-	if expected == "__RECORD__":
+	if GOLDEN_FINGERPRINT == "__RECORD__":
 		print("RECORD foliage placement golden: %s" % fp1)
-	elif fp1 != expected:
-		_fail("foliage placement fingerprint %s != golden %s — the composition changed (intended? update the golden) or a boot-varying source crept in" % [fp1, expected])
+	elif fp1 != GOLDEN_FINGERPRINT:
+		_fail("foliage placement fingerprint %s != golden %s — the composition changed (intended? update the golden) or a boot-varying source crept in" % [fp1, GOLDEN_FINGERPRINT])
 		return
 
 	# 7. COMPOSED, NOT CONFETTI (#152) — the acceptance criterion made a law:
@@ -166,9 +160,7 @@ func _ready() -> void:
 				# nothing to divide, nothing to learn about elevation there.
 				if noise_term >= 0.1:
 					var density := w1._foliage_density_at(probe, pz)
-					if has_preview:
-						flat.append(Vector2(h, density / noise_term))
-					elif density < 1.0:
+					if density < 1.0:
 						# Isolate shelter from the regional multiplier. A saturated
 						# density cannot be inverted because the clamp lost the excess.
 						var profile := GroundRegions.foliage_for(w1._region_sites, probe, pz)
@@ -287,11 +279,12 @@ func _props(w: WorldGen) -> Array[Vector3]:
 	return out
 
 
-## A millimetre-quantised fingerprint of every prop position — robust to platform
-## float noise, sensitive to any real placement drift.
-func _fingerprint(props: Array[Vector3]) -> String:
+## Fingerprint every prop kind and millimetre-quantised position.
+func _fingerprint(world: WorldGen) -> String:
 	var acc := PackedInt32Array()
-	for pos: Vector3 in props:
+	for placement: Dictionary in world.foliage_placements():
+		var pos: Vector3 = placement["pos"]
+		acc.append(int(placement["kind"]))
 		acc.append(roundi(pos.x * 1000.0))
 		acc.append(roundi(pos.y * 1000.0))
 		acc.append(roundi(pos.z * 1000.0))

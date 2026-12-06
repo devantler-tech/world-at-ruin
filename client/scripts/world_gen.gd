@@ -94,7 +94,6 @@ var _noise := FastNoiseLite.new()
 var _detail := FastNoiseLite.new()
 var _tint := FastNoiseLite.new()
 var _foliage_density := FastNoiseLite.new()
-var _region_foliage_enabled := false
 var _region_stone_enabled := false
 var _heights := PackedFloat32Array()
 var _terrain_material: ShaderMaterial
@@ -151,9 +150,6 @@ const CAPTURE_ANIMATION_TIME := 1.0
 func _ready() -> void:
 	# Dealt before anything is baked: the terrain colour bake reads them.
 	_region_sites = GroundRegions.sites(WORLD_SEED, SIZE)
-	# Default-off preview for #612. Keep the literal here: preview-flags.test.sh
-	# proves every registered capture flag has an executable client consumer.
-	_region_foliage_enabled = OS.get_environment("WAR_REGION_FOLIAGE") == "1"
 	_region_stone_enabled = OS.get_environment("WAR_REGION_STONE") == "1"
 	_noise.seed = WORLD_SEED
 	_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
@@ -1383,8 +1379,7 @@ func _foliage_density_at(x: float, z: float) -> float:
 	var exposure := smoothstep(FOLIAGE_LOW_GROUND, FOLIAGE_HIGH_GROUND, h)
 	d *= 1.0 - FOLIAGE_EXPOSURE_THIN * exposure
 	d *= 1.0 - 0.65 * _foliage_slope01(x, z)
-	if _region_foliage_enabled:
-		d *= float(GroundRegions.foliage_for(_region_sites, x, z)[&"density"])
+	d *= float(GroundRegions.foliage_for(_region_sites, x, z)[&"density"])
 	return clampf(d, 0.0, 1.0)
 
 
@@ -1421,10 +1416,9 @@ func _foliage_kind_weights_at(x: float, z: float) -> Array:
 		0.2 + 0.9 * debris01,                              # BONE_PILE — where something happened
 		0.25 + 0.75 * s + 0.5 * debris01,                  # RUBBLE — slopes and debris fields
 	]
-	if _region_foliage_enabled:
-		var profile: Array = GroundRegions.foliage_for(_region_sites, x, z)[&"kinds"]
-		for kind in FoliageGen.KIND_COUNT:
-			weights[kind] *= float(profile[kind])
+	var profile: Array = GroundRegions.foliage_for(_region_sites, x, z)[&"kinds"]
+	for kind in FoliageGen.KIND_COUNT:
+		weights[kind] *= float(profile[kind])
 	return weights
 
 
