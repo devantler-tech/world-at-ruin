@@ -742,17 +742,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "7a7d83feb8fc6926d1b5637dd74f3de5221b65517278f6c77c5c1df65eda5989",
-      "format": "gdscript",
-      "files": [
-        "client/tests/ragged_morphed_shell_test.gd",
-        "client/tests/ragged_waist_skin_test.gd"
-      ],
-      "fragmentSHA256": "4661b1f43f73fa4464c6119078c798878105ec6c35ecea0ee7c145f805b114b8",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "8023740b81a03741ea276b68e2a2b3716c55d00b470d8a8955b2b37e16d599f8",
       "format": "gdscript",
       "files": [
@@ -1827,17 +1816,6 @@
         "server/claimrpc/handler_test.go"
       ],
       "fragmentSHA256": "1bd26498323753df983c60f2ce079702afbfc4828cfd23090a30d47aea2b6eb3",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "ff3aaae5eba9d30f9c9fd6f7285b0391608bcb0b6d54b8823e320607301c6ddb",
-      "format": "gdscript",
-      "files": [
-        "client/tests/ragged_drape_test.gd",
-        "client/tests/ragged_refinement_flag_test.gd"
-      ],
-      "fragmentSHA256": "c21d3f81df842c94321e43bdf6b78454e2cc6a9d30582d8f209e2368a439fd55",
       "occurrences": 1,
       "cleanupIssue": 276
     },

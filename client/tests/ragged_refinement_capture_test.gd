@@ -9,9 +9,7 @@ func _ready() -> void:
 	if not capture.has_method("ragged_unrefined_mesh"):
 		_check(false, "actual frame capture needs an independent waist/shell-only control")
 	else:
-		var state := TestEnvironment.snapshot([RaggedDrape.FLAG_ENV, RaggedDrape.REFINEMENT_FLAG_ENV])
-		OS.set_environment(RaggedDrape.FLAG_ENV, "1")
-		OS.set_environment(RaggedDrape.REFINEMENT_FLAG_ENV, "1")
+		var state := RaggedTestSupport.select_refined_wrap()
 		var recipe: Dictionary = CharacterFactory.load_recipe("res://recipes/wanderer.json")
 		var character := CharacterFactory.build(recipe)
 		var garment := CharacterFactory.find_skeleton(character).get_node("Equip_loincloth_ragged") as MeshInstance3D
@@ -28,10 +26,10 @@ func _ready() -> void:
 				hanging += 1
 		_check(hanging > 100, "waist/shell control retains the previously gathered hanging drape")
 		_check(garment.mesh != control, "constructing the control does not replace the live mesh")
-		OS.unset_environment(RaggedDrape.FLAG_ENV)
 		var off := CharacterFactory.build(recipe)
+		RaggedTestSupport.restore_imported_wrap(off)
 		var off_piece := CharacterFactory.find_skeleton(off).get_node("Equip_loincloth_ragged") as MeshInstance3D
-		_check(capture.call("ragged_unrefined_mesh", off_piece) == off_piece.mesh, "disabled geometry stays byte-identical in both capture arms")
+		_check(capture.call("ragged_unrefined_mesh", off_piece) == off_piece.mesh, "the imported source stays byte-identical in both capture arms")
 		ruler.free()
 		off.free()
 		character.free()

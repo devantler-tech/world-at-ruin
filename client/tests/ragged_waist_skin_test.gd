@@ -6,8 +6,7 @@ var _failed := false
 
 
 func _ready() -> void:
-	var state := TestEnvironment.snapshot([RaggedDrape.FLAG_ENV, RaggedDrape.REFINEMENT_FLAG_ENV])
-	OS.set_environment(RaggedDrape.REFINEMENT_FLAG_ENV, "1")
+	var state := RaggedTestSupport.select_refined_wrap()
 	var oracle := load("res://tests/equipment_visibility_test.gd").new() as Node
 	var recipes := [
 		CharacterFactory.load_recipe("res://recipes/wanderer.json"),
@@ -21,8 +20,8 @@ func _ready() -> void:
 	]
 	for recipe: Dictionary in recipes:
 		var saved := recipe.duplicate(true)
-		OS.unset_environment(RaggedDrape.FLAG_ENV)
 		var off := CharacterFactory.build(recipe)
+		RaggedTestSupport.restore_imported_wrap(off)
 		add_child(off)
 		var off_skeleton := CharacterFactory.find_skeleton(off)
 		var off_body := CharacterFactory.find_skinned_mesh(off_skeleton)
@@ -31,7 +30,6 @@ func _ready() -> void:
 		var old_drawn: PackedVector3Array = oracle.call("drawn", off_skeleton, off_body)[0]
 		off_body.set_blend_shape_value(hide, 0.0)
 		var reference: PackedVector3Array = oracle.call("drawn", off_skeleton, off_body)[0]
-		OS.set_environment(RaggedDrape.FLAG_ENV, "1")
 		var on := CharacterFactory.build(recipe)
 		add_child(on)
 		var skeleton := CharacterFactory.find_skeleton(on)
@@ -51,7 +49,7 @@ func _ready() -> void:
 			int(recipe.get("version", 1)), exposed, worst * 1000.0, dented])
 		_check(exposed > 20 and dented > 20, "the skin oracle exercises the real formerly covered upper waist")
 		_check(worst < 0.00001, "newly exposed skin matches the intact drawn body instead of retaining a 12 mm equipment dent")
-		_check(body.mesh != off_body.mesh, "skin restoration is private to the opted-in character")
+		_check(body.mesh != off_body.mesh, "skin restoration is private to the composed character")
 		_check(recipe == saved, "restoring exposed skin preserves all historical recipe fields")
 		on.free()
 		off.free()

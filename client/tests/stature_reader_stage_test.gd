@@ -42,6 +42,7 @@ func _ready() -> void:
 	if _failed:
 		_finish()
 		return
+	RaggedTestSupport.select_refined_wrap()
 	var factory_script := load("res://scripts/character_factory.gd") as GDScript
 	var constants: Dictionary = factory_script.get_script_constant_map()
 	_check(constants.get("RECIPE_WRITE_VERSION", -1) == 4,
@@ -129,6 +130,7 @@ func _prepare_historical_references() -> void:
 
 
 func _check_historical_fingerprint(current: Node3D, label: String) -> void:
+	RaggedTestSupport.restore_imported_wrap(current)
 	var observed := HISTORICAL.fingerprint(current)
 	_check(observed == _historical_fingerprints[label], "exact native historical fingerprint stays unchanged: %s" % label)
 	_check(CharacterFactory.fingerprint(current) == observed, "production fingerprint keeps its historical algorithm: %s" % label)

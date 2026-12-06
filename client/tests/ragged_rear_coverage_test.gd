@@ -3,15 +3,12 @@ extends Node
 ## interiors. Imported/rest coordinates are not the drawn character: apply
 ## saved morphs before the actual standing skeleton through the shared oracle.
 
-const FLAG := "WAR_RAGGED_CLOTH_DRAPE"
 const MIN_CLEARANCE := 0.0001
 var _failed := false
 
 
 func _ready() -> void:
-	var had_flag := OS.has_environment(FLAG)
-	var old_flag := OS.get_environment(FLAG)
-	OS.set_environment(FLAG, "1")
+	var state := RaggedTestSupport.select_refined_wrap()
 	var oracle := load("res://tests/equipment_visibility_test.gd").new() as Node
 	_controls()
 	var cases := {}
@@ -53,12 +50,9 @@ func _ready() -> void:
 		_check(cases[name] == saved, "%s coverage repair never mutates saved fields" % name)
 		character.free()
 	oracle.free()
-	if had_flag:
-		OS.set_environment(FLAG, old_flag)
-	else:
-		OS.unset_environment(FLAG)
+	TestEnvironment.restore(state)
 	if not _failed:
-		print("TEST PASS — opt-in rear wrap clears actual morphed/skinned bodies; buried and missing-body controls discriminate")
+		print("TEST PASS — refined rear wrap clears skinned bodies and rejects buried panels or missing coverage")
 		get_tree().quit(0)
 	else:
 		get_tree().quit(1)
