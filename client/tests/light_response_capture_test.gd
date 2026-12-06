@@ -151,9 +151,11 @@ func _ready() -> void:
 		_fail("both key directions must remain downward toward the terrain")
 		return
 
+	var floor_height := -2.0
+	var pool_height := floor_height + HollowFog.POOL_HEIGHT * HollowFog.POOL_LIFT_FRACTION
 	var placement := {
-		"pos": Vector3(-24.0, 1.0, 32.0),
-		"extents": Vector3(18.0, 3.0, 18.0),
+		"pos": Vector3(-24.0, pool_height, 32.0),
+		"extents": Vector3(18.0, HollowFog.POOL_HEIGHT / 2.0, 18.0),
 	}
 	var ash_vantage: Variant = script.call("ash_response_vantage", placement)
 	if ash_vantage is not Array or (ash_vantage as Array).size() != 2:
@@ -177,6 +179,10 @@ func _ready() -> void:
 		return
 	var motion_eye := (motion_vantage as Array)[0] as Vector3
 	var motion_target := (motion_vantage as Array)[1] as Vector3
+	var eye_height := motion_eye.y - floor_height
+	if not is_equal_approx(eye_height, 1.7):
+		_fail("ash-motion camera stands %.2f m above the hollow floor instead of 1.70 m" % eye_height)
+		return
 	var extents := placement["extents"] as Vector3
 	var local_eye := motion_eye - (placement["pos"] as Vector3)
 	if absf(local_eye.x) >= extents.x or absf(local_eye.y) >= extents.y or absf(local_eye.z) >= extents.z:

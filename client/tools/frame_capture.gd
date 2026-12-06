@@ -778,7 +778,8 @@ static func ash_response_vantage(placement: Dictionary) -> Array:
 static func ash_motion_vantage(placement: Dictionary) -> Array:
 	var centre: Vector3 = placement["pos"]
 	var extents: Vector3 = placement["extents"]
-	var floor_y := centre.y - extents.y
+	# The volume's lower edge is below the terrain at the centre of the pool.
+	var floor_y := centre.y - 2.0 * extents.y * HollowFog.POOL_LIFT_FRACTION
 	var eye := Vector3(centre.x, floor_y + minf(1.7, extents.y * 1.4), centre.z)
 	var travel := minf(extents.x * 0.55, 8.0)
 	var along := Wind.axis()
