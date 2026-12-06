@@ -20,15 +20,12 @@ cat >"$scratch/bin/godot" <<'ENGINE'
 #!/usr/bin/env bash
 set -euo pipefail
 [[ "$*" == '--path client res://tools/frame_capture.tscn' && $WAR_SCENARIO == ragged_cloth ]] || exit 90
-case "$WAR_CLOTH_CAPTURE_BAKED:$WAR_RAGGED_CLOTH_DRAPE" in
-  1:0) mode=off; detail=false; drape=false ;;
-  0:0) mode=on; detail=true; drape=false ;;
-  1:1) mode=drape; detail=false; drape=true ;;
-  0:1) mode=both; detail=true; drape=true ;;
+case "$WAR_CLOTH_CAPTURE_BAKED" in
+  1) mode=off; detail=false ;;
+  0) mode=on; detail=true ;;
   *) exit 91 ;;
 esac
-[[ $WAR_RAGGED_WRAP_REFINEMENT == "$WAR_RAGGED_CLOTH_DRAPE" &&
-  $WAR_SHOT_DIR == "$RUNNER_TEMP/shots/ragged-cloth/$mode" &&
+[[ $WAR_SHOT_DIR == "$RUNNER_TEMP/shots/ragged-cloth/$mode" &&
   $WAR_SAVE_PATH == "$RUNNER_TEMP/cloth_${mode}_absent.json" &&
   $WAR_VAULT_PATH == "$RUNNER_TEMP/cloth_${mode}_vault.json" &&
   $WAR_BOOT_RECOVERY_PATH == "$RUNNER_TEMP/cloth_${mode}_recovery.json" ]] || exit 92
@@ -37,8 +34,8 @@ for file in cloth_{front,rear,profile,gameplay}{,_repeat,_fold_off,_seam_off,_fl
   [[ "$file" != "${MISSING_FILE:-}" ]] || continue
   printf 'synthetic evidence\n' >"$WAR_SHOT_DIR/$file"
 done
-[[ ${MISSING_MARKER:-} == pass ]] || printf 'CAPTURE PASS — ragged cloth: front, rear, profile and gameplay; detail=%s drape=%s\n' "$detail" "$drape"
-[[ ${MISSING_MARKER:-} == refinement ]] || printf 'WRAP REFINEMENT — enabled=%s\n' "$drape"
+[[ ${MISSING_MARKER:-} == pass ]] || printf 'CAPTURE PASS — ragged cloth: front, rear, profile and gameplay; detail=%s drape=true\n' "$detail"
+[[ ${MISSING_MARKER:-} == refinement ]] || printf 'WRAP REFINEMENT — enabled=true\n'
 [[ ${MISSING_MARKER:-} == boot ]] || printf '%s\n' "${BOOT_VERDICT:-BOOT_OK v0.0.0 — world built, 2 people and 1 hounds in the Reach}"
 [[ -z ${RENDER_ERROR:-} ]] || printf '%s\n' "$RENDER_ERROR"
 exit "${ENGINE_EXIT:-0}"
@@ -52,15 +49,15 @@ run_capture() {
 }
 case_number=0
 run_capture || fail 'complete synthetic capture failed'
-[[ $(paste -sd, "$scratch/run-0/calls") == off,on,drape,both ]] || fail 'mode set changed'
-[[ $(find "$scratch/run-0/shots" -name '*.png' | wc -l) -eq 160 &&
-$(find "$scratch/run-0/shots" -name '*.txt' | wc -l) -eq 160 ]] || fail 'complete evidence set changed'
+[[ $(paste -sd, "$scratch/run-0/calls") == off,on ]] || fail 'mode set changed'
+[[ $(find "$scratch/run-0/shots" -name '*.png' | wc -l) -eq 80 &&
+$(find "$scratch/run-0/shots" -name '*.txt' | wc -l) -eq 80 ]] || fail 'complete evidence set changed'
 # An earlier success must never fill a missing file in a later capture.
 if (cd "$scratch/run-0" && PATH="$scratch/bin:$PATH" RUNNER_TEMP="$scratch/run-0" \
   MISSING_FILE=cloth_front.png bash "$capture" off) >"$scratch/reused.log" 2>&1; then
   fail 'accepted stale evidence from an earlier mode capture'
 fi
-[[ $(paste -sd, "$scratch/run-0/calls") == off,on,drape,both ]] ||
+[[ $(paste -sd, "$scratch/run-0/calls") == off,on ]] ||
   fail 'reused evidence reached the engine instead of refusing without overwriting'
 [[ -s "$scratch/run-0/shots/ragged-cloth/off/cloth_front.png" ]] ||
   fail 'refusing reused evidence removed the earlier capture'
@@ -79,9 +76,8 @@ for kind in directory file symlink; do
   [[ ! -e "$reused/calls" ]] || fail 'existing output reached the engine'
   [[ -e "$output" || -L "$output" ]] || fail 'refused output was deleted'
 done
-# Every matrix worker captures its entire mode, and no neighbouring mode. The
-# four fixed workers therefore preserve the same complete Cartesian product.
-for mode in off on drape both; do
+# Every invocation captures its complete mode, including both geometry controls.
+for mode in off on; do
   case_number=$((case_number + 1))
   run_capture "$mode" || fail "$mode worker failed"
   [[ $(cat "$scratch/run-$case_number/calls") == "$mode" ]] || fail 'worker ran the wrong mode'
@@ -90,7 +86,7 @@ for mode in off on drape both; do
   case_number=$((case_number + 1))
   if MISSING_FILE=cloth_gameplay_unrefined_mask.txt run_capture "$mode"; then fail "$mode worker accepted missing evidence"; fi
 done
-for mode in '' missing 'off,on' '../off'; do
+for mode in '' missing drape both 'off,on' '../off'; do
   case_number=$((case_number + 1))
   if run_capture "$mode"; then fail 'accepted an invalid worker mode'; fi
   [[ ! -e "$scratch/run-$case_number/calls" ]] || fail 'invalid worker reached the engine'
@@ -213,18 +209,20 @@ for helper in tools/capture-cloth-evidence.sh tools/install-ci-macos-godot.sh \
     bash -e -o pipefail "$scratch/detect.sh") >"$scratch/detect.log" 2>&1 || fail "$helper classification failed"
   grep -Fxq visual=true "$fixture/output" || fail "$helper change skipped real capture"
 done
-# Check the exact required worker matrix and artifact contract after parsing real YAML.
+# Check the required native capture and artifact contract after parsing real YAML.
 admit() {
   jq -e '
     .jobs as $jobs | $jobs["frame-capture-cloth"] as $cloth | .cloth_component.runs.steps as $steps |
-    $cloth.name=="Frame capture (cloth evidence, ${{ matrix.pair }})" and
+    $cloth.name=="Frame capture (cloth evidence)" and
     $cloth.needs==["detect-visual-changes"] and
     $cloth.if==$jobs["frame-capture-head"].if and
     $cloth.if=="needs.detect-visual-changes.outputs.visual == '\''true'\''" and
     $cloth["runs-on"]=="macos-15" and $cloth["timeout-minutes"]==32 and
-    ($cloth|keys)==["if","name","needs","runs-on","steps","strategy","timeout-minutes"] and
-    $cloth.strategy=={"fail-fast":false,matrix:{include:[{pair:"off/on",first:"off",second:"on"},{pair:"drape/both",first:"drape",second:"both"}]}} and
+    ($cloth|keys)==["if","name","needs","runs-on","steps","timeout-minutes"] and
     ($cloth.steps|length)==2 and ($steps|length)==5 and
+    $cloth.steps[0].with=={mode:"off"} and
+    $cloth.steps[1].with=={mode:"on"} and
+    $cloth.steps[1].if=="always() && !cancelled()" and
     all($steps[]; (has("if") or has("continue-on-error"))|not) and
     $steps[0]=={uses:"actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",with:{"fetch-depth":0,"persist-credentials":false}} and
     $steps[1].run=="bash tools/install-ci-macos-godot.sh" and
@@ -252,10 +250,10 @@ for mutation in \
   '.jobs["frame-capture-cloth"].needs=["frame-capture"]' \
   '.jobs["frame-capture-cloth"]["continue-on-error"]=true' \
   '.jobs["frame-capture-cloth"]["timeout-minutes"]=60' \
-  '.jobs["frame-capture-cloth"].strategy["fail-fast"]=true' \
-  '.jobs["frame-capture-cloth"].strategy.inputs.mode=["off","on","drape"]' \
-  '.jobs["frame-capture-cloth"].strategy.inputs.mode=["off","on","drape","drape"]' \
-  '.jobs["frame-capture-cloth"].strategy.matrix.exclude=[{second:"both"}]' \
+  '.jobs["frame-capture-cloth"].strategy.matrix.mode=["off","on"]' \
+  'del(.jobs["frame-capture-cloth"].steps[0])' \
+  '.jobs["frame-capture-cloth"].steps[1].with.mode="off"' \
+  '.jobs["frame-capture-cloth"].steps[1].if="success()"' \
   '.cloth_component.runs.steps[0].with["persist-credentials"]=true' \
   '.cloth_component.runs.steps[0].with.ref="main"' \
   '.cloth_component.runs.steps[1].run="true"' \
