@@ -55,13 +55,18 @@ const HALF := WorldGen.SIZE / 2.0
 ## rest of the movement is that re-deal. The scatter RULE is untouched; a
 ## change here still has to be a reviewed act.
 const GOLDEN_FINGERPRINT := "ba6074d1"
+## The reviewed #613 composition, measured on the opt-in world before retirement.
+const REGIONAL_FINGERPRINT := "4c63d34c"
 
 
 func _ready() -> void:
+	OS.unset_environment("WAR_REGION_FOLIAGE")
 	# Perturb the process-global RNG differently before each build: foliage that
 	# leaked randf()/randi() would diverge between the two.
 	var w1 := _build_world(0x51ed270b)
 	var w2 := _build_world(0x2f8a13c4)
+	# Admission runs this test from main against the proposed WorldGen.
+	var has_preview := w1.get("_region_foliage_enabled") is bool
 
 	# 1. PRESENT — the library is actually wired in, and the density field
 	# composes the SAME prop budget it inherited (#152's guardrail): clustering
@@ -99,10 +104,11 @@ func _ready() -> void:
 	# 2b. CROSS-BOOT — the composition matches the committed golden. Placement
 	# is now driven by the density and kind fields (#152); a drift in either
 	# is invisible to the world golden, so it must be red HERE.
-	if GOLDEN_FINGERPRINT == "__RECORD__":
+	var expected := GOLDEN_FINGERPRINT if has_preview else REGIONAL_FINGERPRINT
+	if expected == "__RECORD__":
 		print("RECORD foliage placement golden: %s" % fp1)
-	elif fp1 != GOLDEN_FINGERPRINT:
-		_fail("foliage placement fingerprint %s != golden %s — the composition changed (intended? update the golden) or a boot-varying source crept in" % [fp1, GOLDEN_FINGERPRINT])
+	elif fp1 != expected:
+		_fail("foliage placement fingerprint %s != golden %s — the composition changed (intended? update the golden) or a boot-varying source crept in" % [fp1, expected])
 		return
 
 	# 7. COMPOSED, NOT CONFETTI (#152) — the acceptance criterion made a law:
@@ -159,7 +165,14 @@ func _ready() -> void:
 				# In the bare band the density is 0 whatever the height says —
 				# nothing to divide, nothing to learn about elevation there.
 				if noise_term >= 0.1:
-					flat.append(Vector2(h, w1._foliage_density_at(probe, pz) / noise_term))
+					var density := w1._foliage_density_at(probe, pz)
+					if has_preview:
+						flat.append(Vector2(h, density / noise_term))
+					elif density < 1.0:
+						# Isolate shelter from the regional multiplier. A saturated
+						# density cannot be inverted because the clamp lost the excess.
+						var profile := GroundRegions.foliage_for(w1._region_sites, probe, pz)
+						flat.append(Vector2(h, density / (noise_term * float(profile[&"density"]))))
 			pz += 2.0
 		probe += 2.0
 	# A percentile split cannot produce an empty class, so it cannot inherit the

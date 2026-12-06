@@ -1,11 +1,8 @@
 extends Node
 
-## Product-law and composition guard for #612's regional foliage preview.
-##
-## The break this catches is a region flag that is inert, leaks into the
-## default world, or gives every named ground region the same cover profile.
-## It exercises the real WorldGen scatter in both states; no synthetic field or
-## mock can prove that the profiles reach the rendered placement path.
+## Shipping-path composition guard for #612. Admission uses this test from
+## main, so check the preview controls until #613 makes the regional scatter
+## ordinary. Both revisions still exercise real WorldGen and rendered batches.
 
 const FLAG_ENV := "WAR_REGION_FOLIAGE"
 const DEFAULT_FINGERPRINT := "ba6074d1"
@@ -24,9 +21,12 @@ func _ready() -> void:
 	var original := OS.get_environment(FLAG_ENV)
 	OS.unset_environment(FLAG_ENV)
 	var baseline := _build_world(0x6120)
-
-	OS.set_environment(FLAG_ENV, "1")
+	var has_preview := baseline.get("_region_foliage_enabled") is bool
+	if has_preview:
+		OS.set_environment(FLAG_ENV, "1")
 	var enabled_a := _build_world(0x6121)
+	if not has_preview:
+		OS.set_environment(FLAG_ENV, "0")
 	var enabled_b := _build_world(0x6122)
 
 	if original.is_empty():
@@ -34,15 +34,16 @@ func _ready() -> void:
 	else:
 		OS.set_environment(FLAG_ENV, original)
 
-	_test_default_stays_identical(baseline)
-	_test_enabled_scatter_is_real_and_deterministic(baseline, enabled_a, enabled_b)
-	_test_each_region_owns_a_profile(baseline, enabled_a)
+	if has_preview:
+		_test_default_stays_identical(baseline)
+		_test_each_region_owns_a_profile(baseline, enabled_a)
+	_test_enabled_scatter_is_real_and_deterministic(baseline, enabled_a, enabled_b, has_preview)
 	_test_boundary_profiles_follow_all_region_shares()
 	_test_enabled_scatter_keeps_world_safety(enabled_a)
 
 	if _failures.is_empty():
 		print(
-			"TEST PASS — regional foliage is default-off, deterministic, and distinct across every ground region"
+			"TEST PASS — regional foliage is deterministic, grounded, collision-free, and continuously blended"
 		)
 	else:
 		for failure in _failures:
@@ -72,7 +73,7 @@ func _test_default_stays_identical(world: WorldGen) -> void:
 
 
 func _test_enabled_scatter_is_real_and_deterministic(
-	baseline: WorldGen, enabled_a: WorldGen, enabled_b: WorldGen
+	baseline: WorldGen, enabled_a: WorldGen, enabled_b: WorldGen, has_preview: bool
 ) -> void:
 	var base_fp := _fingerprint(baseline.foliage_placements())
 	var enabled_fp := _fingerprint(enabled_a.foliage_placements())
@@ -84,7 +85,7 @@ func _test_enabled_scatter_is_real_and_deterministic(
 				% [enabled_a.foliage_placements().size(), WorldGen.FOLIAGE_COUNT]
 			)
 		)
-	if enabled_fp == base_fp:
+	if has_preview and enabled_fp == base_fp:
 		_fail(
 			(
 				"%s=1 produced the default placement fingerprint %s — the preview is inert"
@@ -92,7 +93,7 @@ func _test_enabled_scatter_is_real_and_deterministic(
 			)
 		)
 	if enabled_fp != second_fp:
-		_fail("enabled builds leaked global RNG or wall clock: %s != %s" % [enabled_fp, second_fp])
+		_fail("regional builds disagreed after changing the RNG seed and checking stale settings: %s != %s" % [enabled_fp, second_fp])
 
 
 func _test_each_region_owns_a_profile(baseline: WorldGen, enabled: WorldGen) -> void:
