@@ -1,7 +1,6 @@
 extends Node
-## Exercises the recipe compositor before and after woven cloth becomes the default.
-## The material may change without changing the immutable garment, another
-## equipment material, the stored recipe, or the imported shared resource.
+## Exercises the default woven material on the real recipe compositor.
+## The immutable garment, other equipment, stored recipes and shared assets retain their identity.
 
 const FLAG := "WAR_RAGGED_CLOTH_DETAIL"
 const GARMENT := "Equip_loincloth_ragged"
@@ -28,16 +27,16 @@ func _ready() -> void:
 	var off_piece := _piece(off, GARMENT)
 	var imported := off_piece.mesh.surface_get_material(0) as StandardMaterial3D
 	var default_material := off_piece.get_surface_override_material(0) as StandardMaterial3D
-	var woven_by_default := default_material != null
+	_check(default_material != null, "ordinary launches use woven cloth without a preview flag")
 	OS.set_environment(FLAG, "true")
 	var malformed := CharacterFactory.build(recipe)
-	_check((_piece(malformed, GARMENT).get_surface_override_material(0) != null) == woven_by_default,
+	_check(_piece(malformed, GARMENT).get_surface_override_material(0) != null,
 		"a malformed legacy value does not change the default material")
 	OS.set_environment(FLAG, "1")
 	var on := CharacterFactory.build(recipe)
 	var garment := _piece(on, GARMENT)
 	var material := garment.get_surface_override_material(0) as StandardMaterial3D
-	_check(material != null, "the actual CharacterFactory garment receives woven detail when opted in")
+	_check(material != null, "the former opt-in value still produces woven cloth")
 	if material != null:
 		_check(material != imported, "the imported shared material is never mutated")
 		_check(material.cull_mode == imported.cull_mode
@@ -72,34 +71,34 @@ func _ready() -> void:
 		for index in fresh.size():
 			_check(fresh[index].get_image().get_data() == actual[index].get_image().get_data(),
 				"an independent rebake reproduces every byte, including mipmaps")
-		if woven_by_default:
+		if default_material != null:
 			_check(default_material.albedo_texture == material.albedo_texture
 				and default_material.normal_texture == material.normal_texture
 				and default_material.roughness_texture == material.roughness_texture,
 				"the default and formerly opted-in cloth use the same maps")
 		_check(_piece(on, "Equip_shirt_ragged").get_active_material(0)
 			== _piece(off, "Equip_shirt_ragged").get_active_material(0),
-			"the preview leaves other equipment materials alone")
+			"woven cloth leaves other equipment materials alone")
 		var another := CharacterFactory.build(recipe)
 		var repeated := _piece(another, GARMENT).get_surface_override_material(0) as StandardMaterial3D
 		_check(repeated != material, "characters own their material settings")
 		_check(repeated.albedo_texture == material.albedo_texture,
 			"immutable generated maps are shared instead of rebaked per character")
 		another.free()
-	OS.unset_environment(FLAG)
+	OS.set_environment(FLAG, "0")
 	var after := CharacterFactory.build(recipe)
-	_check((_piece(after, GARMENT).get_surface_override_material(0) != null) == woven_by_default,
-		"clearing the legacy flag restores the normal launch material")
-	if not woven_by_default:
-		_check(_piece(after, GARMENT).get_active_material(0) == imported,
-			"the opt-in preview leaves the shared baked material intact")
+	var zero_material := _piece(after, GARMENT).get_surface_override_material(0) as StandardMaterial3D
+	_check(zero_material != null and material != null and zero_material.albedo_texture == material.albedo_texture,
+		"the retired flag cannot turn off the normal launch material")
+	_check(off_piece.mesh.surface_get_material(0) == imported,
+		"weaving leaves the shared baked material intact")
 	_check(recipe == original and CharacterFactory.refusal_reason(recipe) == "",
 		"composing the garment never rewrites the character recipe")
 	off.free()
 	malformed.free()
 	on.free()
 	after.free()
-	_historical_recipes(woven_by_default)
+	_historical_recipes()
 	if had_flag:
 		OS.set_environment(FLAG, prior)
 	else:
@@ -109,10 +108,9 @@ func _ready() -> void:
 		get_tree().quit(0)
 
 
-## Read each shipped recipe format through the actual compositor in both
-## material states, including grandfathered finite deformation beyond bounds
-## for new writes. Rendering the preview may never upgrade or rewrite a save.
-func _historical_recipes(woven_by_default: bool) -> void:
+## Read each shipped recipe format with both former flag values, including
+## grandfathered deformation beyond the limits for new writes.
+func _historical_recipes() -> void:
 	for legacy: Dictionary in [
 		{"version": 1, "shapes": {"torso_vshape": CharacterFactory.SHAPE_WEIGHT_MAX + 0.01}},
 		{"version": 2, "equipment": {"torso": "shirt_ragged"}},
@@ -129,8 +127,8 @@ func _historical_recipes(woven_by_default: bool) -> void:
 			var garment := _piece(character, GARMENT)
 			_check(garment != null, "historical recipes retain their implicit ragged base")
 			if garment != null:
-				_check((garment.get_surface_override_material(0) != null) == (woven_by_default or state == "1"),
-					"historical garments follow the same woven material rollout")
+				_check(garment.get_surface_override_material(0) != null,
+					"historical garments use woven cloth with either former flag value")
 			_check(legacy == stored and CharacterFactory.refusal_reason(legacy) == "",
 				"historical fields, versions and values are retained exactly")
 			character.free()

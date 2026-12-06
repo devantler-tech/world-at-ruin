@@ -678,9 +678,8 @@
   equipment-inset skin; player morphs, imported resources and saved recipes stay intact.
   The `ragged_cloth` capture includes `_unrefined` and `_unrefined_mask` arms that
   remove this refinement alone, including its skin restoration, while retaining earlier
-  drape. The existing `_geometry_flat` arm removes all drape and cannot evidence
-  this refinement by itself. Both geometry and material previews remain independent
-  and default-off; the 2026-11-01 decisions never activate them.
+  drape. The existing `_geometry_flat` arm removes all drape. Ordinary launches
+  use woven cloth. The geometry previews remain independent of the material.
 - **Player-visible work is judged on the frame, not the suite:** before calling a player-visible
   change ready, render or play it, look at it, and judge it against the
   **[Quality bar](../../AGENTS.md#quality-bar--it-has-to-resemble-a-aaa-game)** (AAA resemblance). The PR must

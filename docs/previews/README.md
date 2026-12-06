@@ -32,7 +32,6 @@ given, saved characters must keep their shape and equipment.
 | [Walk cycle](#walk-cycle) | `WAR_WALK_CYCLE` | [#405](https://github.com/devantler-tech/world-at-ruin/issues/405) | 2026-07-27 | — |
 | [Drifting ash](#drifting-ash) | `WAR_ASH_FIELD_DRIFT` | [#577](https://github.com/devantler-tech/world-at-ruin/issues/577) | 2026-07-29 | — |
 | [Run cycle](#run-cycle) | `WAR_RUN_CYCLE` | [#868](https://github.com/devantler-tech/world-at-ruin/issues/868) | 2026-09-23 | — |
-| [Ragged-cloth material](#ragged-cloth-material) | `WAR_RAGGED_CLOTH_DETAIL` | [#947](https://github.com/devantler-tech/world-at-ruin/issues/947) | 2026-10-01 | 2026-11-01 |
 | [Ragged-wrap drape](#ragged-wrap-drape) | `WAR_RAGGED_CLOTH_DRAPE` | [#950](https://github.com/devantler-tech/world-at-ruin/issues/950) | 2026-10-01 | 2026-11-01 |
 | [Ragged-wrap waist refinement](#ragged-wrap-waist-refinement) | `WAR_RAGGED_WRAP_REFINEMENT` | [#1275](https://github.com/devantler-tech/world-at-ruin/issues/1275) | 2026-10-06 | 2026-11-01 |
 | [Regional exposed stone](#regional-exposed-stone) | `WAR_REGION_STONE` | [#1287](https://github.com/devantler-tech/world-at-ruin/issues/1287) | 2026-10-08 | 2026-11-07 |
@@ -131,37 +130,6 @@ instead of the upright standing pose sliding at sprint speed.
 
 **Decide:** flip on · iterate (name the gap) · remove. If the run flips on before the walk,
 the default path must still blend cleanly from the standing pose into the run.
-
-## Ragged-cloth material
-
-**Launch setting:** `WAR_RAGGED_CLOTH_DETAIL=1`. **Retires through:**
-[#947](https://github.com/devantler-tech/world-at-ruin/issues/947). **Decision due:**
-2026-11-01.
-
-**What the player sees change:** the ragged wrap every new character wakes in gets woven
-fibres, stains, worn sewing and broad gathered folds, instead of a flat baked surface.
-
-| Shipped material | Preview |
-|---|---|
-| ![Shipped front](../evidence/issue-946-ragged-cloth/front-off.png) | ![Woven front](../evidence/issue-946-ragged-cloth/front-on.png) |
-| ![Shipped rear](../evidence/issue-946-ragged-cloth/rear-off.png) | ![Woven rear](../evidence/issue-946-ragged-cloth/rear-on.png) |
-
-The latest state of the material, with gathered folds:
-
-| Before the folds | With the folds |
-|---|---|
-| ![Front before the folds](../evidence/issue-958-gathered-wrap/cloth_front_before.png) | ![Front with gathered folds](../evidence/issue-958-gathered-wrap/cloth_front.png) |
-
-[Weave evidence](../evidence/issue-946-ragged-cloth/README.md) ·
-[sewing evidence](../evidence/issue-954-sewn-wrap/README.md) ·
-[gathered-fold evidence](../evidence/issue-958-gathered-wrap/README.md)
-
-**Still unfinished, from #947:**
-
-> Record the material-only art verdict using the actual front/rear/gameplay evidence and the remaining drape/shape gap.
-
-**Decide:** flip on · iterate (name the gap) · remove. #947 judges the material only; the
-drape and the waist are decided separately below.
 
 ## Ragged-wrap drape
 

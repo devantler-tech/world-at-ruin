@@ -473,7 +473,7 @@ static func _equip_piece(skeleton: Skeleton3D, body_mesh: MeshInstance3D, piece_
 		if RaggedDrape.refinement_enabled():
 			body_mesh.set_meta(RaggedDrape.SKIN_SOURCE_META, body_mesh.mesh)
 			body_mesh.mesh = RaggedDrape.waist_skin(body_mesh.mesh as ArrayMesh)
-	if piece_name == "loincloth_ragged" and RaggedCloth.enabled():
+	if piece_name == "loincloth_ragged":
 		var source := piece_mesh.get_active_material(0) as StandardMaterial3D
 		if source != null:
 			piece_mesh.set_surface_override_material(0, RaggedCloth.material(source))

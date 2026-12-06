@@ -20,11 +20,11 @@ cat >"$scratch/bin/godot" <<'ENGINE'
 #!/usr/bin/env bash
 set -euo pipefail
 [[ "$*" == '--path client res://tools/frame_capture.tscn' && $WAR_SCENARIO == ragged_cloth ]] || exit 90
-case "$WAR_RAGGED_CLOTH_DETAIL:$WAR_RAGGED_CLOTH_DRAPE" in
-  0:0) mode=off; detail=false; drape=false ;;
-  1:0) mode=on; detail=true; drape=false ;;
-  0:1) mode=drape; detail=false; drape=true ;;
-  1:1) mode=both; detail=true; drape=true ;;
+case "$WAR_CLOTH_CAPTURE_BAKED:$WAR_RAGGED_CLOTH_DRAPE" in
+  1:0) mode=off; detail=false; drape=false ;;
+  0:0) mode=on; detail=true; drape=false ;;
+  1:1) mode=drape; detail=false; drape=true ;;
+  0:1) mode=both; detail=true; drape=true ;;
   *) exit 91 ;;
 esac
 [[ $WAR_RAGGED_WRAP_REFINEMENT == "$WAR_RAGGED_CLOTH_DRAPE" &&

@@ -1770,12 +1770,21 @@ static func ragged_unrefined_mesh(garment: MeshInstance3D) -> ArrayMesh:
 	return RaggedDrape.mesh(garment.get_meta(RaggedDrape.SOURCE_META) as ArrayMesh, false)
 
 
-## Only the selected ablation switches differ; the active material and source
-## palette remain identical, and disabled detail never consults source metadata.
+## The generated maps identify the woven material even when an inspection
+## replaces the normal garment with its baked comparison material.
+static func _has_woven_cloth(material: StandardMaterial3D) -> bool:
+	return material != null and not RaggedCloth._maps.is_empty() \
+		and material.albedo_texture == RaggedCloth._maps[0] \
+		and material.normal_texture == RaggedCloth._maps[1] \
+		and material.roughness_texture == RaggedCloth._maps[2]
+
+
+## An ablation isolates tailoring or folds while preserving the original palette.
 static func _ragged_ablation_material(
 		garment: MeshInstance3D, tailoring: bool, folds: bool) -> StandardMaterial3D:
-	var result := garment.get_active_material(0).duplicate() as StandardMaterial3D
-	if not RaggedCloth.enabled():
+	var active := garment.get_active_material(0) as StandardMaterial3D
+	var result := active.duplicate() as StandardMaterial3D
+	if not _has_woven_cloth(active):
 		return result
 	var source_mesh := garment.get_meta(RaggedDrape.SOURCE_META, garment.mesh) as Mesh
 	var source := source_mesh.surface_get_material(0) as StandardMaterial3D
@@ -1858,6 +1867,13 @@ func _capture_ragged_cloth(dir: String, main: Node) -> void:
 		_fail("the actual player has no visible immutable ragged garment or pinned pose")
 		return
 	var material := garment.get_active_material(0) as StandardMaterial3D
+	if not _has_woven_cloth(material):
+		_fail("the actual player has no woven garment material")
+		return
+	var woven := OS.get_environment("WAR_CLOTH_CAPTURE_BAKED") != "1"
+	if not woven:
+		garment.set_surface_override_material(0, null)
+		material = garment.get_active_material(0) as StandardMaterial3D
 	var original_override := garment.get_surface_override_material(0)
 	var original_mesh := garment.mesh
 	var unrefined_mesh := ragged_unrefined_mesh(garment)
@@ -1941,10 +1957,10 @@ func _capture_ragged_cloth(dir: String, main: Node) -> void:
 		if name != "cloth_gameplay" and contribution <= noise * 3.0 + 0.004:
 			_fail("%s: flat-material signal %.5f does not separate from repeated-frame noise %.5f" % [name, contribution, noise])
 			return
-		if RaggedCloth.enabled() and name != "cloth_gameplay" and tailoring_signal <= tailoring_noise * 3.0 + 0.004:
+		if woven and name != "cloth_gameplay" and tailoring_signal <= tailoring_noise * 3.0 + 0.004:
 			_fail("%s: tailoring signal %.5f does not separate from repeat noise %.5f" % [name, tailoring_signal, tailoring_noise])
 			return
-		if RaggedCloth.enabled() and name != "cloth_gameplay" and fold_signal <= noise * 3.0 + 0.0015:
+		if woven and name != "cloth_gameplay" and fold_signal <= noise * 3.0 + 0.0015:
 			_fail("%s: fold-only signal %.5f does not separate from repeat noise %.5f" % [name, fold_signal, noise])
 			return
 		for arm: Array in [[name, drawn], [name + "_repeat", repeated],
@@ -1961,7 +1977,7 @@ func _capture_ragged_cloth(dir: String, main: Node) -> void:
 		print("FOLD READ %s — visible %d px, fold-only signal %.5f, repeat noise %.5f" % [name, points.size(), fold_signal, noise])
 		print("WRAP READ %s — union %d px, waist/shell-only signal %.5f, repeat noise %.5f" % [name, refinement_points.size(), refinement_signal, refinement_noise])
 	print("WRAP REFINEMENT — enabled=%s" % RaggedDrape.refinement_enabled())
-	print("CAPTURE PASS — ragged cloth: front, rear, profile and gameplay; detail=%s drape=%s" % [RaggedCloth.enabled(), RaggedDrape.enabled()])
+	print("CAPTURE PASS — ragged cloth: front, rear, profile and gameplay; detail=%s drape=%s" % [woven, RaggedDrape.enabled()])
 	get_tree().quit(0)
 
 

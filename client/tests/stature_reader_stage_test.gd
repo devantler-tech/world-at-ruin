@@ -184,7 +184,8 @@ func _check_leg_geometry() -> void:
 		skeleton.force_update_all_bone_transforms()
 		for bone in skeleton.get_bone_count():
 			_check(skeleton.get_bone_global_pose(bone).is_equal_approx(skeleton.get_bone_global_rest(bone)), "all leg rests remain TRS-compatible")
-		built.free()
+		# Let the render server finish processing the skinned mesh and its material.
+		built.queue_free()
 
 
 func _segments(built: Node3D) -> Vector2:

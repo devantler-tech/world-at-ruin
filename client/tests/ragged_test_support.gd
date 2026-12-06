@@ -1,15 +1,13 @@
 class_name RaggedTestSupport
 extends RefCounted
-## A real opted-in garment fixture for independently controlled ablations.
+## A real woven garment fixture for independently controlled ablations.
 
 
 static func preview_fixture() -> Dictionary:
-	var state := TestEnvironment.snapshot([RaggedCloth.FLAG_ENV])
-	OS.set_environment(RaggedCloth.FLAG_ENV, "1")
 	var character := CharacterFactory.build(CharacterFactory.load_recipe("res://recipes/wanderer.json"))
 	var garment := CharacterFactory.find_skeleton(character).get_node("Equip_loincloth_ragged") as MeshInstance3D
 	return {"character": character, "garment": garment, "mesh": garment.mesh,
-		"preview": garment.get_active_material(0), "environment": state}
+		"preview": garment.get_active_material(0)}
 
 
 ## An ablation must preserve the live mesh and common render settings.
@@ -23,4 +21,3 @@ static func retained_settings(garment: MeshInstance3D, mesh: Mesh, preview: Stan
 
 static func release_fixture(fixture: Dictionary) -> void:
 	(fixture["character"] as Node).free()
-	TestEnvironment.restore(fixture["environment"])
