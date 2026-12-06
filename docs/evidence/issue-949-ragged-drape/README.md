@@ -87,7 +87,10 @@ remains #947. Both dates are 2026-11-01 and never activate either preview.
   shared by the approved direction; the reference's distinctive expression is
   excluded and future tailoring needs a separate judgment.
 
-## Reproduce
+## Reproduce the original preview
+
+Use the reviewed preview revision for these launch settings. The current client
+applies the refined wrap during ordinary launches.
 
 Create a new private directory with an absent character save. Change the two
 flag values independently to inspect every combination.

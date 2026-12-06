@@ -115,7 +115,10 @@ passes the unchanged frozen-base regression.
   is shared; the reference's distinctive expression is excluded. Future cut,
   fraying and motion require their own reference-distance judgment.
 
-## Reproduce
+## Reproduce the original preview
+
+Use the reviewed preview revision for these launch settings. The current client
+applies the refined wrap during ordinary launches.
 
 Use a fresh directory with absent save files. Repeat with independent flag
 material/drape values `0/0`, `0/1`, `1/0` and `1/1`, enabling the refinement

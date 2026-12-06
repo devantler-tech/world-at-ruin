@@ -6,7 +6,6 @@ var _failed := false
 
 
 func _ready() -> void:
-	var state := RaggedTestSupport.select_refined_wrap()
 	var oracle := load("res://tests/equipment_visibility_test.gd").new() as Node
 	var recipes := [
 		CharacterFactory.load_recipe("res://recipes/wanderer.json"),
@@ -54,7 +53,6 @@ func _ready() -> void:
 		on.free()
 		off.free()
 	oracle.free()
-	TestEnvironment.restore(state)
 	if not _failed:
 		print("TEST PASS — narrowed waist reveals intact morphed/skinned skin for presets and historical recipes")
 	get_tree().quit(1 if _failed else 0)

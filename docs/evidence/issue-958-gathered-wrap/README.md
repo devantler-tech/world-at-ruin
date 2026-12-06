@@ -100,7 +100,10 @@ accessory slots remain outside this slice. #947 and #950 retain their separate
   is shared; the reference's distinctive expression is excluded. Future garment
   geometry and motion still need their own reference-distance judgment.
 
-## Reproduce
+## Reproduce the original preview
+
+Use the reviewed preview revision for these launch settings. The current client
+applies the refined wrap during ordinary launches.
 
 Use a new directory with absent save files. Set material and geometry flags
 independently to inspect every combination. The capture includes repeat,
