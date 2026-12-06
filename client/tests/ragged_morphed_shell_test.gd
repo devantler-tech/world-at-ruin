@@ -6,8 +6,7 @@ var _failed := false
 
 
 func _ready() -> void:
-	var state := TestEnvironment.snapshot([RaggedDrape.FLAG_ENV, RaggedDrape.REFINEMENT_FLAG_ENV])
-	OS.set_environment(RaggedDrape.REFINEMENT_FLAG_ENV, "1")
+	var state := RaggedTestSupport.select_refined_wrap()
 	var oracle := load("res://tests/equipment_visibility_test.gd").new() as Node
 	for case: Array in [[{"belly": -1.0}, false], [{"belly": -1.0, "buttocks_full": -1.0}, false],
 			[{"belly": 2.0}, false], [{"hips_wide": 2.0}, false], [{"belly": -1.0}, true],
@@ -17,20 +16,21 @@ func _ready() -> void:
 		var shapes: Dictionary = case[0]
 		var recipe := {"version": 4, "shapes": shapes, "equipment": {}}
 		var saved := recipe.duplicate(true)
-		OS.unset_environment(RaggedDrape.FLAG_ENV)
 		var off := CharacterFactory.build(recipe)
+		RaggedTestSupport.restore_imported_wrap(off)
 		add_child(off)
 		var off_skeleton := CharacterFactory.find_skeleton(off)
 		var off_piece := _piece(off_skeleton)
 		var reference: PackedVector3Array = oracle.call("drawn", off_skeleton, off_piece)[0]
-		OS.set_environment(RaggedDrape.FLAG_ENV, "1")
 		var on := CharacterFactory.build({"version": 4, "equipment": {}} if case[1] else recipe)
 		add_child(on)
-		if case[1]:
-			for shape: String in shapes:
-				CharacterFactory.set_shape_weight(on, shape, float(shapes[shape]))
 		var skeleton := CharacterFactory.find_skeleton(on)
 		var garment := _piece(skeleton)
+		if case[1]:
+			var initial := garment.mesh
+			for shape: String in shapes:
+				CharacterFactory.set_shape_weight(on, shape, float(shapes[shape]))
+			_check(garment.mesh != initial, "live creator edits recompute the refined shell")
 		for shape: String in shapes:
 			var shape_index := garment.find_blend_shape_by_name(shape)
 			_check(shape_index >= 0 and is_equal_approx(garment.get_blend_shape_value(shape_index), float(shapes[shape])),

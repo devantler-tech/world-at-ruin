@@ -42,8 +42,10 @@ func _ready() -> void:
 		_check(material.cull_mode == imported.cull_mode
 			and material.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED,
 			"the double-sided opaque base retains its coverage")
-		_check(garment.mesh == off_piece.mesh and garment.skin == off_piece.skin,
-			"mesh topology, morphs and skin bindings remain the shipped resources")
+		_check(garment.mesh.surface_get_arrays(0) == off_piece.mesh.surface_get_arrays(0)
+			and garment.mesh.surface_get_blend_shape_arrays(0) == off_piece.mesh.surface_get_blend_shape_arrays(0)
+			and garment.skin == off_piece.skin,
+			"the retired material switch preserves mesh data, morphs and skin bindings")
 		_check(not garment.mesh.surface_get_arrays(0)[Mesh.ARRAY_TANGENT].is_empty(),
 			"the imported mesh supplies tangents for fibre normals")
 		_check(material.metallic == 0.0 and material.roughness >= 0.8,

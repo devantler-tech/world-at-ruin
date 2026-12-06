@@ -2,26 +2,23 @@ extends Node
 ## Measure the actual composed closed shell. Source coordinates select bands
 ## and paired panel faces; they never compute the acceptance dimensions.
 
-const FLAG := "WAR_RAGGED_CLOTH_DRAPE"
 var _failed := false
 
 
 func _ready() -> void:
-	var state := TestEnvironment.snapshot([FLAG, RaggedDrape.REFINEMENT_FLAG_ENV])
-	OS.unset_environment(FLAG)
-	OS.set_environment(RaggedDrape.REFINEMENT_FLAG_ENV, "1")
+	var state := RaggedTestSupport.select_refined_wrap()
 	var recipe: Dictionary = CharacterFactory.load_recipe("res://recipes/wanderer.json")
 	var original: Dictionary = recipe.duplicate(true)
 	var off := CharacterFactory.build(recipe)
+	RaggedTestSupport.restore_imported_wrap(off)
 	var source := _garment(off).mesh as ArrayMesh
-	OS.set_environment(FLAG, "1")
 	var on := CharacterFactory.build(recipe)
 	var garment := _garment(on)
 	var dimensions := _dimensions(source, garment.mesh as ArrayMesh)
 	var control := _dimensions(source, source)
 	print("WRAP SHAPE — band_mm=%.6f panel_mm=%.6f old_band_mm=%.6f old_panel_mm=%.6f" % [
 		dimensions[0] * 1000.0, dimensions[1] * 1000.0, control[0] * 1000.0, control[1] * 1000.0])
-	_check(dimensions[0] <= 0.026, "opt-in waist band is at most 26 mm high, rather than the original 52 mm board")
+	_check(dimensions[0] <= 0.026, "refined waist band is at most 26 mm high")
 	_check(dimensions[1] <= 0.003, "closed hanging panel shell is at most 3 mm thick")
 	_check(control[0] > 0.05 and control[1] > 0.007, "unchanged imported geometry fails both shape criteria")
 	_check(_closed(garment.mesh as ArrayMesh), "refinement retains a closed opaque manifold at every seam")
