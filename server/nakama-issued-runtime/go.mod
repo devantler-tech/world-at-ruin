@@ -1,6 +1,6 @@
 module github.com/devantler-tech/world-at-ruin/server/nakama-issued-runtime
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/devantler-tech/world-at-ruin/server v0.0.0
