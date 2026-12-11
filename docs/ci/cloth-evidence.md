@@ -1,10 +1,11 @@
 # Cloth capture evidence
 
 The required **Frame capture (cloth evidence)** job runs the baked comparison and
-woven default on one native macOS worker. It runs alongside source and exported
-capture when visual changes are selected. Changes to the capture script or macOS
-installer also select the job. The **CI - Required Checks** aggregate requires a
-successful result when capture is selected.
+woven default on one native macOS worker. Visual changes select cloth and source
+capture. Exported capture uses the narrower `export_affecting` selector. Changes
+to the capture script or macOS installer also select cloth capture. The
+**CI - Required Checks** aggregate requires a successful result when capture is
+selected.
 
 Each mode has a 15-minute limit. The second runs after a failed first mode
 unless the workflow was cancelled. The worker has 32 minutes for both modes.
@@ -45,7 +46,7 @@ evidence is unchanged.
 
 ## Validate a change
 
-Run `bash tools/native-worker-plan.test.sh` for complete five-worker routing and
+Run `bash tools/native-worker-plan.test.sh` for complete four-worker routing and
 failure acknowledgements. Run `bash tools/cloth-capture.test.sh` for the actual capture script's synthetic
 complete-set and refusal controls, the installer's checksum-before-install
 controls, real Git change-routing fixtures and parsed required-job wiring.
@@ -54,7 +55,7 @@ omission, skip and error-masking controls. These local tests validate enforcemen
 they are not proof that real Metal rendered correctly.
 
 Before promotion, inspect the complete hosted run at the proposed head: all
-cloth modes must succeed, their four artifacts must contain all 320 evidence files, and
+cloth modes must succeed, their two artifacts must contain all 160 images and captions, and
 all other required jobs must remain green. Record source-frame, cloth and overall
 feedback times, including setup and runner waits. Keeping every mode's 15-minute
 bound is not proof that the entire workflow meets the portfolio's

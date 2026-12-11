@@ -1,10 +1,12 @@
 # Ragged-wrap geometry preview (#949)
 
-`WAR_RAGGED_CLOTH_DRAPE=1` applies original static outward folds to a private
-copy of the permanent ragged wrap. The waist attachment stays pinned; the
-hanging panels flare and sag slightly. The baked asset, topology, UVs, skin
-bindings and every saved positional morph delta remain unchanged. Ordinary
-launches retain the shipped geometry. `WAR_RAGGED_CLOTH_DETAIL` is independent.
+At the original preview revision, `WAR_RAGGED_CLOTH_DRAPE=1` applied static
+outward folds to a private copy of the permanent ragged wrap. The waist
+attachment stayed pinned while the hanging panels flared and sagged slightly.
+The preview retained the baked asset, topology, UVs, skin bindings and saved
+positional morph deltas. `WAR_RAGGED_CLOTH_DETAIL` independently selected the
+material preview. The current client applies the refined wrap during ordinary
+launches.
 
 ## Actual frames
 
@@ -89,13 +91,13 @@ remains #947. Both dates are 2026-11-01 and never activate either preview.
 
 ## Reproduce the original preview
 
-Use the reviewed preview revision for these launch settings. The current client
-applies the refined wrap during ordinary launches.
+In a separate checkout, use the reviewed preview revision from [#951](https://github.com/devantler-tech/world-at-ruin/pull/951).
 
 Create a new private directory with an absent character save. Change the two
 flag values independently to inspect every combination.
 
 ```sh
+git switch --detach 376d8e8a64b4fca5ff59e8cc3c35540efa17be4d
 mkdir -p /tmp/war-drape-inspection
 WAR_RAGGED_CLOTH_DRAPE=1 WAR_RAGGED_CLOTH_DETAIL=1 WAR_SCENARIO=ragged_cloth \
 WAR_SHOT_DIR=/tmp/war-drape-inspection \
