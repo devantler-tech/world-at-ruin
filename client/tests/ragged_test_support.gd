@@ -3,14 +3,6 @@ extends RefCounted
 ## A real woven garment fixture for independently controlled ablations.
 
 
-static func select_refined_wrap() -> Dictionary:
-	var flags := [RaggedDrape.FLAG_ENV, RaggedDrape.REFINEMENT_FLAG_ENV]
-	var previous := TestEnvironment.snapshot(flags)
-	for flag: String in flags:
-		OS.set_environment(flag, "1")
-	return previous
-
-
 ## Compare a composed character with its original imported meshes while
 ## preserving the exact pose and morph weights produced by the compositor.
 static func restore_imported_wrap(character: Node3D) -> void:

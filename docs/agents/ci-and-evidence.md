@@ -62,13 +62,11 @@ refusal, complete scene selection and cleanup acknowledgments. Run
 `bash tools/sandbox-runtime-handoff.test.sh` and the deadline/lifecycle suites
 after changes. See [runtime inventory](../../docs/ci/trusted-runtime-inventory.md).
 
-Cloth capture runs in two required native macOS workers (`off/on`, `drape/both`), in parallel with the
-remaining source frames. Preserve all four modes, four views, ten comparison
-arms and both image/caption files; never exchange evidence for a shorter job.
-Each full mode retains its fifteen-minute bound and independent installation;
-the second mode is attempted even after a failed first mode. Complete visual CI
-uses five expanded Mac workers; actual queue-inclusive hosted timings, not that
-count or a combined worker's safety timeout, establish the feedback budget.
+Cloth capture runs on one required native macOS worker alongside source frames.
+Preserve both materials, four views, ten comparison arms and their images and
+captions. Each mode retains its fifteen-minute limit and verified installation.
+The woven mode runs after a failed baked comparison. Complete visual CI uses
+four Mac workers. Measure feedback with queue-inclusive hosted timings.
 Run `bash tools/cloth-capture.test.sh` and
 `bash tools/client-proof-workflow-guard.test.sh` after changing its capture,
 verified installer, routing or required-result wiring. Local synthetic controls
