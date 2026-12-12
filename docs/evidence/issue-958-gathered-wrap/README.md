@@ -1,11 +1,12 @@
 # Gathered wrap preview (#958)
 
-`WAR_RAGGED_CLOTH_DETAIL=1` gives the permanent ragged wrap broad, uneven
-gathers and rounded folded-edge lighting alongside its weave and worn sewing.
-`WAR_RAGGED_CLOTH_DRAPE=1` independently eases the hanging panel into its fixed
-waist over ten millimetres. Both previews remain default-off. The closed opaque
-base, imported assets, historical positional morphs and saved characters stay
-intact; these are static folds, without cloth simulation.
+At the original preview revision, `WAR_RAGGED_CLOTH_DETAIL=1` gave the permanent
+ragged wrap uneven gathers and rounded folded-edge lighting alongside its weave
+and worn sewing. `WAR_RAGGED_CLOTH_DRAPE=1` independently eased the hanging
+panel into its fixed waist over ten millimetres. Both previews were default-off
+at that revision. The static folds preserved the closed opaque base, imported
+assets, positional morphs and saved characters. The current client applies the
+refined wrap during ordinary launches.
 
 ## Whole actual game frames
 
@@ -100,13 +101,16 @@ accessory slots remain outside this slice. #947 and #950 retain their separate
   is shared; the reference's distinctive expression is excluded. Future garment
   geometry and motion still need their own reference-distance judgment.
 
-## Reproduce
+## Reproduce the original preview
+
+In a separate checkout, use the reviewed preview revision from [#959](https://github.com/devantler-tech/world-at-ruin/pull/959).
 
 Use a new directory with absent save files. Set material and geometry flags
 independently to inspect every combination. The capture includes repeat,
 fold-off, sewing-off, flat-material and geometry-flat controls.
 
 ```sh
+git switch --detach 62b095ac67578d761b213a25d97b65f55d3ed4fe
 mkdir -p /tmp/war-gathered-inspection
 WAR_RAGGED_CLOTH_DETAIL=1 WAR_RAGGED_CLOTH_DRAPE=1 WAR_SCENARIO=ragged_cloth \
 WAR_SHOT_DIR=/tmp/war-gathered-inspection \

@@ -32,8 +32,6 @@ given, saved characters must keep their shape and equipment.
 | [Walk cycle](#walk-cycle) | `WAR_WALK_CYCLE` | [#405](https://github.com/devantler-tech/world-at-ruin/issues/405) | 2026-07-27 | — |
 | [Drifting ash](#drifting-ash) | `WAR_ASH_FIELD_DRIFT` | [#577](https://github.com/devantler-tech/world-at-ruin/issues/577) | 2026-07-29 | — |
 | [Run cycle](#run-cycle) | `WAR_RUN_CYCLE` | [#868](https://github.com/devantler-tech/world-at-ruin/issues/868) | 2026-09-23 | — |
-| [Ragged-wrap drape](#ragged-wrap-drape) | `WAR_RAGGED_CLOTH_DRAPE` | [#950](https://github.com/devantler-tech/world-at-ruin/issues/950) | 2026-10-01 | 2026-11-01 |
-| [Ragged-wrap waist refinement](#ragged-wrap-waist-refinement) | `WAR_RAGGED_WRAP_REFINEMENT` | [#1275](https://github.com/devantler-tech/world-at-ruin/issues/1275) | 2026-10-06 | 2026-11-01 |
 | [Regional exposed stone](#regional-exposed-stone) | `WAR_REGION_STONE` | [#1287](https://github.com/devantler-tech/world-at-ruin/issues/1287) | 2026-10-08 | 2026-11-07 |
 
 "Waiting since" is the day the retirement issue was opened.
@@ -130,62 +128,6 @@ instead of the upright standing pose sliding at sprint speed.
 
 **Decide:** flip on · iterate (name the gap) · remove. If the run flips on before the walk,
 the default path must still blend cleanly from the standing pose into the run.
-
-## Ragged-wrap drape
-
-**Launch setting:** `WAR_RAGGED_CLOTH_DRAPE=1`. **Retires through:**
-[#950](https://github.com/devantler-tech/world-at-ruin/issues/950). **Decision due:**
-2026-11-01.
-
-**What the player sees change:** the hanging panels of the ragged wrap flare and sag
-outward from a pinned waist, instead of hanging as flat panels.
-
-| Shipped shape, same material | Preview |
-|---|---|
-| ![Shipped front shape](../evidence/issue-949-ragged-drape/cloth_front_geometry_flat.png) | ![Folded front](../evidence/issue-949-ragged-drape/cloth_front.png) |
-| ![Shipped profile](../evidence/issue-949-ragged-drape/cloth_profile_geometry_flat.png) | ![Hanging profile](../evidence/issue-949-ragged-drape/cloth_profile.png) |
-
-The rear gap the preview first showed has been repaired:
-
-| Before the repair | After the repair |
-|---|---|
-| ![Rear before the coverage repair](../evidence/issue-952-rear-coverage/cloth_rear_before.png) | ![Rear after the coverage repair](../evidence/issue-952-rear-coverage/cloth_rear.png) |
-
-[Drape evidence](../evidence/issue-949-ragged-drape/README.md) ·
-[rear coverage repair](../evidence/issue-952-rear-coverage/README.md)
-
-**Still unfinished, from #950:**
-
-> Compare the actual released front/rear/profile/gameplay views and geometry-only ablation with the agreed official Wretch reference; record the remaining coverage, silhouette and tailoring gap.
-
-**Decide:** flip on · iterate (name the gap) · remove. Removing the drape also resolves the
-waist refinement below, which depends on it.
-
-## Ragged-wrap waist refinement
-
-**Launch setting:** `WAR_RAGGED_WRAP_REFINEMENT=1`, which only works together with
-`WAR_RAGGED_CLOTH_DRAPE=1`. **Retires through:**
-[#1275](https://github.com/devantler-tech/world-at-ruin/issues/1275). **Decision due:**
-2026-11-01.
-
-**What the player sees change:** with the drape on, the wrap's waist is narrower and its
-shell thinner, and the strip of skin the wider band used to hide shows again.
-
-| Drape only | Drape and refinement |
-|---|---|
-| ![Front, drape only](../evidence/issue-1273-soft-wrap/cloth_front_unrefined.png) | ![Front, refined](../evidence/issue-1273-soft-wrap/cloth_front.png) |
-| ![Profile, drape only](../evidence/issue-1273-soft-wrap/cloth_profile_unrefined.png) | ![Profile, refined](../evidence/issue-1273-soft-wrap/cloth_profile.png) |
-
-[Waist refinement evidence](../evidence/issue-1273-soft-wrap/README.md)
-
-**Still unfinished, from #1275:**
-
-> Judge whole front, rear, profile and gameplay frames against the agreed ragged-start reference, including same-build refinement-off controls and current saved body shapes.
-
-> Accept only after the agreed visual bar is met; otherwise remove the refinement and its flag while preserving existing recipes, the opaque wrap and the older drape behavior.
-
-**Decide:** flip on · iterate (name the gap) · remove. Decide it with the drape: it cannot
-flip on unless the drape does.
 
 ## Regional exposed stone
 

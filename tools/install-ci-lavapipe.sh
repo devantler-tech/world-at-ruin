@@ -9,8 +9,15 @@ fail() {
 }
 [[ $# == 0 && ${RUNNER_TEMP:-} == /* && -d $RUNNER_TEMP && ! -L $RUNNER_TEMP ]] || fail 'expected a fresh native runner directory'
 started=$SECONDS
-sudo apt-get update --error-on=any
-plan=$(apt-get -o Acquire::ForceHash=SHA256 --print-uris download mesa-vulkan-drivers) || fail 'APT archive planning failed'
+# The hosted image also configures third-party repositories. Mesa and its
+# dependencies come from Ubuntu, so keep every APT phase on the same sources.
+ubuntu_sources=(
+  -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources
+  -o Dir::Etc::sourceparts=-
+)
+sudo apt-get "${ubuntu_sources[@]}" update --error-on=any
+plan=$(apt-get "${ubuntu_sources[@]}" -o Acquire::ForceHash=SHA256 --print-uris download mesa-vulkan-drivers) ||
+  fail 'APT archive planning failed'
 [[ -n $plan && ${#plan} -le 2048 && $plan != *$'\n'* ]] || fail 'expected one complete archive plan'
 read -r uri filename bytes hash extra <<<"$plan"
 [[ -z $extra && $uri == \'*\' &&
@@ -52,9 +59,9 @@ chmod 644 "$archive"
 # APT can prefer the repository over a same-version local path. Give it the verified
 # archive under its exact cache name, fetch dependencies separately, then prohibit
 # installation-time downloads. Recheck the bytes after APT's acquisition phase.
-sudo apt-get -o "Dir::Cache::archives=$scratch" install --yes --no-install-recommends \
+sudo apt-get "${ubuntu_sources[@]}" -o "Dir::Cache::archives=$scratch" install --yes --no-install-recommends \
   --download-only "$archive" vulkan-tools xauth xvfb
 verify_archive
-sudo apt-get -o "Dir::Cache::archives=$scratch" install --yes --no-install-recommends \
+sudo apt-get "${ubuntu_sources[@]}" -o "Dir::Cache::archives=$scratch" install --yes --no-install-recommends \
   --no-download "$archive" vulkan-tools xauth xvfb
 printf 'LAVAPIPE_SETUP seconds=%s\n' "$((SECONDS - started))"

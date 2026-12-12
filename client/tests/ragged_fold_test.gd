@@ -6,9 +6,6 @@ var _failed := false
 
 
 func _ready() -> void:
-	var had_flag := OS.has_environment(RaggedCloth.FLAG_ENV)
-	var prior := OS.get_environment(RaggedCloth.FLAG_ENV)
-	OS.set_environment(RaggedCloth.FLAG_ENV, "1")
 	var recipe: Dictionary = CharacterFactory.load_recipe("res://recipes/wanderer.json")
 	var saved: Dictionary = recipe.duplicate(true)
 	var character := CharacterFactory.build(recipe)
@@ -35,10 +32,6 @@ func _ready() -> void:
 	_check(frame.x.distance_to(Vector3.RIGHT) < 0.002 and frame.y.distance_to(Vector3.UP) < 0.002 and frame.z.distance_to(Vector3.BACK) < 0.002, "lighting frame also meets the pinned waist smoothly")
 	_check(RaggedDrape._drape(Vector3(0.02, 0.888, 0.12)) == Vector3(0.02, 0.888, 0.12), "closed waist remains exactly pinned")
 	character.free()
-	if had_flag:
-		OS.set_environment(RaggedCloth.FLAG_ENV, prior)
-	else:
-		OS.unset_environment(RaggedCloth.FLAG_ENV)
 	if _failed:
 		get_tree().quit(1)
 	else:

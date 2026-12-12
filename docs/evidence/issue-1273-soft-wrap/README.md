@@ -1,11 +1,11 @@
 # A softer waist and closed panel edge (#1273)
 
-`WAR_RAGGED_WRAP_REFINEMENT=1`, together with `WAR_RAGGED_CLOTH_DRAPE=1`,
-narrows the original wrap's waist and thins its
-closed shell while retaining the prior outward gathers. It also restores the
-upper strip of skin that the original equipment inset tucked under the wider
-band. The material preview remains independent. All previews stay default-off;
-saved characters and imported assets are unchanged.
+At the original preview revision, `WAR_RAGGED_WRAP_REFINEMENT=1` and
+`WAR_RAGGED_CLOTH_DRAPE=1` narrowed the waist and thinned the closed shell while
+retaining the outward gathers. The narrower band also revealed the upper strip
+of skin covered by the original equipment inset. The material preview was
+independent. The current client applies the refined wrap during ordinary
+launches.
 
 ## Whole actual game frames
 
@@ -115,7 +115,9 @@ passes the unchanged frozen-base regression.
   is shared; the reference's distinctive expression is excluded. Future cut,
   fraying and motion require their own reference-distance judgment.
 
-## Reproduce
+## Reproduce the original preview
+
+In a separate checkout, use the reviewed preview revision from [#1274](https://github.com/devantler-tech/world-at-ruin/pull/1274).
 
 Use a fresh directory with absent save files. Repeat with independent flag
 material/drape values `0/0`, `0/1`, `1/0` and `1/1`, enabling the refinement
@@ -124,6 +126,7 @@ fallback without changing either older preview. Each run captures front, rear,
 profile and gameplay with all ten actual/control arms.
 
 ```sh
+git switch --detach ab1a97070cbc9de94cec86d1286fe1fdc71d134f
 rtk mkdir -p /tmp/war-soft-wrap
 rtk proxy env WAR_RAGGED_CLOTH_DETAIL=1 WAR_RAGGED_CLOTH_DRAPE=1 WAR_RAGGED_WRAP_REFINEMENT=1 \
 WAR_SCENARIO=ragged_cloth WAR_SHOT_DIR=/tmp/war-soft-wrap \

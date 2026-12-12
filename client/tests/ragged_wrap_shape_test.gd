@@ -6,7 +6,10 @@ var _failed := false
 
 
 func _ready() -> void:
-	var state := RaggedTestSupport.select_refined_wrap()
+	var flags := [RaggedDrape.FLAG_ENV, RaggedDrape.REFINEMENT_FLAG_ENV]
+	var state := TestEnvironment.snapshot(flags)
+	for flag: String in flags:
+		OS.unset_environment(flag)
 	var recipe: Dictionary = CharacterFactory.load_recipe("res://recipes/wanderer.json")
 	var original: Dictionary = recipe.duplicate(true)
 	var off := CharacterFactory.build(recipe)
@@ -18,7 +21,7 @@ func _ready() -> void:
 	var control := _dimensions(source, source)
 	print("WRAP SHAPE — band_mm=%.6f panel_mm=%.6f old_band_mm=%.6f old_panel_mm=%.6f" % [
 		dimensions[0] * 1000.0, dimensions[1] * 1000.0, control[0] * 1000.0, control[1] * 1000.0])
-	_check(dimensions[0] <= 0.026, "refined waist band is at most 26 mm high")
+	_check(dimensions[0] <= 0.026, "ordinary builds use a waist band at most 26 mm high")
 	_check(dimensions[1] <= 0.003, "closed hanging panel shell is at most 3 mm thick")
 	_check(control[0] > 0.05 and control[1] > 0.007, "unchanged imported geometry fails both shape criteria")
 	_check(_closed(garment.mesh as ArrayMesh), "refinement retains a closed opaque manifold at every seam")
@@ -31,11 +34,17 @@ func _ready() -> void:
 	broken.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, garment.mesh.surface_get_format(0) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
 	_check(not _closed(broken), "a deliberately removed face cannot pass the closure oracle")
 	_check(recipe == original, "shape refinement preserves every saved field")
+	for flag: String in flags:
+		OS.set_environment(flag, "0")
+	var legacy := CharacterFactory.build(recipe)
+	_check(CharacterFactory.fingerprint(legacy) == CharacterFactory.fingerprint(on),
+		"the retired launch switches cannot change the shipped geometry")
+	legacy.free()
 	on.free()
 	off.free()
 	TestEnvironment.restore(state)
 	if not _failed:
-		print("TEST PASS — opted-in waist and panel dimensions, closed seams and discriminating old/open controls")
+		print("TEST PASS — default waist and panel dimensions, closed seams and retired launch switches")
 	get_tree().quit(1 if _failed else 0)
 
 
