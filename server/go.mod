@@ -1,6 +1,6 @@
 module github.com/devantler-tech/world-at-ruin/server
 
-go 1.27.4
+go 1.27.5
 
 require (
 	agones.dev/agones v1.62.0
@@ -13,7 +13,7 @@ require (
 	github.com/heroiclabs/nakama/v3 v3.42.0
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/spiffe/go-spiffe/v2 v2.10.0
-	golang.org/x/net v0.63.0
+	golang.org/x/net v0.64.0
 	golang.org/x/sys v0.50.0
 	google.golang.org/api v0.317.0
 	google.golang.org/grpc v1.85.0
@@ -91,7 +91,7 @@ require (
 	go.opentelemetry.io/otel/trace v1.47.0 // indirect
 	go.yaml.in/yaml/v2 v2.4.4 // indirect
 	go.yaml.in/yaml/v3 v3.0.5 // indirect
-	golang.org/x/crypto v0.59.0 // indirect
+	golang.org/x/crypto v0.60.0 // indirect
 	golang.org/x/oauth2 v0.38.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/term v0.48.0 // indirect
