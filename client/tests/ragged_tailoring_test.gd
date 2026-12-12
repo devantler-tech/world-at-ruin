@@ -7,9 +7,6 @@ var _failed := false
 
 
 func _ready() -> void:
-	var had_flag := OS.has_environment(RaggedCloth.FLAG_ENV)
-	var prior := OS.get_environment(RaggedCloth.FLAG_ENV)
-	OS.set_environment(RaggedCloth.FLAG_ENV, "1")
 	var character := CharacterFactory.build(CharacterFactory.load_recipe("res://recipes/wanderer.json"))
 	var garment := CharacterFactory.find_skeleton(character).get_node("Equip_loincloth_ragged") as MeshInstance3D
 	var material := garment.get_active_material(0) as StandardMaterial3D
@@ -30,14 +27,10 @@ func _ready() -> void:
 		_check(absf(plain_contrast) < 0.01, "the weave-only colour control cannot impersonate sewing")
 		_check(absf(plain_relief) < 0.02, "a painted thread with weave-only normals cannot pass the lighting criterion")
 	character.free()
-	if had_flag:
-		OS.set_environment(RaggedCloth.FLAG_ENV, prior)
-	else:
-		OS.unset_environment(RaggedCloth.FLAG_ENV)
 	if _failed:
 		get_tree().quit(1)
 	else:
-		print("TEST PASS — original sewn tailoring reaches the actual opted-in garment colour and lighting")
+		print("TEST PASS — the default garment shows sewn threads in its colour and lighting")
 		get_tree().quit(0)
 
 

@@ -468,12 +468,10 @@ static func _equip_piece(skeleton: Skeleton3D, body_mesh: MeshInstance3D, piece_
 	piece_mesh.get_parent().remove_child(piece_mesh)
 	piece_mesh.owner = null
 	piece_mesh.name = EQUIP_PREFIX + piece_name
-	if piece_name == "loincloth_ragged" and RaggedDrape.enabled():
-		piece_mesh.set_meta(RaggedDrape.SOURCE_META, piece_mesh.mesh)
-		if RaggedDrape.refinement_enabled():
-			body_mesh.set_meta(RaggedDrape.SKIN_SOURCE_META, body_mesh.mesh)
-			body_mesh.mesh = RaggedDrape.waist_skin(body_mesh.mesh as ArrayMesh)
 	if piece_name == "loincloth_ragged":
+		piece_mesh.set_meta(RaggedDrape.SOURCE_META, piece_mesh.mesh)
+		body_mesh.set_meta(RaggedDrape.SKIN_SOURCE_META, body_mesh.mesh)
+		body_mesh.mesh = RaggedDrape.waist_skin(body_mesh.mesh as ArrayMesh)
 		var source := piece_mesh.get_active_material(0) as StandardMaterial3D
 		if source != null:
 			piece_mesh.set_surface_override_material(0, RaggedCloth.material(source))
@@ -484,7 +482,7 @@ static func _equip_piece(skeleton: Skeleton3D, body_mesh: MeshInstance3D, piece_
 		if idx >= 0:
 			piece_mesh.set_blend_shape_value(idx, shapes[shape_name])
 	if piece_mesh.has_meta(RaggedDrape.SOURCE_META):
-		RaggedDrape.sync_shape(piece_mesh)
+		_refine_ragged_wrap(piece_mesh)
 	if piece.has("hide_shape"):
 		var hide_idx := body_mesh.find_blend_shape_by_name(String(piece["hide_shape"]))
 		if hide_idx >= 0:
@@ -521,8 +519,19 @@ static func set_shape_weight(instance: Node3D, shape_name: String, value: float)
 		var idx := (child as MeshInstance3D).find_blend_shape_by_name(shape_name)
 		if idx >= 0:
 			(child as MeshInstance3D).set_blend_shape_value(idx, value)
-			if child.has_meta(RaggedDrape.SOURCE_META) and RaggedDrape.refinement_enabled():
-				RaggedDrape.sync_shape(child as MeshInstance3D)
+			if child.has_meta(RaggedDrape.SOURCE_META):
+				_refine_ragged_wrap(child as MeshInstance3D)
+
+
+## Refit the private shell using the mesh's actual saved or live morphs.
+static func _refine_ragged_wrap(garment: MeshInstance3D) -> void:
+	var weights := {}
+	for index in garment.mesh.get_blend_shape_count():
+		weights[garment.mesh.get_blend_shape_name(index)] = garment.get_blend_shape_value(index)
+	var original := garment.get_meta(RaggedDrape.SOURCE_META) as ArrayMesh
+	garment.mesh = RaggedDrape.mesh(original, true, weights)
+	for name: String in weights:
+		garment.set_blend_shape_value(garment.find_blend_shape_by_name(name), weights[name])
 
 
 ## The weapon socket on a hand bone ("hand_l"/"hand_r"): a BoneAttachment3D

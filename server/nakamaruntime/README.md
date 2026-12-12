@@ -339,17 +339,17 @@ retire dependencies early.
 
 The native bundle uses the separate generated locks `server/nakama-runtime/go.mod`
 and `server/nakama-runtime/go.sum`, aligned with Nakama 3.40's runtime API 1.47.
-It leaves the ordinary server dependency graph intact. From `server/`:
+The ordinary server uses its own dependency graph. The native builder requires
+Go 1.27.5 on `PATH`. From `server/`:
 
 ```sh
 go run ../tools/nakama-runtime-build/main.go ../tools/nakama-runtime-build/build.go \
   -experimental -source . -output /tmp/new-war-native-bundle
 ```
 
-The output must be absent. The builder selects the exact Go 1.27.4 toolchain,
-native CGO and compatible flags for both the Nakama binary and WAR plugin; its
-`bundle.json` records actual graph and artifact hashes. This command builds a
-trial artifact and does not publish or deploy it.
+The output must be absent. The Nakama binary and WAR plugin use native CGO
+and matching build flags. The `bundle.json` records graph and artifact hashes. This command builds
+a local trial artifact.
 
 The separate acceptance image is built from the repository root and never
 published by CI:

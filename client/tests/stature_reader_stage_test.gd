@@ -42,7 +42,6 @@ func _ready() -> void:
 	if _failed:
 		_finish()
 		return
-	RaggedTestSupport.select_refined_wrap()
 	var factory_script := load("res://scripts/character_factory.gd") as GDScript
 	var constants: Dictionary = factory_script.get_script_constant_map()
 	_check(constants.get("RECIPE_WRITE_VERSION", -1) == 4,

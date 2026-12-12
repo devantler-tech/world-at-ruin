@@ -82,18 +82,10 @@ newest first — replaying after each build shows exactly what the agents grew.
 The [look-and-feel preview page](docs/previews/README.md) lists the available launch settings,
 comparison frames and the decisions still open.
 
-The base ragged wrap has woven fibres, worn sewing and rounded folds. Leave the
-creator's wardrobe empty to inspect it. The angular cut, thick waist, fraying
-and cloth motion still need work. [Material comparison frames](docs/evidence/issue-958-gathered-wrap/README.md)
-
-**Ragged-wrap geometry preview:** independently opt into
-`WAR_RAGGED_CLOTH_DRAPE=1` for static outward folds and a softer hanging outline.
-The hanging panels join the fixed waist gradually. Ordinary launches use the
-woven material on the original mesh. [Front, rear, profile and gameplay comparisons](docs/evidence/issue-949-ragged-drape/README.md)
-show the remaining rigid-panel and waist-band gaps. The
-[rear coverage repair](docs/evidence/issue-952-rear-coverage/README.md) closes the
-preview's small body opening below the belt. This is an
-unfinished preview, with a separate accept-or-retire decision due 2026-11-01.
+The ragged wrap has woven fibres, outward folds, a narrower waist and thinner
+closed edges. Leave the creator's wardrobe empty to inspect it. The angular cut,
+rigid panels, fraying and cloth motion still need work.
+[Geometry comparison frames](docs/evidence/issue-1273-soft-wrap/README.md)
 
 **Private server trial:** the owner can observe the developing server through the
 [verified localhost tunnel](docs/zone-tunnel.md). It shows scripted replicas with a

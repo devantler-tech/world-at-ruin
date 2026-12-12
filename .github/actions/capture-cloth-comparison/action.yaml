@@ -1,8 +1,8 @@
-name: Capture cloth mode
+name: Capture cloth comparison
 description: Run the complete owner-local native cloth mode recipe
 inputs:
   mode:
-    description: "Complete cloth mode: off, on, drape or both"
+    description: "Cloth material mode: off for baked or on for woven"
     required: true
 runs:
   using: composite

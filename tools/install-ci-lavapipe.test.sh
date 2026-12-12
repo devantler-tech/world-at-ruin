@@ -23,6 +23,12 @@ SUDO
 cat >"$work/bin/apt-get" <<'APT'
 #!/usr/bin/env bash
 set -euo pipefail
+[[ $# -ge 5 && $1 == -o && $2 == Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources &&
+  $3 == -o && $4 == Dir::Etc::sourceparts=- ]] || {
+  echo "unexpected APT source configuration" >&2
+  exit 94
+}
+shift 4
 case "$*" in
 'update --error-on=any') echo update >>"$TRACE"; exit "${UPDATE_EXIT:-0}" ;;
 '-o Acquire::ForceHash=SHA256 --print-uris download mesa-vulkan-drivers')

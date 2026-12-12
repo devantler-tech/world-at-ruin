@@ -670,16 +670,12 @@
 - **Determinism:** world generation is seeded (`WorldGen.WORLD_SEED`) — the same world every boot.
   Never introduce wall-clock or unseeded randomness into generation; differences between builds
   must be attributable to code.
-- **Ragged wrap geometry previews:** `WAR_RAGGED_CLOTH_DRAPE=1` retains the closed
-  wrap, its fully pinned waist and prior outward gathers. The independent default-off
-  `WAR_RAGGED_WRAP_REFINEMENT=1` additionally narrows the waist band and thins the shell;
-  it is inert without the drape prerequisite. Its accept-or-retire task is #1275, due 2026-11-01.
-  `RaggedDrape` also owns a private body mesh that restores only the newly exposed
-  equipment-inset skin; player morphs, imported resources and saved recipes stay intact.
-  The `ragged_cloth` capture includes `_unrefined` and `_unrefined_mask` arms that
-  remove this refinement alone, including its skin restoration, while retaining earlier
-  drape. The existing `_geometry_flat` arm removes all drape. Ordinary launches
-  use woven cloth. The geometry previews remain independent of the material.
+- **Ragged wrap:** ordinary launches use woven material, outward folds, a narrower
+  waist and thinner closed edges. The private body mesh restores the strip of skin
+  revealed above the waist while preserving the player's morphs and recipe. The
+  `ragged_cloth` capture shows the unrefined drape in its `_unrefined` and
+  `_unrefined_mask` arms, including the original skin inset. The `_geometry_flat`
+  arm shows the original closed mesh.
 - **Player-visible work is judged on the frame, not the suite:** before calling a player-visible
   change ready, render or play it, look at it, and judge it against the
   **[Quality bar](../../AGENTS.md#quality-bar--it-has-to-resemble-a-aaa-game)** (AAA resemblance). The PR must
