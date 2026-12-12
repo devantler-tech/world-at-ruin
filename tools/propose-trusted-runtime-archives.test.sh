@@ -89,7 +89,7 @@ if ! jq -e '
     and ."runs-on" == "ubuntu-latest"
     and ."timeout-minutes" == 30
     and (.steps | length) == 6
-    and .steps[0] == {name:"Harden runner",uses:"step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c",with:{"egress-policy":"audit"}}
+    and .steps[0] == {name:"Harden runner",uses:"step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab",with:{"egress-policy":"audit"}}
     and .steps[1] == {uses:"actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",with:{"fetch-depth":0,"persist-credentials":false}}
     and .steps[2] == {name:"Require an explicit maintenance selection",env:{CONFIRMATION:"${{ inputs.confirmation }}"},run:"test \"$CONFIRMATION\" = PROPOSE"}
     and .steps[3] == {name:"Install Godot (pinned, checksum-verified)",run:"bash tools/install-ci-godot.sh"}
