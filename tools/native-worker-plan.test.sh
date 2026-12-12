@@ -17,11 +17,11 @@ count_native() {
   ' "$1"
 }
 native_count=$(count_native "$work/workflow.json")
-[[ $native_count == 5 ]] || {
-  echo "FAIL: complete visual CI allocates $native_count native workers, expected five" >&2
+[[ $native_count == 4 ]] || {
+  echo "FAIL: complete visual CI allocates $native_count native workers, expected four" >&2
   exit 1
 }
-# Count alone could pass by omitting work. Bind the five workers to the full
+# Count alone could pass by omitting work. Bind the four workers to the full
 # logical operation set, with unchanged per-operation budgets and failure paths.
 admit_plan() {
   # shellcheck disable=SC2016 # GitHub expressions are literal routing data.
@@ -56,13 +56,12 @@ admit_plan() {
     $source.steps[24].id=="source-base-upload" and
       $source.steps[24].if==($ready+" && steps.source-base-seal.outcome == '\''success'\''") and
     all($source.steps[19:][]|select(.id!="install" and .id!="base"); (has("continue-on-error")|not)) and
-    $cloth.strategy=={"fail-fast":false,matrix:{include:[
-      {pair:"off/on",first:"off",second:"on"},{pair:"drape/both",first:"drape",second:"both"}]}} and
+    ($cloth|has("strategy")|not) and
     ($cloth.steps|length)==2 and $cloth["timeout-minutes"]==32 and
-    ($cloth.steps[0] | required_phase(".github/actions/capture-cloth-mode") and
-      (has("if")|not) and .with=={mode:"${{ matrix.first }}"}) and
-    ($cloth.steps[1] | required_phase(".github/actions/capture-cloth-mode") and
-      .if=="always() && !cancelled()" and .with=={mode:"${{ matrix.second }}"}) and
+    ($cloth.steps[0] | required_phase(".github/actions/capture-cloth-comparison") and
+      (has("if")|not) and .with=={mode:"off"}) and
+    ($cloth.steps[1] | required_phase(".github/actions/capture-cloth-comparison") and
+      .if=="always() && !cancelled()" and .with=={mode:"on"}) and
     ($export.steps|length)==16 and
     ([$export.steps[10:][]|.["timeout-minutes"]]==[1,2,9,1,1,1]) and
     $export.steps[10].id=="export-base-checkout" and $export.steps[10].if==$export_selected and
@@ -126,7 +125,7 @@ for mutation in \
   '.jobs["frame-capture-head"].steps[2].env.VISUAL="false"' \
   '.jobs["frame-capture-head"].steps[22].if="false"' \
   '.jobs["frame-capture-head"].steps[19]["continue-on-error"]=true' \
-  '.jobs["frame-capture-cloth"].strategy.matrix.include[1].second="drape"' \
+  '.jobs["frame-capture-cloth"].steps[1].with.mode="off"' \
   '.jobs["frame-capture-cloth"].steps[1].if="success()"' \
   '.jobs["frame-capture-cloth"].steps[0]["timeout-minutes"]=1' \
   '(.jobs["client-export-macos"].steps[]|select(.id=="base-capture")).if="false"' \
@@ -162,11 +161,11 @@ done
 # This control cannot be satisfied by counting only job definitions.
 jq '.jobs["frame-capture-head"].strategy.matrix.group += ["extra"]' \
   "$work/workflow.json" >"$work/extra.json"
-[[ $(count_native "$work/extra.json") == 6 ]] || {
+[[ $(count_native "$work/extra.json") == 5 ]] || {
   echo 'FAIL: extra matrix worker escaped capacity accounting' >&2
   exit 1
 }
-action=".github/actions/capture-cloth-mode/action.yaml"
+action=".github/actions/capture-cloth-comparison/action.yaml"
 pin=$(jq -er --arg prefix "devantler-tech/world-at-ruin/${action%/action.yaml}@" '
   [.jobs[].steps[]? | .uses? // "" | select(startswith($prefix)) | split("@")[1]] |
   unique | if length==1 then .[0] else error("ambiguous component pin") end
@@ -175,4 +174,4 @@ admit_component "$root" "$pin" "$action" "$root/$action" refs/remotes/origin/mai
   echo 'FAIL: cloth execution is not the exact tested adopted component' >&2
   exit 1
 }
-echo 'PASS: complete native evidence uses five expanded Mac workers'
+echo 'PASS: complete native evidence uses four Mac workers'

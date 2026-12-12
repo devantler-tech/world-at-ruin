@@ -8,7 +8,7 @@ also retain their individual deadlines.
 
 | Action               | Required input                         | Complete operation                                                                        |
 | -------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `capture-cloth-mode` | `mode`: `off`, `on`, `drape` or `both` | Checkout, verified installer, import, all four views and ten arms, complete mode artifact |
+| `capture-cloth-comparison` | `mode`: `off`, `on` | Checkout, verified installer, import, all four views and ten arms, complete mode artifact |
 
 Callers provide the workflow's pinned Godot version and checksums, `BASE_SHA`,
 `FIRST_RUN`, `GPU_GATED` and, for exported evidence,

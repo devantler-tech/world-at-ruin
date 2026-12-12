@@ -9,7 +9,6 @@ func _ready() -> void:
 	if not capture.has_method("ragged_unrefined_mesh"):
 		_check(false, "actual frame capture needs an independent waist/shell-only control")
 	else:
-		var state := RaggedTestSupport.select_refined_wrap()
 		var recipe: Dictionary = CharacterFactory.load_recipe("res://recipes/wanderer.json")
 		var character := CharacterFactory.build(recipe)
 		var garment := CharacterFactory.find_skeleton(character).get_node("Equip_loincloth_ragged") as MeshInstance3D
@@ -33,7 +32,6 @@ func _ready() -> void:
 		ruler.free()
 		off.free()
 		character.free()
-		TestEnvironment.restore(state)
 	capture.free()
 	if not _failed:
 		print("TEST PASS — capture control removes only waist/shell refinement and retains previous drape")

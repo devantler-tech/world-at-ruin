@@ -1880,7 +1880,7 @@ jobs:
             # corrupt the output file before these fail-open values are written.
             capture_everything
             exit 0
-          elif grep -qE '^tools/source-(capture|evidence)|^tools/(render-source-base|report-source-frames)\.sh$|^tools/native-worker-plan\.test\.sh$|^\.github/actions/capture-cloth-mode/action\.yaml$' gate_machinery.txt; then
+          elif grep -qE '^tools/source-(capture|evidence)|^tools/(render-source-base|report-source-frames)\.sh$|^tools/native-worker-plan\.test\.sh$|^\.github/actions/capture-cloth-comparison/action\.yaml$' gate_machinery.txt; then
             echo "This PR changes source capture machinery — capturing everything."
             capture_everything
             exit 0
@@ -2752,34 +2752,24 @@ jobs:
         run: '[[ "$SOURCE_RESULT" == success ]]'
 
   frame-capture-cloth:
-    name: Frame capture (cloth evidence, ${{ matrix.pair }})
+    name: Frame capture (cloth evidence)
     needs:
       - detect-visual-changes
     if: needs.detect-visual-changes.outputs.visual == 'true'
     runs-on: macos-15
     timeout-minutes: 32
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - pair: off/on
-            first: "off"
-            second: "on"
-          - pair: drape/both
-            first: drape
-            second: both
     steps:
-      - name: Capture the first complete cloth mode
+      - name: Capture the baked cloth comparison
         timeout-minutes: 15
-        uses: devantler-tech/world-at-ruin/.github/actions/capture-cloth-mode@138a0d8345502636d94e6e9b4703d79d7b66b284
+        uses: devantler-tech/world-at-ruin/.github/actions/capture-cloth-comparison@76b4c8bd36e52f27fb6d2a219ab7b41910c81e6b
         with:
-          mode: ${{ matrix.first }}
-      - name: Capture the second complete cloth mode
+          mode: "off"
+      - name: Capture the woven cloth default
         if: always() && !cancelled()
         timeout-minutes: 15
-        uses: devantler-tech/world-at-ruin/.github/actions/capture-cloth-mode@138a0d8345502636d94e6e9b4703d79d7b66b284
+        uses: devantler-tech/world-at-ruin/.github/actions/capture-cloth-comparison@76b4c8bd36e52f27fb6d2a219ab7b41910c81e6b
         with:
-          mode: ${{ matrix.second }}
+          mode: "on"
 
   frame-capture-exported-head:
     name: Frame capture (exported HEAD)
