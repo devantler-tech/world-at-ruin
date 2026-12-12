@@ -58,9 +58,9 @@ admit_plan() {
     all($source.steps[19:][]|select(.id!="install" and .id!="base"); (has("continue-on-error")|not)) and
     ($cloth|has("strategy")|not) and
     ($cloth.steps|length)==2 and $cloth["timeout-minutes"]==32 and
-    ($cloth.steps[0] | required_phase(".github/actions/capture-cloth-mode") and
+    ($cloth.steps[0] | required_phase(".github/actions/capture-cloth-comparison") and
       (has("if")|not) and .with=={mode:"off"}) and
-    ($cloth.steps[1] | required_phase(".github/actions/capture-cloth-mode") and
+    ($cloth.steps[1] | required_phase(".github/actions/capture-cloth-comparison") and
       .if=="always() && !cancelled()" and .with=={mode:"on"}) and
     ($export.steps|length)==16 and
     ([$export.steps[10:][]|.["timeout-minutes"]]==[1,2,9,1,1,1]) and
@@ -165,7 +165,7 @@ jq '.jobs["frame-capture-head"].strategy.matrix.group += ["extra"]' \
   echo 'FAIL: extra matrix worker escaped capacity accounting' >&2
   exit 1
 }
-action=".github/actions/capture-cloth-mode/action.yaml"
+action=".github/actions/capture-cloth-comparison/action.yaml"
 pin=$(jq -er --arg prefix "devantler-tech/world-at-ruin/${action%/action.yaml}@" '
   [.jobs[].steps[]? | .uses? // "" | select(startswith($prefix)) | split("@")[1]] |
   unique | if length==1 then .[0] else error("ambiguous component pin") end

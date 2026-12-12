@@ -177,7 +177,7 @@ if DOWNLOAD_EXIT=23 run_setup; then fail 'installed after download failure'; fi
 [[ $(paste -sd, "$scratch/setup-trace") == download ]] || fail 'download failure reached verification'
 
 yq -o=json . "$root/.github/workflows/ci.yaml" >"$scratch/dag.json"
-yq -o=json . "$root/.github/actions/capture-cloth-mode/action.yaml" >"$scratch/cloth.json"
+yq -o=json . "$root/.github/actions/capture-cloth-comparison/action.yaml" >"$scratch/cloth.json"
 jq --slurpfile cloth "$scratch/cloth.json" '. + {cloth_component:$cloth[0]}' \
   "$scratch/dag.json" >"$scratch/workflow.json"
 # Execute the shipping path detector with real commits, one helper change at a
@@ -188,7 +188,7 @@ for helper in tools/capture-cloth-evidence.sh tools/install-ci-macos-godot.sh \
   tools/source-capture-inputs.sh tools/source-evidence-package.sh tools/source-evidence-conditions.sh \
   tools/render-source-base.sh tools/report-source-frames.sh tools/source-evidence/main.go \
   tools/source-evidence-workflow.test.sh .github/workflows/ci.yaml \
-  .github/actions/capture-cloth-mode/action.yaml; do
+  .github/actions/capture-cloth-comparison/action.yaml; do
   fixture="$scratch/detect-${helper//\//-}"
   mkdir -p "$fixture/tools"
   git -C "$fixture" init -q -b main
