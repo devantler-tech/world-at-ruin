@@ -6,7 +6,6 @@ var _failed := false
 
 
 func _ready() -> void:
-	var state := RaggedTestSupport.select_refined_wrap()
 	var oracle := load("res://tests/equipment_visibility_test.gd").new() as Node
 	for case: Array in [[{"belly": -1.0}, false], [{"belly": -1.0, "buttocks_full": -1.0}, false],
 			[{"belly": 2.0}, false], [{"hips_wide": 2.0}, false], [{"belly": -1.0}, true],
@@ -71,7 +70,6 @@ func _ready() -> void:
 		on.free()
 		off.free()
 	oracle.free()
-	TestEnvironment.restore(state)
 	if not _failed:
 		print("TEST PASS — actual saved-morph/skinned cloth keeps positively ordered panel faces")
 	get_tree().quit(1 if _failed else 0)

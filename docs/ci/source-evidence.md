@@ -60,8 +60,8 @@ observed BASE failure and refusal of incomplete or mismatched artifacts.
 `tools/cloth-capture.test.sh` also exercises the shipping path detector against
 real commits changing each source-capture helper.
 
-Complete visual CI uses five Mac workers: source world/BASE, source activity,
-two cloth pairs, and native export/exported BASE. The source BASE status is a
+Complete visual CI uses four Mac workers for source world/BASE, source activity,
+cloth capture, and native export/exported BASE. The source BASE status is a
 Linux acknowledgement of successful native production; the existing collector
 still requires its independently sealed exact-attempt artifact. Owner-local
 actions hold the cloth recipe; source HEAD and BASE stay inline. This introduces no

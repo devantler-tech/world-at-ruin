@@ -8,7 +8,6 @@ var _failed := false
 
 
 func _ready() -> void:
-	var state := RaggedTestSupport.select_refined_wrap()
 	var oracle := load("res://tests/equipment_visibility_test.gd").new() as Node
 	_controls()
 	var cases := {}
@@ -50,7 +49,6 @@ func _ready() -> void:
 		_check(cases[name] == saved, "%s coverage repair never mutates saved fields" % name)
 		character.free()
 	oracle.free()
-	TestEnvironment.restore(state)
 	if not _failed:
 		print("TEST PASS — refined rear wrap clears skinned bodies and rejects buried panels or missing coverage")
 		get_tree().quit(0)

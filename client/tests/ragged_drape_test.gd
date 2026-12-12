@@ -6,7 +6,6 @@ var _failed := false
 
 
 func _ready() -> void:
-	var state := RaggedTestSupport.select_refined_wrap()
 	var recipe: Dictionary = CharacterFactory.load_recipe("res://recipes/wanderer.json")
 	var original := recipe.duplicate(true)
 	var off := CharacterFactory.build(recipe)
@@ -61,7 +60,6 @@ func _ready() -> void:
 	for character: Node3D in [off, on, another]:
 		character.free()
 	_historical()
-	TestEnvironment.restore(state)
 	if not _failed:
 		print("TEST PASS — cloth drape preserves its private mesh, historical recipes and CPU skinning")
 		get_tree().quit(0)
