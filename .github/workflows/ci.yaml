@@ -1232,7 +1232,7 @@ jobs:
         id: capture-exported
         if: needs.detect-visual-changes.outputs.export_affecting == 'true'
         timeout-minutes: 15
-        uses: devantler-tech/world-at-ruin/.github/actions/capture-exported-head@6244cc259073851b1230e6b3c2e81022fc8c83ee
+        uses: devantler-tech/world-at-ruin/.github/actions/capture-exported-head@138a0d8345502636d94e6e9b4703d79d7b66b284
         with:
           archive-sha256: ${{ steps.export-client.outputs.archive-sha256 }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -2761,13 +2761,13 @@ jobs:
     steps:
       - name: Capture the baked cloth comparison
         timeout-minutes: 15
-        uses: devantler-tech/world-at-ruin/.github/actions/capture-cloth-mode@6244cc259073851b1230e6b3c2e81022fc8c83ee
+        uses: devantler-tech/world-at-ruin/.github/actions/capture-cloth-mode@138a0d8345502636d94e6e9b4703d79d7b66b284
         with:
           mode: "off"
       - name: Capture the woven cloth default
         if: always() && !cancelled()
         timeout-minutes: 15
-        uses: devantler-tech/world-at-ruin/.github/actions/capture-cloth-mode@6244cc259073851b1230e6b3c2e81022fc8c83ee
+        uses: devantler-tech/world-at-ruin/.github/actions/capture-cloth-mode@138a0d8345502636d94e6e9b4703d79d7b66b284
         with:
           mode: "on"
 
@@ -2949,7 +2949,7 @@ jobs:
           CLOTH_RESULT: ${{ needs.frame-capture-cloth.result }}
           EVENT_NAME: ${{ github.event_name }}
         run: bash tools/client-proof-gate.sh
-      - uses: devantler-tech/.github/actions/aggregate-job-checks@2241107573fc6e7b90e025b5eb7ceb6991cd27fe # v24.0.5
+      - uses: devantler-tech/.github/actions/aggregate-job-checks@cd8e7102307d071ca4c42852aecb21148b575e9f # v26.10.1
         with:
           check-workflow-startup: "true"
           # The capture jobs and detect-visual-changes are
