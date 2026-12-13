@@ -291,17 +291,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "2a8c9ae2d01d520d3bf018ce8bf50a5c3f36a0c94aed32bacdfa4e709c44177e",
-      "format": "go",
-      "files": [
-        "server/internal/allocatorjournal/journal_test.go",
-        "server/internal/gameservercommit/journal_test.go"
-      ],
-      "fragmentSHA256": "104b9eed26800765d9b5b1071fb9ab523ad0a1020409f1847582f6bdf1dd495a",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "2ce03ea09f65a7b0f33fbde1b2298dd245236a0f563cb13aa841ce8108859c29",
       "format": "go",
       "files": [
@@ -507,17 +496,6 @@
         "server/claimrpc/handler.go"
       ],
       "fragmentSHA256": "7d106ecf66ef0972acb5c3aa39ac1eefe3d650b7db36322a4a3eaba2973a6120",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "54bf44fde2b66b37adeec0a84d36669fae7682f6a19d93c6410a492eb307f2f6",
-      "format": "go",
-      "files": [
-        "server/internal/allocatorjournal/journal_test.go",
-        "server/internal/gameservercommit/journal_test.go"
-      ],
-      "fragmentSHA256": "04b476eb38c27bf02f99812a86ee2be1904a789d64b61979dcc0bba83a0c0daa",
       "occurrences": 1,
       "cleanupIssue": 276
     },
@@ -1343,17 +1321,6 @@
         "client/tools/frame_capture.gd"
       ],
       "fragmentSHA256": "d34ea810bf73fe9c2aaa104ba96634de0f4095750442721b957441de69b7aaa5",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "d4b4dbadcf4c9e89e9d19dfd52e6e40a2b5ddda801084261e4fb89af0b160801",
-      "format": "go",
-      "files": [
-        "server/internal/allocatorjournal/journal_test.go",
-        "server/internal/gameservercommit/journal_test.go"
-      ],
-      "fragmentSHA256": "5d9586bf68a58cc0066ce5f2fa23ad0065782e45b5e7ba74633a57e9a4a3f064",
       "occurrences": 1,
       "cleanupIssue": 276
     },
