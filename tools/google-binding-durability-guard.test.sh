@@ -444,6 +444,22 @@ rm "$lease_data/golden_lease_v1.json"
 expect_fail_matching 'deleted shipped lease fixture' 'golden_lease_v1.json'
 
 reset_tree
+mkdir -p "$repo/tools"
+printf '%s\n' 'legacy JSON checksum inventory' >"$repo/tools/retained-json.sha256"
+git -C "$repo" add -- tools/retained-json.sha256
+git -C "$repo" commit -qm "retain original JSON fixture formats"
+format_base="$(git -C "$repo" rev-parse HEAD)"
+format_out="$(run_guard_from "$format_base")" ||
+	t_fail "unchanged legacy JSON format contract was refused: $format_out"
+printf '%s\n' 'rewritten checksum inventory' >"$repo/tools/retained-json.sha256"
+format_rc=0
+format_out="$(run_guard_from "$format_base")" || format_rc=$?
+if [ "$format_rc" -ne 1 ] ||
+	! grep -qF 'legacy JSON format contract is immutable' <<<"$format_out"; then
+	t_fail "rewritten legacy JSON format contract was accepted: $format_out"
+fi
+
+reset_tree
 baseline_out="$(run_guard_from "$pre_binding_base")" ||
 	t_fail "first binding baseline was refused: $baseline_out"
 printf '%s' "$baseline_out" | grep -qF '4 schema families' ||

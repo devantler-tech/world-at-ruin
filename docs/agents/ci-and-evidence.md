@@ -173,6 +173,10 @@ the permanent blocking policy.
   Keep that guard in the independent ordinary worker, inheriting its owned-step shell;
   skipping or masking lint must not skip the guard that refuses it.
   World-specific tests, policy, selectors and controller behavior remain in this repository.
+  The required JSON check runs Prettier on editable JSON and checks the exact released bytes
+  of the legacy server fixtures in `tools/retained-json.sha256`. Server CI independently checks
+  those fixtures against the protected base and runs their registered readers. New fixtures
+  use the regular formatting rules.
 
 ## CI, CD and releases
 
