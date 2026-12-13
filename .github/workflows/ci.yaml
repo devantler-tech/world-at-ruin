@@ -1013,6 +1013,12 @@ jobs:
         # loop it honours ci-skip.txt, so one line of config could disable the
         # only guard that checks a player actually wakes where they attuned.
         run: ./tools/run-client-test.sh vault_restore_boot_test "an attuned respawn point no longer restores on boot"
+      - name: Vault discovery boot guard
+        run: ./tools/run-client-test.sh vault_discovery_boot_test "discovery no longer persists across boots"
+      - name: Vault reward-claim boot guard
+        run: ./tools/run-client-test.sh vault_reward_claim_boot_test "a reward claim no longer persists across boots"
+      - name: Vault quest-progress boot guard
+        run: ./tools/run-client-test.sh vault_quest_progress_boot_test "quest progress no longer persists across boots"
       - name: Ability law guard (sidegrade + no power/throughput inflation)
         # THE combat product-law surface (#70), and the ONLY place the sidegrade
         # and budget/cycle-floor matching actually run — the ledger steps above

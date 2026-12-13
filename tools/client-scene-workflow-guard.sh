@@ -54,6 +54,9 @@ if ! yq -o=json . "${1:-$root/.github/workflows/ci.yaml}" | jq -e '
     "./tools/run-client-test.sh save_vault_guard_test \"a historical vault no longer loads with zero loss\"",
     "./tools/run-client-test.sh boot_recovery_guard_test \"a historical boot-recovery document no longer loads with zero loss\"",
     "./tools/run-client-test.sh vault_restore_boot_test \"an attuned respawn point no longer restores on boot\"",
+    "./tools/run-client-test.sh vault_discovery_boot_test \"discovery no longer persists across boots\"",
+    "./tools/run-client-test.sh vault_reward_claim_boot_test \"a reward claim no longer persists across boots\"",
+    "./tools/run-client-test.sh vault_quest_progress_boot_test \"quest progress no longer persists across boots\"",
     "./tools/run-client-test.sh ability_registry_test \"a combat product law is broken\"",
     "bash tools/client-scene-shards.test.sh\nbash tools/client-scene-workflow-guard.test.sh\n"
   ][]; . as $command |
