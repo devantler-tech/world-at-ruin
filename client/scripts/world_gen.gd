@@ -828,7 +828,6 @@ func _build_starter_cave() -> void:
 	cave.name = "StarterCave"
 	cave.seed_value = CAVE_SEED
 	cave.transform = _cave_transform
-	add_child(cave)
 	cave.configure_region_stone(_region_sites, _region_stone_enabled)
 	# The generator carves against LOCAL terrain heights so the mouth zone
 	# blends the cave into the real hillside.
@@ -842,6 +841,7 @@ func _build_starter_cave() -> void:
 	func(lx: float, lz: float) -> Dictionary:
 		var w := to_world * Vector3(lx, 0.0, lz)
 		return ground_material_at(w.x, w.z))
+	add_child(cave)
 	# The wanderer wakes STANDING: the field-probed floor, not the nominal one.
 	var lay: Dictionary = cave.last_layout
 	var spawn_local: Vector3 = lay["spawn"]

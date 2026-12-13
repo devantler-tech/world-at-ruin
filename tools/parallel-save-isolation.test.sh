@@ -137,7 +137,7 @@ run_pair \
 	"SAVE_ISOLATION_PROBE="
 run_pair \
 	"vault-retry" \
-	"res://tests/vault_restore_boot_test.tscn" \
+	"res://tests/vault_discovery_boot_test.tscn" \
 	"SAVE_ISOLATION_RETRY_VAULT="
 check_failure_path
 

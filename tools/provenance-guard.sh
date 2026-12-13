@@ -8,10 +8,9 @@
 # "a fact to enforce, not remember". This is that enforcement, in three rules:
 #
 #   R1  No binary file anywhere under client/ may sit OUTSIDE client/assets/.
-#       `export_presets.cfg` ships with `export_filter="all_resources"`, so
-#       every resource under client/ reaches the player whatever directory it
-#       is in. Without this rule the guard is trivially evaded by putting an
-#       unprovenanced asset in client/models/ instead.
+#       The export preset includes resources across the project with a narrow
+#       exclusion for developer tests. Without this rule an unprovenanced asset
+#       in client/models/ could still reach players.
 #
 #   R2  Every directory under client/assets/ holding a non-Markdown file must
 #       be covered by a PROVENANCE.md, at itself or at an ancestor within the

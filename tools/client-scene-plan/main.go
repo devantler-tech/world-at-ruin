@@ -26,7 +26,8 @@ var shaPattern = regexp.MustCompile("^[0-9a-f]{40}$")
 var numberPattern = regexp.MustCompile("^[1-9][0-9]{0,19}$")
 var scenePattern = regexp.MustCompile("^[A-Za-z0-9_][A-Za-z0-9_-]*_test$")
 var dedicated = []string{"save_fixture_guard_test", "creature_factory_test", "save_vault_guard_test",
-	"boot_recovery_guard_test", "vault_restore_boot_test", "ability_registry_test"}
+	"boot_recovery_guard_test", "vault_restore_boot_test", "vault_discovery_boot_test",
+	"vault_reward_claim_boot_test", "vault_quest_progress_boot_test", "ability_registry_test"}
 
 type scenePlan struct {
 	SHA, Run, Attempt, Digest string
