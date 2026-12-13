@@ -10,6 +10,7 @@ FLAVOR_SUGGESTIONS: false
 IGNORE_GITIGNORED_FILES: true
 REPORTERS_MARKDOWN_SUMMARY_TYPE: sections
 LINTER_RULES_PATH: .
+JSON_PRETTIER_CONFIG_FILE: .prettierrc.yaml
 
 # Exercise the installed lychee and production policy before checking real links.
 # The pinned Go flavour already includes Go; the harness uses only its standard library.

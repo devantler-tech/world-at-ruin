@@ -1,0 +1,11 @@
+# Match the Go encoder for the generated catalogue and retained fixture layouts.
+# Always expand nonempty arrays in these files so the formatter preserves their bytes.
+overrides:
+  - files:
+      - .duplication-catalog.json
+      - server/internal/allocatoradmission/testdata/golden_allocator_admission_v1.json
+      - server/internal/allocatoradmission/testdata/golden_allocator_recovery_handoff_v1.json
+      - server/internal/allocatoradmission/testdata/golden_allocator_recovery_owner_v1.json
+      - server/internal/gameservercommit/testdata/golden_allocator_recovery_proof_v1.json
+    options:
+      printWidth: 1
