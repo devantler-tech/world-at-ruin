@@ -9,3 +9,12 @@ overrides:
       - server/internal/gameservercommit/testdata/golden_allocator_recovery_proof_v1.json
     options:
       printWidth: 1
+  # The Godot capture writer indents these retained measurements with tabs.
+  - files:
+      - docs/evidence/issue-549-slab-rubble/fresh-boot-report.json
+      - docs/evidence/issue-549-slab-rubble/report.json
+      - docs/evidence/issue-550-regional-stone/fresh-boot-report.json
+      - docs/evidence/issue-550-regional-stone/report.json
+    options:
+      printWidth: 1
+      useTabs: true
