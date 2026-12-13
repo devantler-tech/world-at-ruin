@@ -102,6 +102,7 @@ DISABLE_ERRORS_LINTERS:
 COPYPASTE_JSCPD_ARGUMENTS: --no-gitignore
 
 MARKDOWN_MARKDOWNLINT_CONFIG_FILE: .markdownlint.yaml
+MARKDOWN_MARKDOWNLINT_DISABLE_ERRORS: false
 
 # client/assets/characters/** is BAKED OUTPUT, not source. tools/artgen/*/bake.py writes it
 # with json.dump(indent=2, sort_keys=True), and the artgen workflow then diffs the committed
