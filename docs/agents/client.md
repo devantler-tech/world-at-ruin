@@ -588,14 +588,13 @@
   under `client/tests/` — CI's "Regression tests" step auto-discovers `client/tests/*_test.tscn`
   (issue #50; the old hardcoded list forced every parallel test-adding PR to collide on one line).
   Each scene must print a `TEST PASS` marker on success and run within the 180 s per-test timeout.
-  Six exclusions: `save_fixture_guard_test`, `creature_factory_test`, `save_vault_guard_test`,
-  `boot_recovery_guard_test`, `vault_restore_boot_test` and `ability_registry_test` each run in
-  their own dedicated named step (the product-law surfaces for character, progression, recovery and
-  combat state — the restore test is the BEHAVIOURAL check that an attuned point still restores on
-  boot, which the persistence guards cannot see; all kept loud/separate and NOT skippable), and a test can be
-  temporarily skipped by adding its basename (no
-  `.tscn`) on its own line in the optional `client/tests/ci-skip.txt` (blank/`#`-comment lines
-  ignored) — a rarely-edited escape hatch, so the run line itself stops changing per-test.
+  The character, creature, vault-file, boot-recovery and ability law guards run as
+  unskippable named steps. The vault boot guards for attunements, discoveries, reward
+  claims and quests each run in their own named step with a separate 180 s budget.
+  The concurrent isolation guard runs the discovery scene twice and compares the
+  paths used for its real write-retry probes. The optional `client/tests/ci-skip.txt`
+  applies only to ordinary discovered scenes and takes one basename per line without
+  the `.tscn` extension.
   **That candidate-owned discovery loop is not the product-law boundary.** The organization ruleset
   managed declaratively by `devantler-tech/.github`, separately requires
   `devantler-tech/.github/.github/workflows/repository-pr-admission.yaml` at

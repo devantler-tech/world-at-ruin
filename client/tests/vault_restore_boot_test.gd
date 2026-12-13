@@ -1,6 +1,6 @@
 extends Node
-## Boot test for save-vault RESTORE (issue #249, parent #3): a shrine attuned in
-## an earlier session is honoured on the NEXT boot.
+## Vault boot proofs use the actual game scene and isolated player data.
+## Attunement, discoveries, reward claims and quest progress run separately.
 ##
 ## This is the end-to-end half the unit tests cannot reach. save_vault_test
 ## proves the store round-trips and save_vault_guard_test proves shipped vaults
@@ -8,7 +8,7 @@ extends Node
 ## the store would be perfect and the game would ignore it. Only booting the
 ## real scene against a pre-seeded vault shows the wiring is live.
 ##
-## Structure, and why it is two boots rather than one:
+## Why the attunement proof starts with a control boot:
 ##  A. NEGATIVE CONTROL — boot with NO vault and record where the wanderer
 ##     respawns. Without this the positive case is VACUOUS: if the default
 ##     spawn point already happened to equal the shrine's respawn point, an
@@ -22,10 +22,9 @@ extends Node
 ##     restores it, and every in-game ledger guard stays green. Only booting
 ##     each name and watching where the wanderer wakes catches that.
 ##
-## Both boots run behind SaveIsolation, so neither the player's character nor
-## their real vault is ever read or written (no-resets law).
-##
-## Run: godot --headless --path client res://tests/vault_restore_boot_test.tscn
+## Every boot uses SaveIsolation to protect the player's data.
+
+enum Proof { ATTUNEMENT, DISCOVERY, REWARD, QUEST }
 
 const ASSERT_TICK := 30
 const RETRY_ASSERT_TICK := 90
@@ -64,6 +63,8 @@ const DESTINATION_ORACLE := {
 	"wardens_shrine": "shrine",
 }
 
+@export var proof: Proof = Proof.ATTUNEMENT
+
 var _ticks := 0
 var _main: Node
 var _save: SaveIsolation
@@ -95,9 +96,18 @@ var _reward_retry_reposition_tick := -1
 func _ready() -> void:
 	_retry_probe_dir = "%s.process-%d" % [RETRY_PROBE_PREFIX, OS.get_process_id()]
 	_retry_vault = _retry_probe_dir + "/vault.json"
-	# Machine-readable evidence for the cross-process isolation guard.
-	print("SAVE_ISOLATION_RETRY_VAULT=%s" % _retry_vault)
-	_begin_boot(false)
+	match proof:
+		Proof.ATTUNEMENT:
+			_begin_boot(false)
+		Proof.DISCOVERY:
+			print("SAVE_ISOLATION_RETRY_VAULT=%s" % _retry_vault)
+			_begin_discovery_boot()
+		Proof.REWARD:
+			_begin_reward_reader_boot()
+		Proof.QUEST:
+			_begin_quest_reader_boot(false)
+		_:
+			_fail("unknown vault boot proof")
 
 
 ## Tear down any previous scene, redirect the save seams, optionally seed an
@@ -592,7 +602,9 @@ func _physics_process(_delta: float) -> void:
 		_begin_boot(true, _pending.pop_front())
 		return
 
-	_begin_discovery_boot()
+	print("TEST PASS — %d shipped attunement(s) restore from disk (control woke at %s)"
+		% [_restored, str(_control_spawn)])
+	get_tree().quit(0)
 
 
 ## The production boot must own the tracker and apply every accepted v2 name.
@@ -725,7 +737,8 @@ func _assert_discovery_drift() -> void:
 	if not _save.real_save_untouched():
 		_fail("the cloud-synced discovery boot touched the player's real save or vault")
 		return
-	_begin_reward_reader_boot()
+	print("TEST PASS — discoveries persist across reboot, write retry and cloud replacement")
+	get_tree().quit(0)
 
 
 ## Capability 4 is safe only if the real launch path owns and applies the
@@ -876,7 +889,8 @@ func _assert_reward_claim_drift(player: Player, world: WorldGen) -> void:
 	if not _save.real_save_untouched():
 		_fail("the cloud-replaced reward retry touched the player's real save or vault")
 		return
-	_begin_quest_reader_boot(false)
+	print("TEST PASS — reward claims persist without re-granting after reboot, retry and drift")
+	get_tree().quit(0)
 
 
 ## The test adds the same definition after both real boots. The unseeded boot
@@ -1006,12 +1020,7 @@ func _assert_quest_retry_reboot() -> void:
 	if not _save.real_save_untouched():
 		_fail("the quest retry/reboot touched the player's real save or vault")
 		return
-	print(("TEST PASS — %d shipped attunement(s) and vault-v2 discovery state survive "
-		+ "a logout, transient writes retry, rollback-only ids cannot poison known writes, "
-		+ "vault-v3 waypoint claims survive reboot and cloud replacement without re-granting, "
-		+ "and vault-v4 quest progress persists, retries and restores exactly once "
-		+ "(control woke at %s)")
-		% [_restored, str(_control_spawn)])
+	print("TEST PASS — vault-v4 quest progress persists, retries and restores exactly once")
 	get_tree().quit(0)
 
 

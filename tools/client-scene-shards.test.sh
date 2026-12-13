@@ -17,7 +17,9 @@ GOTOOLCHAIN=local GOWORK=off go test "$root/tools/client-scene-plan/main.go" "$r
 GOTOOLCHAIN=local GOWORK=off go build -o "$scratch/client-scene-plan" "$root/tools/client-scene-plan/main.go"
 fixture="$scratch/product"
 mkdir -p "$fixture/client/tests" "$fixture/tools" "$fixture/temp"
-for scene in save_fixture_guard_test creature_factory_test save_vault_guard_test boot_recovery_guard_test vault_restore_boot_test ability_registry_test case{00..11}_test; do
+for scene in save_fixture_guard_test creature_factory_test save_vault_guard_test boot_recovery_guard_test \
+  vault_restore_boot_test vault_discovery_boot_test vault_reward_claim_boot_test vault_quest_progress_boot_test \
+  ability_registry_test case{00..11}_test; do
   printf '[gd_scene]\n' >"$fixture/client/tests/$scene.tscn"
 done
 cat >"$fixture/tools/run-client-test.sh" <<'RUNNER'

@@ -10,10 +10,17 @@ const CONTACT_QUANTUM := 1.0 / 255.0 + EPS
 const NORMAL_QUANTUM := 3.0 / 255.0 + EPS
 const HEIGHT_QUANTUM := CaveSystemGen.TERRAIN_HEIGHT_RANGE * 2.0 / 255.0 + EPS
 
+var _starter_hulls_entered := 0
+
 
 func _ready() -> void:
 	var world := WorldGen.new()
+	get_tree().node_added.connect(_count_starter_hulls)
 	add_child(world)
+	get_tree().node_added.disconnect(_count_starter_hulls)
+	if _starter_hulls_entered != 1:
+		_fail("world boot added %d starter cave hulls, expected one" % _starter_hulls_entered)
+		return
 	var cave := world.get_node_or_null("StarterCave") as CaveSystemGen
 	if cave == null:
 		_fail("WorldGen built no StarterCave")
@@ -22,13 +29,6 @@ func _ready() -> void:
 	if contact_mi == null or not contact_mi.mesh is ArrayMesh:
 		_fail("shipping WorldGen supplied no local-ground material to StarterCave")
 		return
-	# The hull this test reads must be the SHIPPING one. `rebuild` is called twice
-	# in the frame the world is built — once by `_ready` with no samplers, then by
-	# WorldGen with them — so a discarded hull that lingers in the tree would sit
-	# AHEAD of the live one and be picked up by any consumer taking the first
-	# structural match. Counting them is what makes that visible: the values this
-	# test goes on to read happen not to depend on the samplers, so reading the
-	# throwaway hull would otherwise pass and the test would be correct by luck.
 	var hulls := _rock_meshes(cave)
 	if hulls.size() != 1:
 		_fail("StarterCave exposes %d hull meshes, not 1 — a consumer reading its children cannot tell the live hull from a discarded one" % hulls.size())
@@ -128,6 +128,13 @@ func _fail(message: String) -> void:
 	push_error(message)
 	print("TEST FAIL: cave terrain world contact — %s" % message)
 	get_tree().quit(1)
+
+
+func _count_starter_hulls(node: Node) -> void:
+	if node is MeshInstance3D and node.name == &"RockHull":
+		var parent := node.get_parent()
+		if parent is CaveSystemGen and parent.name == &"StarterCave":
+			_starter_hulls_entered += 1
 
 
 ## Every child that a consumer looking for the rock hull would structurally
