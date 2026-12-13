@@ -71,17 +71,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "055a0fb86e57fe695bf0779c019c34a341d185d80af8780d42110b67daa6d82e",
-      "format": "go",
-      "files": [
-        "server/internal/allocatoradmission/admission_test.go",
-        "server/internal/allocatoradmission/admission_test.go"
-      ],
-      "fragmentSHA256": "9429c5238d9dc5411397efa8190c727635eb463e77565604bbfbb01a3c3bd9cd",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "07e3fd2cfeb7677fe4c3e171b48c0ad55d5bcd6d192fc15040053164e61d9c3f",
       "format": "gdscript",
       "files": [
@@ -179,17 +168,6 @@
       "fragmentSHA256": "bc8ac35fd62a4f0f201645640606f319d9e60bed71e93fc2ac2976c099feb0ec",
       "occurrences": 1,
       "reason": "Frozen version-4 save-reader reference; changing it would erase the historical compatibility oracle."
-    },
-    {
-      "identitySHA256": "10d8acfcec80dff78c3fe812b5c2623ed3a9f9abeae452f7f0ab9cc3d30dbd57",
-      "format": "go",
-      "files": [
-        "server/internal/allocatoradmission/admission_test.go",
-        "server/internal/allocatoradmission/handoff_test.go"
-      ],
-      "fragmentSHA256": "435145518f005f89ab28b4a7bead521928ee56372a7d5eedc04be8ad50759047",
-      "occurrences": 1,
-      "cleanupIssue": 276
     },
     {
       "identitySHA256": "10ed8e14c7e4888df64ed6b2583ed011c640196a558d192ef1fad718b062841a",
@@ -313,28 +291,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "28ff8832f232fdc1299be80b5b83e243b2a5b1a3ece1e946d84c916890168648",
-      "format": "go",
-      "files": [
-        "server/internal/allocatoradmission/admission_test.go",
-        "server/internal/allocatoradmission/admission_test.go"
-      ],
-      "fragmentSHA256": "67d1b47b18e1e36ad2ba7decb2f700ea7187d049473139cfd16d301519d7cf3a",
-      "occurrences": 2,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "2a8c9ae2d01d520d3bf018ce8bf50a5c3f36a0c94aed32bacdfa4e709c44177e",
-      "format": "go",
-      "files": [
-        "server/internal/allocatorjournal/journal_test.go",
-        "server/internal/gameservercommit/journal_test.go"
-      ],
-      "fragmentSHA256": "104b9eed26800765d9b5b1071fb9ab523ad0a1020409f1847582f6bdf1dd495a",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "2ce03ea09f65a7b0f33fbde1b2298dd245236a0f563cb13aa841ce8108859c29",
       "format": "go",
       "files": [
@@ -386,17 +342,6 @@
         "client/tests/vault_restore_boot_test.gd"
       ],
       "fragmentSHA256": "82cd34ca85529502a52ca6415d2283c5e9fc16980de0b3614d3bea7640471507",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "31e2762116dcf2f596bc150a4136aa4c7f78e1122af3951134bde0ed55501904",
-      "format": "go",
-      "files": [
-        "server/internal/allocatoradmission/admission_test.go",
-        "server/internal/allocatoradmission/admission_test.go"
-      ],
-      "fragmentSHA256": "841734f7c54e09838e0a5efa039e156a22d68b23915aa7a65e34c822f19b5f18",
       "occurrences": 1,
       "cleanupIssue": 276
     },
@@ -544,17 +489,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "51af4473437ee0581142cc6d02426db2b8305f2b5b98ec0d96ef7b884f859b7d",
-      "format": "go",
-      "files": [
-        "server/internal/allocatoradmission/handoff_test.go",
-        "server/internal/allocatoradmission/handoff_test.go"
-      ],
-      "fragmentSHA256": "d9b1c33600531eb3cfc24670f3a882ecc6a91aeb2fad5ccc6cb61a627c328dd4",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "51c32d31f14a7837a3e1ed065a9cf17c1abadc843de90b8745cde634555c9d7a",
       "format": "go",
       "files": [
@@ -562,17 +496,6 @@
         "server/claimrpc/handler.go"
       ],
       "fragmentSHA256": "7d106ecf66ef0972acb5c3aa39ac1eefe3d650b7db36322a4a3eaba2973a6120",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "54bf44fde2b66b37adeec0a84d36669fae7682f6a19d93c6410a492eb307f2f6",
-      "format": "go",
-      "files": [
-        "server/internal/allocatorjournal/journal_test.go",
-        "server/internal/gameservercommit/journal_test.go"
-      ],
-      "fragmentSHA256": "04b476eb38c27bf02f99812a86ee2be1904a789d64b61979dcc0bba83a0c0daa",
       "occurrences": 1,
       "cleanupIssue": 276
     },
@@ -676,17 +599,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "7002f8d52cc6111ef5f9bbefbc7f1256b6d5e269fd9773c0636263cf1148b17d",
-      "format": "go",
-      "files": [
-        "server/internal/allocatoradmission/admission_test.go",
-        "server/internal/allocatoradmission/handoff_test.go"
-      ],
-      "fragmentSHA256": "df729a35f2fd649fd6f7caf7d10519eb07b882bb4a7e4d20aa89ce6842d61024",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "70ed22859d24e17a385c9dca088d9282fc3e60cd51083797461bcba825e932f3",
       "format": "gdscript",
       "files": [
@@ -727,17 +639,6 @@
         "server/claimrpc/boundary_test.go"
       ],
       "fragmentSHA256": "09b76d10797c706ccde86c2f34fde587606e9f15c117882578f0d2c033d820e9",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "7982e6d5f2edf7472ce78f258c48e4d5f9d2b04a1e248989354a148e33bb15d2",
-      "format": "go",
-      "files": [
-        "server/internal/allocatoradmission/admission_test.go",
-        "server/internal/allocatoradmission/admission_test.go"
-      ],
-      "fragmentSHA256": "1302374e89e55d18344a71d8b7070f463a3f0bd36c37c5a3a023240ca9615c8e",
       "occurrences": 1,
       "cleanupIssue": 276
     },
@@ -914,17 +815,6 @@
         "client/tests/character_cas_test.gd"
       ],
       "fragmentSHA256": "b476b5af6ad4e5e3d86b9f886ebc9308e40b9aa78b432cec33e3fb75ba651667",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "94276657e5dedffad6497dd1b4d37c72e58bed549ed93de908eb44a5addf66a4",
-      "format": "go",
-      "files": [
-        "server/internal/allocatoradmission/admission_test.go",
-        "server/internal/allocatoradmission/admission_test.go"
-      ],
-      "fragmentSHA256": "56be77800acd4368ca8765a2812c9a1e01b255a06b34fae427d87d60c28a391e",
       "occurrences": 1,
       "cleanupIssue": 276
     },
@@ -1391,17 +1281,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "d022633353decb35adfc85222088eb668335f3227526c765cf7c8d5b6543316d",
-      "format": "go",
-      "files": [
-        "server/internal/allocatoradmission/admission_test.go",
-        "server/internal/allocatoradmission/handoff_test.go"
-      ],
-      "fragmentSHA256": "6841415ec604a7cd2b498dde8031f48b5fafb3c3847a444cbceb7f902b6ad710",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "d0447d87688ebda5b4c7562d37527a4d41bad3bf1d9d2f62d5c06e18e60d1da3",
       "format": "go",
       "files": [
@@ -1442,17 +1321,6 @@
         "client/tools/frame_capture.gd"
       ],
       "fragmentSHA256": "d34ea810bf73fe9c2aaa104ba96634de0f4095750442721b957441de69b7aaa5",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "d4b4dbadcf4c9e89e9d19dfd52e6e40a2b5ddda801084261e4fb89af0b160801",
-      "format": "go",
-      "files": [
-        "server/internal/allocatorjournal/journal_test.go",
-        "server/internal/gameservercommit/journal_test.go"
-      ],
-      "fragmentSHA256": "5d9586bf68a58cc0066ce5f2fa23ad0065782e45b5e7ba74633a57e9a4a3f064",
       "occurrences": 1,
       "cleanupIssue": 276
     },
@@ -1728,17 +1596,6 @@
         "client/tests/maintenance_fixture_support_test.gd"
       ],
       "fragmentSHA256": "4e9ab0bae73be7bc2a498fd54849726f5548e45d10e2ab816e30832891673c38",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "f5803cab0ab554db9e88e746f4e03faba7404da5c7806d6e1eab09424b743d14",
-      "format": "go",
-      "files": [
-        "server/internal/allocatoradmission/admission_test.go",
-        "server/internal/allocatoradmission/handoff_test.go"
-      ],
-      "fragmentSHA256": "7e5b28ba93083f05c59f4fa87a60d49837e4bb38fa9f87f07cb9e22023370ebb",
       "occurrences": 1,
       "cleanupIssue": 276
     },
