@@ -31,8 +31,8 @@ WORKFLOW="$ROOT/.github/workflows/ci.yaml"
 failures=0
 
 t_fail() {
-	printf 'dev-log entry version sweep test: FAIL — %s\n' "$1" >&2
-	failures=$((failures + 1))
+  printf 'dev-log entry version sweep test: FAIL — %s\n' "$1" >&2
+  failures=$((failures + 1))
 }
 
 scratch="$(mktemp -d)"
@@ -41,16 +41,16 @@ trap 'rm -rf "$scratch"' EXIT
 # An entry in the shape the real ones use. The version string must appear
 # exactly as `"version": "X"`, because that is the needle the sweep anchors on.
 entry() {
-	printf '{\n\t"date": "2026-07-28",\n\t"notes": [\n\t\t"%s"\n\t],\n\t"title": "The wanderer gains a visible improvement",\n\t"version": "%s"\n}\n' \
-		'Stone now breaks into slabs with seams between them, so the surface has edges to catch the light and a sense of scale underfoot.' \
-		"$1"
+  printf '{\n\t"date": "2026-07-28",\n\t"notes": [\n\t\t"%s"\n\t],\n\t"title": "The wanderer gains a visible improvement",\n\t"version": "%s"\n}\n' \
+    'Stone now breaks into slabs with seams between them, so the surface has edges to catch the light and a sense of scale underfoot.' \
+    "$1"
 }
 
 # A pre-release entry adds the release its change actually reached. Build it
 # from the ordinary fixture shape so the two differ only by that declaration.
 declared_entry() {
-	entry "$1" |
-		jq -S --tab --arg shipped_in "$2" '. + {shipped_in: $shipped_in}'
+  entry "$1" |
+    jq -S --tab --arg shipped_in "$2" '. + {shipped_in: $shipped_in}'
 }
 
 # A fresh repository carrying the production tools, with no history yet.
@@ -60,39 +60,39 @@ declared_entry() {
 # would not survive back into the caller and every case would silently reuse one
 # repository — inheriting the previous case's tree and tags.
 new_repo() {
-	local d
-	d="$(mktemp -d "$scratch/repoXXXXXX")"
-	mkdir -p "$d/tools" "$d/client/devlog"
-	cp "$SWEEP" "$GUARD" "$RESOLVER" "$d/tools/"
-	git -C "$d" init -q -b main
-	git -C "$d" config user.email t@example.com
-	git -C "$d" config user.name t
-	printf '%s' "$d"
+  local d
+  d="$(mktemp -d "$scratch/repoXXXXXX")"
+  mkdir -p "$d/tools" "$d/client/devlog"
+  cp "$SWEEP" "$GUARD" "$RESOLVER" "$d/tools/"
+  git -C "$d" init -q -b main
+  git -C "$d" config user.email t@example.com
+  git -C "$d" config user.name t
+  printf '%s' "$d"
 }
 
 # Commit everything staged, and optionally tag the result as a release.
 step() {
-	local d="$1" msg="$2" tag="${3:-}"
-	git -C "$d" add -A
-	git -C "$d" commit -qm "$msg"
-	[ -n "$tag" ] && git -C "$d" tag "$tag"
-	return 0
+  local d="$1" msg="$2" tag="${3:-}"
+  git -C "$d" add -A
+  git -C "$d" commit -qm "$msg"
+  [ -n "$tag" ] && git -C "$d" tag "$tag"
+  return 0
 }
 
 # Runs the sweep inside the fixture, capturing output and status together.
 run_sweep() {
-	local d="$1"
-	shift
-	local out rc=0
-	out="$(cd "$d" && bash tools/devlog-entry-version-sweep.sh "$@" 2>&1)" || rc=$?
-	printf '%s' "$out"
-	return $rc
+  local d="$1"
+  shift
+  local out rc=0
+  out="$(cd "$d" && bash tools/devlog-entry-version-sweep.sh "$@" 2>&1)" || rc=$?
+  printf '%s' "$out"
+  return $rc
 }
 
 expect_gate_pass() {
-	local label="$1" d="$2" out rc=0
-	out="$(run_sweep "$d" --gate)" || rc=$?
-	[ "$rc" -eq 0 ] || t_fail "$label: expected the gate to pass, got rc=$rc: $out"
+  local label="$1" d="$2" out rc=0
+  out="$(run_sweep "$d" --gate)" || rc=$?
+  [ "$rc" -eq 0 ] || t_fail "$label: expected the gate to pass, got rc=$rc: $out"
 }
 
 # A refusal that fires for the wrong reason proves nothing, so every expected
@@ -105,19 +105,19 @@ expect_gate_pass() {
 # that finishes first, so the pipe form happens to work, but the here-string has
 # no such dependency on output size.
 expect_gate_fail() {
-	local label="$1" d="$2" needle="$3" out rc=0
-	out="$(run_sweep "$d" --gate)" || rc=$?
-	if [ "$rc" -eq 0 ]; then
-		t_fail "$label: expected the gate to refuse, but it passed"
-	elif ! grep -qF "$needle" <<<"$out"; then
-		t_fail "$label: refused for the wrong reason — wanted '$needle', got: $out"
-	fi
+  local label="$1" d="$2" needle="$3" out rc=0
+  out="$(run_sweep "$d" --gate)" || rc=$?
+  if [ "$rc" -eq 0 ]; then
+    t_fail "$label: expected the gate to refuse, but it passed"
+  elif ! grep -qF "$needle" <<<"$out"; then
+    t_fail "$label: refused for the wrong reason — wanted '$needle', got: $out"
+  fi
 }
 
 expect_output_matching() {
-	local label="$1" out="$2" needle="$3"
-	grep -qF "$needle" <<<"$out" ||
-		t_fail "$label: wanted '$needle' in the output, got: $out"
+  local label="$1" out="$2" needle="$3"
+  grep -qF "$needle" <<<"$out" ||
+    t_fail "$label: wanted '$needle' in the output, got: $out"
 }
 
 # A whole report ROW, matched as a pattern. The survey pads its columns to a
@@ -126,9 +126,9 @@ expect_output_matching() {
 # row that reached it from the wrong anchor. This pins version, anchor, shipped
 # and verdict together, which is what makes an anchoring case discriminating.
 expect_row() {
-	local label="$1" out="$2" pattern="$3"
-	grep -qE "$pattern" <<<"$out" ||
-		t_fail "$label: no row matching /$pattern/, got: $out"
+  local label="$1" out="$2" pattern="$3"
+  grep -qE "$pattern" <<<"$out" ||
+    t_fail "$label: no row matching /$pattern/, got: $out"
 }
 
 # --- Layer 1: the decision, against real commits and tags -----------------
@@ -155,11 +155,11 @@ anchor="$(git -C "$d" rev-parse --short HEAD)"
 expect_gate_pass 'a pre-release declaration agreeing with containment' "$d"
 out="$(run_sweep "$d" --gate)"
 expect_row 'an agreeing declaration reads PRE-RELEASE' "$out" \
-	"^0\\.1\\.5 +${anchor} +0\\.2\\.0 +PRE-RELEASE\$"
+  "^0\\.1\\.5 +${anchor} +0\\.2\\.0 +PRE-RELEASE\$"
 expect_output_matching 'a PRE-RELEASE entry is not counted as excluded' "$out" \
-	'0 NEVER-CUT entries excluded'
+  '0 NEVER-CUT entries excluded'
 expect_output_matching 'a PRE-RELEASE entry is not counted as wrong' "$out" \
-	'0 of 1 entries name a release that does not contain them.'
+  '0 of 1 entries name a release that does not contain them.'
 
 # RED CONTROL: a declaration is evidence, not authority. The entry says 0.3.0,
 # a real release cut later, but its anchor first reached players in v0.2.0. It
@@ -176,9 +176,9 @@ printf 'later\n' >"$d/later.txt"
 step "$d" 'the declared release is cut after the entry already shipped' v0.3.0
 out="$(run_sweep "$d")"
 expect_row 'a disagreeing declaration stays NEVER-CUT' "$out" \
-	"^0\\.1\\.5 +${anchor} +0\\.2\\.0 +NEVER-CUT\$"
+  "^0\\.1\\.5 +${anchor} +0\\.2\\.0 +NEVER-CUT\$"
 expect_gate_fail 'a pre-release declaration disagreeing with containment' "$d" \
-	'has one release that contains it and nothing else claims'
+  'has one release that contains it and nothing else claims'
 
 # RED CONTROL: release succession and commit containment are separate claims.
 # v0.2.0 is already cut when the entry is introduced, so it is the first release
@@ -195,9 +195,9 @@ step "$d" 'the entry first reaches players in a later release' v0.3.0
 anchor="$(git -C "$d" rev-parse --short HEAD)"
 out="$(run_sweep "$d")"
 expect_row 'a succession-only declaration stays NEVER-CUT' "$out" \
-	"^0\\.1\\.5 +${anchor} +0\\.3\\.0 +NEVER-CUT\$"
+  "^0\\.1\\.5 +${anchor} +0\\.3\\.0 +NEVER-CUT\$"
 expect_gate_fail 'a declaration matching succession but not containment' "$d" \
-	'has one release that contains it and nothing else claims'
+  'has one release that contains it and nothing else claims'
 
 # RED: the drift this gate exists for. The entry names v0.1.0, a release that
 # was really cut, but its change first shipped in v0.2.0 — the shape #467
@@ -212,7 +212,7 @@ step "$d" 'an entry naming a release cut before its code existed' v0.2.0
 # every run, passing or failing, so a needle built from it matches the report
 # rather than the decision and would hold however the refusal was worded.
 expect_gate_fail 'an entry naming a release that does not contain it' "$d" \
-	'The SHIPPED column above'
+  'The SHIPPED column above'
 
 # RED: a NEVER-CUT entry that HAS a one-to-one correction. The entry names
 # 0.9.9, never released at all; its change first shipped in v0.2.0, no entry
@@ -230,7 +230,7 @@ step "$d" base v0.1.0
 entry 0.9.9 >"$d/client/devlog/0.9.9.json"
 step "$d" 'an entry naming a version that was never released' v0.2.0
 expect_gate_fail 'a NEVER-CUT entry whose containing release is free and uniquely wanted' "$d" \
-	'has one release that contains it and nothing else claims'
+  'has one release that contains it and nothing else claims'
 
 # GREEN CONTROL for the UNIQUENESS half of the test, and the case a
 # free-file-only rule gets wrong. Two never-cut entries whose changes both first
@@ -249,7 +249,7 @@ entry 0.9.9 >"$d/client/devlog/0.9.9.json"
 step "$d" 'two entries naming versions that were never released' v0.2.0
 expect_gate_pass 'two NEVER-CUT entries competing for one release' "$d"
 expect_output_matching 'both colliding entries are counted as excluded' \
-	"$(run_sweep "$d" --gate)" '2 NEVER-CUT entries excluded'
+  "$(run_sweep "$d" --gate)" '2 NEVER-CUT entries excluded'
 
 # GREEN CONTROL for the FREE half: the containing release already has an entry.
 # 0.9.9's change first shipped in v0.2.0, but v0.2.0's own entry is sitting there
@@ -266,7 +266,7 @@ expect_gate_pass 'a NEVER-CUT entry whose target release is occupied' "$d"
 # The exclusion is only reviewable if it is visible, so the count is asserted
 # rather than inferred from the pass — and it must count only what it excluded.
 expect_output_matching 'the occupied entry is the only one excluded' \
-	"$(run_sweep "$d" --gate)" '1 NEVER-CUT entry excluded'
+  "$(run_sweep "$d" --gate)" '1 NEVER-CUT entry excluded'
 
 # GREEN: an entry whose change has not shipped yet. This is every open PR's own
 # new entry, so a gate that failed here would refuse the entire repository.
@@ -317,8 +317,8 @@ entry 0.2.0 >"$d/client/devlog/0.2.0.json"
 step "$d" 'the branch authors a byte-identical copy of the same entry'
 git -C "$d" merge -q --no-edit main -m 'merge main into the branch'
 expect_row 'an entry anchored past a merge that is TREESAME to both parents' \
-	"$(run_sweep "$d")" \
-	"^0\.2\.0 +${main_anchor} +0\.2\.0 +OK\$"
+  "$(run_sweep "$d")" \
+  "^0\.2\.0 +${main_anchor} +0\.2\.0 +OK\$"
 
 # RED, and the MIRROR of the case above — the one that decides the lookup cannot
 # rank its candidates by walk order. Here the BRANCH authors the entry first and
@@ -346,8 +346,8 @@ step "$d" 'the release is cut on the copy that lands on main' v0.2.0
 released_anchor="$(git -C "$d" rev-parse --short HEAD)"
 git -C "$d" merge -q --no-edit feature -m 'merge the branch into main'
 expect_row 'an entry anchored to the released copy, not the older unreleased one' \
-	"$(run_sweep "$d")" \
-	"^0\.2\.0 +${released_anchor} +0\.2\.0 +OK\$"
+  "$(run_sweep "$d")" \
+  "^0\.2\.0 +${released_anchor} +0\.2\.0 +OK\$"
 
 # GREEN: a correction is verified by CONTAINMENT through the corrections file.
 # Its own introducing commit would make it MISLABELLED, so this passes only if
@@ -358,7 +358,7 @@ step "$d" base v0.1.0
 anchor="$(git -C "$d" rev-parse HEAD)"
 entry 0.1.0 >"$d/client/devlog/0.1.0.json"
 printf 'client/devlog/0.1.0.json\t%s\tthe change it describes first shipped in v0.1.0\n' \
-	"$anchor" >"$d/tools/devlog-entry-corrections.tsv"
+  "$anchor" >"$d/tools/devlog-entry-corrections.tsv"
 step "$d" 'a listed correction pointing at the commit it describes' v0.2.0
 expect_gate_pass 'a listed correction verified by containment' "$d"
 
@@ -371,7 +371,7 @@ step "$d" base v0.1.0
 entry 0.1.0 >"$d/client/devlog/0.1.0.json"
 step "$d" 'the same correction, unlisted' v0.2.0
 expect_gate_fail 'the same entry without its listing' "$d" \
-	'The SHIPPED column above'
+  'The SHIPPED column above'
 
 # --- Placeholder entries --------------------------------------------------
 # An entry authored as "next" names no release: the release build stamps it from
@@ -402,24 +402,24 @@ step "$d" 'rename the first, bytes untouched' v0.4.0
 out="$(run_sweep "$d" --gate)" && rc=0 || rc=$?
 [ "$rc" -eq 0 ] || t_fail "placeholders failed the gate (rc=$rc): $out"
 expect_row 'a renamed placeholder keeps its original add and release' "$out" \
-	"^ash-drifts +${first_anchor} +0\\.2\\.0 +PLACEHOLDER\$"
+  "^ash-drifts +${first_anchor} +0\\.2\\.0 +PLACEHOLDER\$"
 expect_row 'a later placeholder is dated by its own file, past a pre-release tag' "$out" \
-	"^stone-holds +${second_anchor} +0\\.3\\.0 +PLACEHOLDER\$"
+  "^stone-holds +${second_anchor} +0\\.3\\.0 +PLACEHOLDER\$"
 expect_output_matching 'placeholders are not counted as naming a release' "$out" \
-	'0 of 0 entries name a release that does not contain them.'
+  '0 of 0 entries name a release that does not contain them.'
 expect_output_matching 'placeholders are counted' "$out" '2 "next" placeholder(s) name no release'
 
 # EQUIVALENCE: the sweep's SHIPPED column is what the release build will stamp.
 # Two copies of the question — the stamp standalone, the sweep through the
 # guard's containment index — held together here on the same history.
 (cd "$d" && bash tools/devlog-stamp.sh >/dev/null 2>&1) ||
-	t_fail 'the stamp could not run on the placeholder fixture'
+  t_fail 'the stamp could not run on the placeholder fixture'
 for name in ash-drifts stone-holds; do
-	stamped="$(jq -r '.version' "$d/client/devlog/$name.json")"
-	shipped="$(awk -v n="$name" '$1 == n && $4 == "PLACEHOLDER" { print $3 }' <<<"$out")"
-	if [ -z "$shipped" ] || [ "$stamped" != "$shipped" ]; then
-		t_fail "the sweep says $name ships in '${shipped}' but the release build stamps '${stamped}'"
-	fi
+  stamped="$(jq -r '.version' "$d/client/devlog/$name.json")"
+  shipped="$(awk -v n="$name" '$1 == n && $4 == "PLACEHOLDER" { print $3 }' <<<"$out")"
+  if [ -z "$shipped" ] || [ "$stamped" != "$shipped" ]; then
+    t_fail "the sweep says $name ships in '${shipped}' but the release build stamps '${stamped}'"
+  fi
 done
 
 # GREEN: a placeholder no release contains yet is every open PR's own entry.
@@ -431,7 +431,7 @@ step "$d" 'a placeholder after the last release'
 unreleased_anchor="$(git -C "$d" rev-parse --short HEAD)"
 expect_gate_pass 'an unreleased placeholder' "$d"
 expect_row 'an unreleased placeholder has no SHIPPED release' "$(run_sweep "$d")" \
-	"^ash-settles +${unreleased_anchor} +- +PLACEHOLDER\$"
+  "^ash-settles +${unreleased_anchor} +- +PLACEHOLDER\$"
 
 # RED: a placeholder with no commit behind it has no release to be stamped with,
 # and "could not evaluate" must not read as "passed".
@@ -453,7 +453,7 @@ step "$d" 'a mislabelled entry' v0.2.0
 out="" rc=0
 out="$(run_sweep "$d")" || rc=$?
 [ "$rc" -eq 0 ] ||
-	t_fail "survey mode returned rc=$rc on a mislabelled entry; it must stay a survey: $out"
+  t_fail "survey mode returned rc=$rc on a mislabelled entry; it must stay a survey: $out"
 expect_output_matching 'survey mode still reports the drift it found' "$out" 'MISLABELLED'
 
 # A mistyped flag must not degrade into a silent survey: `--gat` in CI would
@@ -469,12 +469,12 @@ expect_output_matching 'an unknown argument names itself' "$out" "unknown argume
 # too: running the sweep without --gate would wire in a survey that can never
 # fail.
 grep -Fq 'tools/devlog-entry-version-sweep.sh --gate' "$WORKFLOW" ||
-	t_fail 'CI does not run the dev-log entry version sweep as a gate'
+  t_fail 'CI does not run the dev-log entry version sweep as a gate'
 grep -Fq 'tools/devlog-entry-version-sweep.test.sh' "$WORKFLOW" ||
-	t_fail 'CI does not run this sweep test'
+  t_fail 'CI does not run this sweep test'
 
 if [ "$failures" -ne 0 ]; then
-	printf 'dev-log entry version sweep test: %d failure(s)\n' "$failures" >&2
-	exit 1
+  printf 'dev-log entry version sweep test: %d failure(s)\n' "$failures" >&2
+  exit 1
 fi
 printf 'dev-log entry version sweep test: PASS\n'

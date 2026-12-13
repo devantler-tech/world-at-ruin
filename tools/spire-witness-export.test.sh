@@ -6,7 +6,7 @@ state=$(mktemp -d)
 trap 'rm -rf -- "$state"' EXIT
 issuer=https://pub-0123456789abcdef0123456789abcdef.r2.dev
 
-cat > "$state/docker" <<'DOCKER'
+cat >"$state/docker" <<'DOCKER'
 #!/usr/bin/env bash
 set -euo pipefail
 case "$1" in
@@ -41,7 +41,7 @@ chmod +x "$state/docker"
 export_fixture() {
   FIXTURE_MODE=$1 FIXTURE_ISSUER=$issuer PATH="$state:$PATH" \
     bash "$root/tools/smoke-spire-native.sh" fixture-image --experimental --witness-public-export "$2" \
-      > "$state/out" 2> "$state/error"
+    >"$state/out" 2>"$state/error"
 }
 
 export_fixture complete "$issuer"

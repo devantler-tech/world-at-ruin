@@ -2,9 +2,17 @@
 # Build only reviewed runtime bytes and the checksum-verified engine.
 set -euo pipefail
 mode="${WAR_TRUSTED_RUNTIME_INVENTORY:-0}"
-case "$mode" in 0|1) ;; *) echo '::error::runtime inventory selection refused' >&2; exit 2;; esac
+case "$mode" in 0 | 1) ;; *)
+  echo '::error::runtime inventory selection refused' >&2
+  exit 2
+  ;;
+esac
 proposal="${WAR_TRUSTED_RUNTIME_ARCHIVE_PROPOSAL:-0}"
-case "$proposal" in 0) policy=locked;; 1) policy=proposal;; *) echo '::error::runtime archive proposal selection refused' >&2; exit 2;; esac
+case "$proposal" in 0) policy=locked ;; 1) policy=proposal ;; *)
+  echo '::error::runtime archive proposal selection refused' >&2
+  exit 2
+  ;;
+esac
 if [ "$policy" = proposal ] && [ "$mode" != 1 ]; then
   echo '::error::runtime archive proposal requires complete inventory publication' >&2
   exit 2
@@ -38,7 +46,7 @@ fi
 trusted_wait bash "$root/tools/trusted-regression-phase.sh" "runtime build/pull" \
   bash "$root/tools/build-locked-trusted-runtime.sh" "$root" "$context" "$mode" "world-trusted-regressions:build-$$" "$policy" >&2
 if [ "$mode" = 1 ]; then
-  trusted_wait bash "$root/tools/trusted-regression-phase.sh" "runtime image inspection" bash "$root/tools/inspect-trusted-runtime.sh" "world-trusted-regressions:build-$$" "$context" > "$context/identity"
+  trusted_wait bash "$root/tools/trusted-regression-phase.sh" "runtime image inspection" bash "$root/tools/inspect-trusted-runtime.sh" "world-trusted-regressions:build-$$" "$context" >"$context/identity"
   printf 'TRUSTED_RUNTIME_INVENTORY ' >&2
   cat "$context/report.json" >&2
 else

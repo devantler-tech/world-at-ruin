@@ -100,14 +100,14 @@ prime_containment_index
 # that was never actually enforcing anything.
 gate=0
 for arg in "$@"; do
-	case "$arg" in
-	--gate) gate=1 ;;
-	*) fail "unknown argument '$arg' — the only option is --gate" ;;
-	esac
+  case "$arg" in
+  --gate) gate=1 ;;
+  *) fail "unknown argument '$arg' — the only option is --gate" ;;
+  esac
 done
 
 [ -n "$(released_versions | newest_version)" ] ||
-	fail 'no release tags are visible in this checkout — every entry would read as never-cut (a shallow fetch hides them)'
+  fail 'no release tags are visible in this checkout — every entry would read as never-cut (a shallow fetch hides them)'
 
 # The commit whose containment answers "which release first carried this entry",
 # in either era.
@@ -163,26 +163,26 @@ ANCHOR_INDEX=''
 # function's locals are gone, so `set -u` would abort the cleanup it exists for.
 ANCHOR_SCRATCH=''
 clean_anchor_scratch() {
-	[ -n "$ANCHOR_SCRATCH" ] && rm -rf "$ANCHOR_SCRATCH"
-	return 0
+  [ -n "$ANCHOR_SCRATCH" ] && rm -rf "$ANCHOR_SCRATCH"
+  return 0
 }
 trap clean_anchor_scratch EXIT
 
 # `version<TAB>commit` for every introduction, in walk order, from ONE traversal.
 build_anchor_index() {
-	local scratch
-	scratch="$(mktemp -d)"
-	ANCHOR_SCRATCH="$scratch"
-	ANCHOR_INDEX="$scratch/anchors"
-	# Written to a file rather than piped so a failed walk stays a failed LOOKUP
-	# — every entry then reads NO-ANCHOR, which the gate fails on — instead of
-	# `pipefail` aborting the sweep before it prints anything.
-	if ! git log --full-history --reverse --format='#war-anchor %h' -p \
-		-- client/scripts/devlog.gd "$ENTRY_DIR" >"$scratch/patch"; then
-		: >"$ANCHOR_INDEX"
-		return 0
-	fi
-	awk '
+  local scratch
+  scratch="$(mktemp -d)"
+  ANCHOR_SCRATCH="$scratch"
+  ANCHOR_INDEX="$scratch/anchors"
+  # Written to a file rather than piped so a failed walk stays a failed LOOKUP
+  # — every entry then reads NO-ANCHOR, which the gate fails on — instead of
+  # `pipefail` aborting the sweep before it prints anything.
+  if ! git log --full-history --reverse --format='#war-anchor %h' -p \
+    -- client/scripts/devlog.gd "$ENTRY_DIR" >"$scratch/patch"; then
+    : >"$ANCHOR_INDEX"
+    return 0
+  fi
+  awk '
 		function emit(   v) {
 			if (sha == "") return
 			for (v in delta)
@@ -212,35 +212,35 @@ build_anchor_index() {
 # `pipefail` the early close sends git SIGPIPE, which reads as a failed lookup
 # and aborts the sweep on its first entry.
 introducing_commit() {
-	local out candidate release best='' best_release=''
-	out=$(awk -F'\t' -v want="$1" '$1 == want { print $2 }' "$ANCHOR_INDEX")
-	[ -n "$out" ] || return 0
-	# A lone candidate cannot be ranked against anything, and both branches below
-	# select it regardless of what it contains — so the containment lookup is
-	# skipped rather than computed and discarded. This is the ordinary case (every
-	# entry in this repository today). The lookup reads the guard's containment
-	# index, built once per tag set, so the skip is about not asking a question
-	# whose answer is unused rather than about its cost.
-	if [ "$out" = "${out%%$'\n'*}" ]; then
-		printf '%s' "$out"
-		return 0
-	fi
-	while IFS= read -r candidate; do
-		[ -n "$candidate" ] || continue
-		release=$(first_release_containing "$candidate")
-		[ -n "$release" ] || continue
-		# Same shape as the guard's oldest_version: an `if` rather than `&&`, so
-		# a final non-match cannot leave the loop non-zero for `set -e`.
-		if [ -z "$best_release" ] || version_gt "$best_release" "$release"; then
-			best_release="$release"
-			best="$candidate"
-		fi
-	done <<<"$out"
-	# No candidate has reached a release at all, so the change is genuinely
-	# unshipped and every candidate answers containment identically. The oldest
-	# is taken so the report is stable rather than dependent on the walk.
-	[ -n "$best" ] || best="${out%%$'\n'*}"
-	printf '%s' "$best"
+  local out candidate release best='' best_release=''
+  out=$(awk -F'\t' -v want="$1" '$1 == want { print $2 }' "$ANCHOR_INDEX")
+  [ -n "$out" ] || return 0
+  # A lone candidate cannot be ranked against anything, and both branches below
+  # select it regardless of what it contains — so the containment lookup is
+  # skipped rather than computed and discarded. This is the ordinary case (every
+  # entry in this repository today). The lookup reads the guard's containment
+  # index, built once per tag set, so the skip is about not asking a question
+  # whose answer is unused rather than about its cost.
+  if [ "$out" = "${out%%$'\n'*}" ]; then
+    printf '%s' "$out"
+    return 0
+  fi
+  while IFS= read -r candidate; do
+    [ -n "$candidate" ] || continue
+    release=$(first_release_containing "$candidate")
+    [ -n "$release" ] || continue
+    # Same shape as the guard's oldest_version: an `if` rather than `&&`, so
+    # a final non-match cannot leave the loop non-zero for `set -e`.
+    if [ -z "$best_release" ] || version_gt "$best_release" "$release"; then
+      best_release="$release"
+      best="$candidate"
+    fi
+  done <<<"$out"
+  # No candidate has reached a release at all, so the change is genuinely
+  # unshipped and every candidate answers containment identically. The oldest
+  # is taken so the report is stable rather than dependent on the walk.
+  [ -n "$best" ] || best="${out%%$'\n'*}"
+  printf '%s' "$best"
 }
 
 build_anchor_index
@@ -258,66 +258,66 @@ placeholders=0
 never_cut_rows=()
 printf '%-10s  %-9s  %-9s  %s\n' ENTRY ANCHOR SHIPPED VERDICT
 while IFS= read -r file; do
-	version=$(declared_version "$file")
-	[ -n "$version" ] || {
-		no_anchor=$((no_anchor + 1))
-		printf '%-10s  %-9s  %-9s  %s\n' "$(basename "$file")" - - 'NO-ANCHOR (unreadable entry)'
-		continue
-	}
+  version=$(declared_version "$file")
+  [ -n "$version" ] || {
+    no_anchor=$((no_anchor + 1))
+    printf '%-10s  %-9s  %-9s  %s\n' "$(basename "$file")" - - 'NO-ANCHOR (unreadable entry)'
+    continue
+  }
 
-	# Named by its file, since every placeholder carries the same version.
-	if [ "$version" = "$PLACEHOLDER_VERSION" ]; then
-		anchor=$(placeholder_anchor "$file")
-		if [ -z "$anchor" ]; then
-			no_anchor=$((no_anchor + 1))
-			printf '%-10s  %-9s  %-9s  %s\n' "$(basename "$file" .json)" - - 'NO-ANCHOR (placeholder never committed)'
-			continue
-		fi
-		placeholders=$((placeholders + 1))
-		shipped=$(first_release_containing "$anchor")
-		printf '%-10s  %-9s  %-9s  %s\n' "$(basename "$file" .json)" "$(git rev-parse --short "$anchor")" "${shipped:--}" PLACEHOLDER
-		continue
-	fi
-	total=$((total + 1))
+  # Named by its file, since every placeholder carries the same version.
+  if [ "$version" = "$PLACEHOLDER_VERSION" ]; then
+    anchor=$(placeholder_anchor "$file")
+    if [ -z "$anchor" ]; then
+      no_anchor=$((no_anchor + 1))
+      printf '%-10s  %-9s  %-9s  %s\n' "$(basename "$file" .json)" - - 'NO-ANCHOR (placeholder never committed)'
+      continue
+    fi
+    placeholders=$((placeholders + 1))
+    shipped=$(first_release_containing "$anchor")
+    printf '%-10s  %-9s  %-9s  %s\n' "$(basename "$file" .json)" "$(git rev-parse --short "$anchor")" "${shipped:--}" PLACEHOLDER
+    continue
+  fi
+  total=$((total + 1))
 
-	anchor=$(correction_anchor "$file")
-	[ -n "$anchor" ] || anchor=$(introducing_commit "$version")
-	if [ -z "$anchor" ]; then
-		no_anchor=$((no_anchor + 1))
-		printf '%-10s  %-9s  %-9s  %s\n' "$version" - - NO-ANCHOR
-		continue
-	fi
-	anchor=$(git rev-parse --short "$anchor")
+  anchor=$(correction_anchor "$file")
+  [ -n "$anchor" ] || anchor=$(introducing_commit "$version")
+  if [ -z "$anchor" ]; then
+    no_anchor=$((no_anchor + 1))
+    printf '%-10s  %-9s  %-9s  %s\n' "$version" - - NO-ANCHOR
+    continue
+  fi
+  anchor=$(git rev-parse --short "$anchor")
 
-	shipped=$(first_release_containing "$anchor")
-	if [ -z "$shipped" ]; then
-		printf '%-10s  %-9s  %-9s  %s\n' "$version" "$anchor" - UNRELEASED
-	elif [ "$shipped" = "$version" ]; then
-		printf '%-10s  %-9s  %-9s  %s\n' "$version" "$anchor" "$shipped" OK
-	elif [ -z "$(git tag --list "v$version")" ]; then
-		# A declared entry is resolved, not drift — but only when its declaration
-		# agrees with containment. The guard proves the same claim from tag
-		# succession; checking it here against the anchor keeps the two routes
-		# independent, so a declaration that satisfies one and not the other is
-		# reported rather than averaged away.
-		if [ "$(declared_shipped_in "$file")" = "$shipped" ]; then
-			printf '%-10s  %-9s  %-9s  %s\n' "$version" "$anchor" "$shipped" 'PRE-RELEASE'
-		else
-			wrong=$((wrong + 1))
-			never_cut_rows+=("$version"$'\t'"$shipped")
-			printf '%-10s  %-9s  %-9s  %s\n' "$version" "$anchor" "$shipped" 'NEVER-CUT'
-		fi
-	else
-		wrong=$((wrong + 1))
-		mislabelled=$((mislabelled + 1))
-		printf '%-10s  %-9s  %-9s  %s\n' "$version" "$anchor" "$shipped" MISLABELLED
-	fi
+  shipped=$(first_release_containing "$anchor")
+  if [ -z "$shipped" ]; then
+    printf '%-10s  %-9s  %-9s  %s\n' "$version" "$anchor" - UNRELEASED
+  elif [ "$shipped" = "$version" ]; then
+    printf '%-10s  %-9s  %-9s  %s\n' "$version" "$anchor" "$shipped" OK
+  elif [ -z "$(git tag --list "v$version")" ]; then
+    # A declared entry is resolved, not drift — but only when its declaration
+    # agrees with containment. The guard proves the same claim from tag
+    # succession; checking it here against the anchor keeps the two routes
+    # independent, so a declaration that satisfies one and not the other is
+    # reported rather than averaged away.
+    if [ "$(declared_shipped_in "$file")" = "$shipped" ]; then
+      printf '%-10s  %-9s  %-9s  %s\n' "$version" "$anchor" "$shipped" 'PRE-RELEASE'
+    else
+      wrong=$((wrong + 1))
+      never_cut_rows+=("$version"$'\t'"$shipped")
+      printf '%-10s  %-9s  %-9s  %s\n' "$version" "$anchor" "$shipped" 'NEVER-CUT'
+    fi
+  else
+    wrong=$((wrong + 1))
+    mislabelled=$((mislabelled + 1))
+    printf '%-10s  %-9s  %-9s  %s\n' "$version" "$anchor" "$shipped" MISLABELLED
+  fi
 done < <(find "$ENTRY_DIR" -name '*.json' | sort)
 
 printf '\n%d of %d entries name a release that does not contain them.\n' "$wrong" "$total"
 if [ "$placeholders" -gt 0 ]; then
-	printf '%d "%s" placeholder(s) name no release; the release build stamps each with its SHIPPED release above.\n' \
-		"$placeholders" "$PLACEHOLDER_VERSION"
+  printf '%d "%s" placeholder(s) name no release; the release build stamps each with its SHIPPED release above.\n' \
+    "$placeholders" "$PLACEHOLDER_VERSION"
 fi
 
 [ "$gate" -eq 1 ] || exit 0
@@ -340,26 +340,26 @@ correctable=0
 colliding=0
 correctable_report=''
 if [ "${#never_cut_rows[@]}" -gt 0 ]; then
-	for row in "${never_cut_rows[@]}"; do
-		version="${row%%$'\t'*}"
-		target="${row##*$'\t'}"
-		wanted=0
-		for other in "${never_cut_rows[@]}"; do
-			# An `if` rather than `&&`: a for loop's status is its last
-			# iteration's, so a final non-match would leave the loop non-zero and
-			# `set -e` would abort the sweep with no verdict — the same trap the
-			# guard's first_release_after documents.
-			if [ "${other##*$'\t'}" = "$target" ]; then
-				wanted=$((wanted + 1))
-			fi
-		done
-		if [ -e "$ENTRY_DIR/$target.json" ] || [ "$wanted" -ne 1 ]; then
-			colliding=$((colliding + 1))
-		else
-			correctable=$((correctable + 1))
-			correctable_report+="$(printf '\n  %-10s -> v%s' "$version" "$target")"
-		fi
-	done
+  for row in "${never_cut_rows[@]}"; do
+    version="${row%%$'\t'*}"
+    target="${row##*$'\t'}"
+    wanted=0
+    for other in "${never_cut_rows[@]}"; do
+      # An `if` rather than `&&`: a for loop's status is its last
+      # iteration's, so a final non-match would leave the loop non-zero and
+      # `set -e` would abort the sweep with no verdict — the same trap the
+      # guard's first_release_after documents.
+      if [ "${other##*$'\t'}" = "$target" ]; then
+        wanted=$((wanted + 1))
+      fi
+    done
+    if [ -e "$ENTRY_DIR/$target.json" ] || [ "$wanted" -ne 1 ]; then
+      colliding=$((colliding + 1))
+    else
+      correctable=$((correctable + 1))
+      correctable_report+="$(printf '\n  %-10s -> v%s' "$version" "$target")"
+    fi
+  done
 fi
 
 # The exclusion is stated on every gate run, passing or failing. A count that is
@@ -369,37 +369,37 @@ fi
 # release is free and uniquely wanted is refused below, not counted here — so
 # the reason it gives is true of the set it names.
 printf 'dev-log entry version gate: %d NEVER-CUT entr%s excluded — the release that first contains each is already occupied or wanted by more than one entry, so no one-to-one correction exists.\n' \
-	"$colliding" "$([ "$colliding" -eq 1 ] && printf y || printf ies)"
+  "$colliding" "$([ "$colliding" -eq 1 ] && printf y || printf ies)"
 
 if [ "$no_anchor" -ne 0 ]; then
-	# States what the lookup did and hands over the command to repeat, rather
-	# than naming a cause. The earlier wording asserted a shallow fetch or an
-	# unreadable file; when neither was true that sent the reader looking for
-	# something that was not there, which on a blocking gate costs more than the
-	# missing verdict itself. Anything this can say about the cause is a guess —
-	# what it can say exactly is which search returned nothing.
-	printf 'dev-log entry version gate: FAIL — %d entr%s could not be anchored to an introducing commit, so no verdict was reached; "could not evaluate" must not read as "passed". The anchor is the first commit in THIS checkout whose diff introduces the entry version string under client/scripts/devlog.gd or %s. Repeat that search for an entry listed NO-ANCHOR above with:\n  git log --full-history --reverse -S%s -- client/scripts/devlog.gd %s\nAn empty result means this checkout holds no such commit: its history is partial or rewritten, or the entry file did not parse and no version was read. An entry whose introducing commit genuinely cannot be found is resolved by listing it in %s with the anchor commit whose change it describes.\n' \
-		"$no_anchor" "$([ "$no_anchor" -eq 1 ] && printf y || printf ies)" \
-		"$ENTRY_DIR" '"\"version\": \"<version>\""' "$ENTRY_DIR" "$CORRECTIONS_FILE" >&2
-	exit 1
+  # States what the lookup did and hands over the command to repeat, rather
+  # than naming a cause. The earlier wording asserted a shallow fetch or an
+  # unreadable file; when neither was true that sent the reader looking for
+  # something that was not there, which on a blocking gate costs more than the
+  # missing verdict itself. Anything this can say about the cause is a guess —
+  # what it can say exactly is which search returned nothing.
+  printf 'dev-log entry version gate: FAIL — %d entr%s could not be anchored to an introducing commit, so no verdict was reached; "could not evaluate" must not read as "passed". The anchor is the first commit in THIS checkout whose diff introduces the entry version string under client/scripts/devlog.gd or %s. Repeat that search for an entry listed NO-ANCHOR above with:\n  git log --full-history --reverse -S%s -- client/scripts/devlog.gd %s\nAn empty result means this checkout holds no such commit: its history is partial or rewritten, or the entry file did not parse and no version was read. An entry whose introducing commit genuinely cannot be found is resolved by listing it in %s with the anchor commit whose change it describes.\n' \
+    "$no_anchor" "$([ "$no_anchor" -eq 1 ] && printf y || printf ies)" \
+    "$ENTRY_DIR" '"\"version\": \"<version>\""' "$ENTRY_DIR" "$CORRECTIONS_FILE" >&2
+  exit 1
 fi
 
 if [ "$mislabelled" -ne 0 ]; then
-	printf 'dev-log entry version gate: FAIL — %d entr%s name a release that does not contain %s. The SHIPPED column above is the release that actually first contains each one. Correct it by renaming the file and its version field together, and listing it in %s with the anchor commit whose change it describes.\n' \
-		"$mislabelled" \
-		"$([ "$mislabelled" -eq 1 ] && printf y || printf ies)" \
-		"$([ "$mislabelled" -eq 1 ] && printf it || printf them)" \
-		"$CORRECTIONS_FILE" >&2
-	exit 1
+  printf 'dev-log entry version gate: FAIL — %d entr%s name a release that does not contain %s. The SHIPPED column above is the release that actually first contains each one. Correct it by renaming the file and its version field together, and listing it in %s with the anchor commit whose change it describes.\n' \
+    "$mislabelled" \
+    "$([ "$mislabelled" -eq 1 ] && printf y || printf ies)" \
+    "$([ "$mislabelled" -eq 1 ] && printf it || printf them)" \
+    "$CORRECTIONS_FILE" >&2
+  exit 1
 fi
 
 if [ "$correctable" -ne 0 ]; then
-	printf 'dev-log entry version gate: FAIL — %d never-cut entr%s below. Each has one release that contains it and nothing else claims, so a single correct answer exists and this is drift rather than an open decision:%s\nRename the file and its version field onto that release together, and list it in %s with the anchor commit whose change it describes.\n' \
-		"$correctable" \
-		"$([ "$correctable" -eq 1 ] && printf y || printf ies)" \
-		"$correctable_report" \
-		"$CORRECTIONS_FILE" >&2
-	exit 1
+  printf 'dev-log entry version gate: FAIL — %d never-cut entr%s below. Each has one release that contains it and nothing else claims, so a single correct answer exists and this is drift rather than an open decision:%s\nRename the file and its version field onto that release together, and list it in %s with the anchor commit whose change it describes.\n' \
+    "$correctable" \
+    "$([ "$correctable" -eq 1 ] && printf y || printf ies)" \
+    "$correctable_report" \
+    "$CORRECTIONS_FILE" >&2
+  exit 1
 fi
 
 printf 'dev-log entry version gate: PASS — no entry names a release that does not contain it.\n'

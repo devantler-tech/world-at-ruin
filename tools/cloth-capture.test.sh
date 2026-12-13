@@ -66,9 +66,9 @@ for kind in directory file symlink; do
   mkdir -p "$reused/shots/ragged-cloth"
   output="$reused/shots/ragged-cloth/off"
   case "$kind" in
-    directory) mkdir "$output" ;;
-    file) printf 'retained evidence\n' >"$output" ;;
-    symlink) ln -s "$scratch/run-0/shots/ragged-cloth/off" "$output" ;;
+  directory) mkdir "$output" ;;
+  file) printf 'retained evidence\n' >"$output" ;;
+  symlink) ln -s "$scratch/run-0/shots/ragged-cloth/off" "$output" ;;
   esac
   if (cd "$reused" && PATH="$scratch/bin:$PATH" RUNNER_TEMP="$reused" bash "$capture" off) >"$scratch/reused.log" 2>&1; then
     fail "accepted an existing $kind as fresh evidence"

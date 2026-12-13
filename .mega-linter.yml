@@ -1,5 +1,4 @@
-# MegaLinter configuration. The gate itself is devantler-tech/.github's lint.yaml
-# reusable workflow, called from .github/workflows/ci.yaml.
+# MegaLinter configuration for the required lint job in .github/workflows/ci.yaml.
 #
 # Scope note: MegaLinter ships no GDScript linter in any flavour, so the dedicated
 # GDScript lint job owns client/**/*.gd through .gdlintrc. Scene and shader syntax
@@ -10,6 +9,9 @@ FLAVOR_SUGGESTIONS: false
 IGNORE_GITIGNORED_FILES: true
 REPORTERS_MARKDOWN_SUMMARY_TYPE: sections
 LINTER_RULES_PATH: .
+ERROR_ON_MISSING_EXEC_BIT: true
+BASH_SHFMT_DISABLE_ERRORS: false
+BASH_SHFMT_ARGUMENTS: [-i, "2"]
 
 # Exercise the installed lychee and production policy before checking real links.
 # The pinned Go flavour already includes Go; the harness uses only its standard library.

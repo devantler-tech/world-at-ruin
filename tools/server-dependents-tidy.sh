@@ -170,10 +170,10 @@ cmd_commit_prepared() {
 mode=$1
 shift
 case "$mode" in
-  list) cmd_list "$@" ;;
-  tidy) cmd_tidy "$@" ;;
-  commit) cmd_commit "$@" ;;
-  prepare) cmd_prepare "$@" ;;
-  commit-prepared) cmd_commit_prepared "$@" ;;
-  *) die "unknown mode: $mode" ;;
+list) cmd_list "$@" ;;
+tidy) cmd_tidy "$@" ;;
+commit) cmd_commit "$@" ;;
+prepare) cmd_prepare "$@" ;;
+commit-prepared) cmd_commit_prepared "$@" ;;
+*) die "unknown mode: $mode" ;;
 esac

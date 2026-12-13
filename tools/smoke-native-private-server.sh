@@ -82,8 +82,8 @@ if [[ -n $export_issuer ]]; then
   trial_id=$(create_trial -test.v -test.timeout=5m '-test.run=^TestNativeSPIREWitnessDiscovery$' \
     "-war-witness-r2-issuer=$export_issuer")
   log="$state/export.log"
-  if ! docker start -a "$trial_id" 2>&1 | head -c 131073 > "$log" ||
-    [[ $(wc -c < "$log") -gt 131072 || $(docker inspect --format '{{.State.ExitCode}}' "$trial_id") != 0 ]] ||
+  if ! docker start -a "$trial_id" 2>&1 | head -c 131073 >"$log" ||
+    [[ $(wc -c <"$log") -gt 131072 || $(docker inspect --format '{{.State.ExitCode}}' "$trial_id") != 0 ]] ||
     ! grep -Fxq PASS "$log" || ! grep -q '^--- PASS: TestNativeSPIREWitnessDiscovery (' "$log" ||
     ! grep -q '^SPIRE WITNESS NATIVE PASS:' "$log"; then
     echo 'witness export requires complete native proof' >&2
@@ -92,8 +92,8 @@ if [[ -n $export_issuer ]]; then
 
   # Never copy diagnostics to the public artifact. The fixture exports one
   # strictly shaped document after its issuer and cleanup controls complete.
-  sed -n 's/^SPIRE WITNESS PUBLIC //p' "$log" > "$state/payload.json"
-  if [[ $(wc -c < "$state/payload.json") -gt 32768 ]] ||
+  sed -n 's/^SPIRE WITNESS PUBLIC //p' "$log" >"$state/payload.json"
+  if [[ $(wc -c <"$state/payload.json") -gt 32768 ]] ||
     ! jq -ces --arg issuer "$export_issuer" '
       def b64url: type=="string" and test("\\A[A-Za-z0-9_-]+\\z");
       def public_key:
@@ -112,7 +112,7 @@ if [[ -n $export_issuer ]]; then
         and (.jwks|keys)==["keys"]
         and (.jwks.keys|type=="array" and length>0 and length<=100 and all(.[]; public_key)
           and (map(.kid)|unique|length)==length)
-      )' "$state/payload.json" > "$state/public.json" 2>/dev/null; then
+      )' "$state/payload.json" >"$state/public.json" 2>/dev/null; then
     echo 'witness export contains invalid public metadata' >&2
     exit 1
   fi
