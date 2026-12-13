@@ -21,6 +21,7 @@ JSON_PRETTIER_PRE_COMMANDS:
   - command: bash tools/check-json-format.test.sh
     cwd: workspace
     continue_if_failed: false
+YAML_PRETTIER_DISABLE_ERRORS: false
 
 # Exercise the installed lychee and production policy before checking real links.
 # The pinned Go flavour already includes Go; the harness uses only its standard library.
