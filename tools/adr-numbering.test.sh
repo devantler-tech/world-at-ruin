@@ -30,7 +30,7 @@ check_numbering() (
       [[ "$name" =~ ^[0-9]{4}-[A-Za-z0-9][A-Za-z0-9._-]*\.md$ ]] || exit 2
       printf "%s\n" "$name" || exit 2
     done
-  ' _ {} + > "$work/names"; then
+  ' _ {} + >"$work/names"; then
     unknown 'incomplete or unsafe inventory'
   fi
   [[ -s "$work/names" ]] || unknown 'empty inventory'
@@ -77,14 +77,14 @@ check_numbering "$scratch/legacy" || fail 'refused the exact historical pairs'
 
 touch "$scratch/duplicate/0001-first.md" "$scratch/duplicate/0001-second.md"
 status=0
-check_numbering "$scratch/duplicate" > "$scratch/control.log" 2>&1 || status=$?
+check_numbering "$scratch/duplicate" >"$scratch/control.log" 2>&1 || status=$?
 [[ "$status" == 1 ]] || fail 'accepted a new duplicate number'
 grep -Fxq 'ADR numbering: duplicate number 0001' "$scratch/control.log" || fail 'new collision was not identified'
 
 for number in 0002 0013; do
   touch "$scratch/legacy/$number-third.md"
   status=0
-  check_numbering "$scratch/legacy" > "$scratch/control.log" 2>&1 || status=$?
+  check_numbering "$scratch/legacy" >"$scratch/control.log" 2>&1 || status=$?
   [[ "$status" == 1 ]] || fail "accepted a third record for $number"
   grep -Fxq "ADR numbering: duplicate number $number" "$scratch/control.log" || fail 'historical collision was not identified'
   rm "$scratch/legacy/$number-third.md"
@@ -92,7 +92,7 @@ done
 
 mv "$scratch/legacy/0002-use-ecdsa-p256-for-client-update-trust.md" "$scratch/legacy/0002-replacement.md"
 status=0
-check_numbering "$scratch/legacy" > "$scratch/control.log" 2>&1 || status=$?
+check_numbering "$scratch/legacy" >"$scratch/control.log" 2>&1 || status=$?
 [[ "$status" == 1 ]] || fail 'accepted a replacement historical filename'
 grep -Fxq 'ADR numbering: duplicate number 0002' "$scratch/control.log" || fail 'replacement collision was not identified'
 
@@ -114,7 +114,7 @@ check_numbering "$scratch/unique" 2>/dev/null || status=$?
 rm "$scratch/unique/0004-linked.md"
 
 mkdir "$scratch/bin"
-cat > "$scratch/bin/find" <<'FIND'
+cat >"$scratch/bin/find" <<'FIND'
 #!/usr/bin/env bash
 /usr/bin/find "$@"
 exit 42

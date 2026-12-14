@@ -43,8 +43,8 @@
 set -euo pipefail
 
 if [ "$#" -ne 1 ]; then
-	echo "usage: tools/manifest-sequence.sh <major.minor.patch>" >&2
-	exit 2
+  echo "usage: tools/manifest-sequence.sh <major.minor.patch>" >&2
+  exit 2
 fi
 
 version="$1"
@@ -54,8 +54,8 @@ version="$1"
 # refuses a non-dotted version anyway (a prerelease tag never reaches here), so
 # this rejects the same shapes the client would.
 if ! printf '%s' "${version}" | grep -Eq '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'; then
-	echo "::error::'${version}' is not a major.minor.patch version, so no monotonic sequence can be derived from it" >&2
-	exit 1
+  echo "::error::'${version}' is not a major.minor.patch version, so no monotonic sequence can be derived from it" >&2
+  exit 1
 fi
 
 major="${version%%.*}"
@@ -86,10 +86,10 @@ digits=6
 # at or past the base. So the check needs no integer conversion at all, and the
 # arithmetic that follows can only ever see values below the base.
 for component in "${major}" "${minor}" "${patch}"; do
-	if [ "${#component}" -gt "${digits}" ]; then
-		echo "::error::version component '${component}' in '${version}' is at or past the ${limit} positional base — the sequence encoding would carry into the next component and stop being monotonic" >&2
-		exit 1
-	fi
+  if [ "${#component}" -gt "${digits}" ]; then
+    echo "::error::version component '${component}' in '${version}' is at or past the ${limit} positional base — the sequence encoding would carry into the next component and stop being monotonic" >&2
+    exit 1
+  fi
 done
 
-printf '%s\n' "$(( major * limit * limit + minor * limit + patch ))"
+printf '%s\n' "$((major * limit * limit + minor * limit + patch))"

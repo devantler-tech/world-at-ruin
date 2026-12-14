@@ -30,7 +30,7 @@ refuse() {
 }
 
 printf '{"count"  :    1}\n' >editable.json
-refuse '[warn] editable.json'
+refuse 'Code style issues found'
 tools/check-json-format.sh --write --config prettier.yaml "$fixture" editable.json
 cmp original.json "$fixture"
 tools/check-json-format.sh --check --config prettier.yaml "$fixture" editable.json

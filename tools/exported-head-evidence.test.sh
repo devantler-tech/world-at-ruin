@@ -56,8 +56,8 @@ for selection in true false '' unknown; do
   status=0
   EXPORT_SELECTED="$selection" bash -euo pipefail "$work/selection-admission.sh" >"$work/selection-admission.log" 2>&1 || status=$?
   case "$selection" in
-    true | false) [[ "$status" == 0 ]] || fail 'known native selection was rejected' ;;
-    *) [[ "$status" != 0 ]] || fail 'unknown native selection silently skipped evidence' ;;
+  true | false) [[ "$status" == 0 ]] || fail 'known native selection was rejected' ;;
+  *) [[ "$status" != 0 ]] || fail 'unknown native selection silently skipped evidence' ;;
   esac
 done
 jq -e '
@@ -215,23 +215,23 @@ for mode in ok fence no-pass no-boot error partial; do
   (cd "$case_root" && FAKE_CAPTURE_MODE="$mode" RUNNER_TEMP="$case_root/temp" \
     EXPORTED_CAPTURE_RESOLUTION=1024x576 bash -euo pipefail "$work/world.sh") >"$work/world-$mode.log" 2>&1 || status=$?
   case "$mode" in
-    ok | fence)
-      [[ "$status" == 0 ]] || fail "$mode capture protocol rejected: $(<"$work/world-$mode.log")"
-      # PASS/BOOT markers alone are never file evidence.
-      if (cd "$case_root" && RUNNER_TEMP="$case_root/temp" bash -euo pipefail "$work/files.sh") >"$work/files.log" 2>&1; then
-        fail 'capture markers without PNGs were admitted'
-      fi
-      ;;
-    no-pass)
-      if [[ "$status" == 0 ]] || ! grep -q 'did not report PASS' "$work/world-$mode.log"; then fail 'missing capture verdict was not rejected'; fi
-      ;;
-    no-boot)
-      if [[ "$status" == 0 ]] || ! grep -q 'never reached BOOT_OK' "$work/world-$mode.log"; then fail 'partial boot was not rejected'; fi
-      ;;
-    error)
-      if [[ "$status" == 0 ]] || ! grep -q 'errors during the exported-client capture' "$work/world-$mode.log"; then fail 'renderer error was not rejected'; fi
-      ;;
-    partial) [[ "$status" == 17 ]] || fail 'plausible partial output hid a failed renderer' ;;
+  ok | fence)
+    [[ "$status" == 0 ]] || fail "$mode capture protocol rejected: $(<"$work/world-$mode.log")"
+    # PASS/BOOT markers alone are never file evidence.
+    if (cd "$case_root" && RUNNER_TEMP="$case_root/temp" bash -euo pipefail "$work/files.sh") >"$work/files.log" 2>&1; then
+      fail 'capture markers without PNGs were admitted'
+    fi
+    ;;
+  no-pass)
+    if [[ "$status" == 0 ]] || ! grep -q 'did not report PASS' "$work/world-$mode.log"; then fail 'missing capture verdict was not rejected'; fi
+    ;;
+  no-boot)
+    if [[ "$status" == 0 ]] || ! grep -q 'never reached BOOT_OK' "$work/world-$mode.log"; then fail 'partial boot was not rejected'; fi
+    ;;
+  error)
+    if [[ "$status" == 0 ]] || ! grep -q 'errors during the exported-client capture' "$work/world-$mode.log"; then fail 'renderer error was not rejected'; fi
+    ;;
+  partial) [[ "$status" == 17 ]] || fail 'plausible partial output hid a failed renderer' ;;
   esac
 done
 jq -r '.jobs["detect-visual-changes"].steps[]|select(.id=="check").run' "$work/ci.json" >"$work/detect.sh"

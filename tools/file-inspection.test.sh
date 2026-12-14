@@ -9,14 +9,17 @@ scratch="$(mktemp -d)"
 scratch="$(cd "$scratch" && pwd -P)"
 trap 'rm -rf "$scratch"' EXIT
 mkdir -p "$scratch/real/child"
-printf 'ordinary\n' > "$scratch/real/child/data"
+printf 'ordinary\n' >"$scratch/real/child/data"
 ln -s "$scratch/real" "$scratch/linked"
 ln -s "$scratch/real/child/data" "$scratch/leaf"
 # check compares literal expected path states without normalizing the input.
 check() {
- local expected="$1" path="$2" got
- got="$(inspect_regular_file "$path")"
- [ "$got" = "$expected" ] || { printf 'file inspection: FAIL %s = %s\n' "$path" "$got" >&2; exit 1; }
+  local expected="$1" path="$2" got
+  got="$(inspect_regular_file "$path")"
+  [ "$got" = "$expected" ] || {
+    printf 'file inspection: FAIL %s = %s\n' "$path" "$got" >&2
+    exit 1
+  }
 }
 check ok "$scratch/real/child/data"
 check missing "$scratch/absent"

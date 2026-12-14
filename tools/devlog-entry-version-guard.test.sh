@@ -16,8 +16,8 @@ WORKFLOW="$ROOT/.github/workflows/ci.yaml"
 failures=0
 
 t_fail() {
-	printf 'dev-log entry version guard test: FAIL — %s\n' "$1" >&2
-	failures=$((failures + 1))
+  printf 'dev-log entry version guard test: FAIL — %s\n' "$1" >&2
+  failures=$((failures + 1))
 }
 
 # --- Layer 1: comparison logic --------------------------------------------
@@ -26,10 +26,10 @@ t_fail() {
 source "$GUARD"
 
 expect_gt() {
-	version_gt "$1" "$2" || t_fail "expected $1 > $2"
+  version_gt "$1" "$2" || t_fail "expected $1 > $2"
 }
 expect_not_gt() {
-	! version_gt "$1" "$2" || t_fail "expected $1 to NOT be > $2"
+  ! version_gt "$1" "$2" || t_fail "expected $1 to NOT be > $2"
 }
 
 expect_gt 0.61.5 0.61.4
@@ -44,11 +44,11 @@ expect_not_gt 0.61.4 0.61.4
 expect_not_gt 0.59.0 0.60.0
 
 [ "$(printf '0.58.0\n0.61.4\n0.9.0\n' | newest_version)" = '0.61.4' ] ||
-	t_fail 'newest_version did not pick the highest version'
+  t_fail 'newest_version did not pick the highest version'
 # A tag list carrying nothing usable must come back empty so the caller can fail
 # closed, rather than silently choosing a bogus baseline.
 [ -z "$(printf 'not-a-version\n\n' | newest_version)" ] ||
-	t_fail 'newest_version accepted a non-version'
+  t_fail 'newest_version accepted a non-version'
 
 is_version 0.61.4 || t_fail 'is_version rejected a valid version'
 ! is_version 'v0.61.4' || t_fail 'is_version accepted a leading v'
@@ -59,11 +59,11 @@ is_version 0.61.4 || t_fail 'is_version rejected a valid version'
 # sorts below "0.9.0", which would name the wrong release as the one that
 # shipped a change.
 [ "$(printf '0.61.4\n0.9.0\n0.10.0\n' | oldest_version)" = '0.9.0' ] ||
-	t_fail 'oldest_version did not pick the lowest version'
+  t_fail 'oldest_version did not pick the lowest version'
 [ "$(printf '0.10.0\n0.60.0\n' | oldest_version)" = '0.10.0' ] ||
-	t_fail 'oldest_version compared lexically rather than numerically'
+  t_fail 'oldest_version compared lexically rather than numerically'
 [ -z "$(printf 'not-a-version\n\n' | oldest_version)" ] ||
-	t_fail 'oldest_version accepted a non-version'
+  t_fail 'oldest_version accepted a non-version'
 
 # --- Layer 2: the decision, against real commits and tags -----------------
 # Builds a repository whose newest release is v0.61.4 and whose history already
@@ -78,10 +78,10 @@ trap 'rm -rf "$scratch"' EXIT
 # are several sentences, and at that size a move IS detected as a rename, which
 # is the condition that case has to reproduce.
 entry() {
-	printf '{\n\t"date": "2026-07-27",\n\t"notes": [\n\t\t"%s",\n\t\t"%s"\n\t],\n\t"title": "The wanderer gains a visible improvement",\n\t"version": "%s"\n}\n' \
-		'The ground under the Reach used to read as a single flat sheet of noise, with nothing to tell one stretch of it apart from another as you walked.' \
-		'Stone now breaks into slabs with seams between them, so the surface has edges to catch the light and a sense of scale underfoot.' \
-		"$1"
+  printf '{\n\t"date": "2026-07-27",\n\t"notes": [\n\t\t"%s",\n\t\t"%s"\n\t],\n\t"title": "The wanderer gains a visible improvement",\n\t"version": "%s"\n}\n' \
+    'The ground under the Reach used to read as a single flat sheet of noise, with nothing to tell one stretch of it apart from another as you walked.' \
+    'Stone now breaks into slabs with seams between them, so the surface has edges to catch the light and a sense of scale underfoot.' \
+    "$1"
 }
 
 repo="$scratch/repo"
@@ -91,7 +91,7 @@ git -C "$repo" config user.email t@example.com
 git -C "$repo" config user.name t
 # The same entry with a shipped_in declaration, for the pre-release cases.
 declared_entry() {
-	entry "$1" | jq -S --tab --arg s "$2" '. + {shipped_in: $s}'
+  entry "$1" | jq -S --tab --arg s "$2" '. + {shipped_in: $s}'
 }
 
 entry 0.58.0 >"$repo/client/devlog/0.58.0.json"
@@ -108,38 +108,38 @@ for t in v0.58.0 v0.59.0 v0.61.4; do git -C "$repo" tag "$t"; done
 # Runs the guard over a working tree that has `$1` staged on top of the base.
 # Each case commits, so the guard sees a real added-file diff.
 run_case() {
-	local out rc=0
-	out="$(cd "$repo" && BASE_SHA="$base" bash "$GUARD" 2>&1)" || rc=$?
-	printf '%s' "$out"
-	return $rc
+  local out rc=0
+  out="$(cd "$repo" && BASE_SHA="$base" bash "$GUARD" 2>&1)" || rc=$?
+  printf '%s' "$out"
+  return $rc
 }
 
 reset_tree() {
-	git -C "$repo" reset -q --hard "$base"
-	git -C "$repo" clean -qfd
+  git -C "$repo" reset -q --hard "$base"
+  git -C "$repo" clean -qfd
 }
 
 commit_all() {
-	git -C "$repo" add -A
-	git -C "$repo" commit -qm "$1"
+  git -C "$repo" add -A
+  git -C "$repo" commit -qm "$1"
 }
 
 expect_pass() {
-	local out rc=0
-	out="$(run_case)" || rc=$?
-	[ "$rc" -eq 0 ] || t_fail "$1: expected a pass, got rc=$rc: $out"
+  local out rc=0
+  out="$(run_case)" || rc=$?
+  [ "$rc" -eq 0 ] || t_fail "$1: expected a pass, got rc=$rc: $out"
 }
 
 # A control that fails for the wrong reason proves nothing, so every refusal is
 # matched on its message and not merely on a non-zero status.
 expect_fail_matching() {
-	local label="$1" needle="$2" out rc=0
-	out="$(run_case)" || rc=$?
-	if [ "$rc" -eq 0 ]; then
-		t_fail "$label: expected a refusal, but the guard passed"
-	elif ! printf '%s' "$out" | grep -qF "$needle"; then
-		t_fail "$label: refused for the wrong reason — wanted '$needle', got: $out"
-	fi
+  local label="$1" needle="$2" out rc=0
+  out="$(run_case)" || rc=$?
+  if [ "$rc" -eq 0 ]; then
+    t_fail "$label: expected a refusal, but the guard passed"
+  elif ! printf '%s' "$out" | grep -qF "$needle"; then
+    t_fail "$label: refused for the wrong reason — wanted '$needle', got: $out"
+  fi
 }
 
 # GREEN: what a correct author writes — a file named for the change, carrying the
@@ -174,7 +174,7 @@ reset_tree
 entry 0.59.0 >"$repo/client/devlog/0.59.0.json"
 commit_all 'entry below newest release'
 expect_fail_matching 'refusal names the fix' \
-	'git mv client/devlog/0.59.0.json client/devlog/<words-for-the-change>.json'
+  'git mv client/devlog/0.59.0.json client/devlog/<words-for-the-change>.json'
 
 # RED, and the reason rename detection must be off. Entry files are
 # near-identical in shape, so git reports a moved entry as R rather than A; with
@@ -207,9 +207,9 @@ git -C "$repo" mv client/devlog/slabs-hold-weight.json client/devlog/slabs-bear-
 commit_all 'rename it, bytes untouched'
 exact_out='' exact_rc=0
 exact_out="$(cd "$repo" && BASE_SHA="$placeholder_base" HEAD_SHA="$(git -C "$repo" rev-parse HEAD)" bash "$GUARD" 2>&1)" ||
-	exact_rc=$?
+  exact_rc=$?
 [ "$exact_rc" -eq 0 ] ||
-	t_fail "an exact rename of a placeholder was refused: $exact_out"
+  t_fail "an exact rename of a placeholder was refused: $exact_out"
 
 # RED: the same rename with an edit is a new add, dated by this change.
 git -C "$repo" reset -q --hard "$placeholder_base"
@@ -218,11 +218,11 @@ entry next | sed 's/catch the light/catch the evening light/' >"$repo/client/dev
 commit_all 'rename it and edit it'
 edited_out='' edited_rc=0
 edited_out="$(cd "$repo" && BASE_SHA="$placeholder_base" HEAD_SHA="$(git -C "$repo" rev-parse HEAD)" bash "$GUARD" 2>&1)" ||
-	edited_rc=$?
+  edited_rc=$?
 if [ "$edited_rc" -eq 0 ]; then
-	t_fail 'a placeholder moved and edited was accepted, so the stamp would re-date it'
+  t_fail 'a placeholder moved and edited was accepted, so the stamp would re-date it'
 elif ! grep -qF "$REDATE_REFUSAL" <<<"$edited_out"; then
-	t_fail "a placeholder moved and edited was refused for the wrong reason: $edited_out"
+  t_fail "a placeholder moved and edited was refused for the wrong reason: $edited_out"
 fi
 
 # RED: a placeholder's release is stamped, so a shipped_in on one has no
@@ -284,9 +284,9 @@ own_head="$(git -C "$repo" rev-parse HEAD)"
 own_merge_out=''
 own_merge_rc=0
 own_merge_out="$(cd "$repo" && BASE_SHA="$current_base" HEAD_SHA="$own_head" bash "$GUARD" 2>&1)" ||
-	own_merge_rc=$?
+  own_merge_rc=$?
 if [ "$own_merge_rc" -ne 0 ]; then
-	t_fail "a contributor's own merge should diff from current main, not HEAD^1: $own_merge_out"
+  t_fail "a contributor's own merge should diff from current main, not HEAD^1: $own_merge_out"
 fi
 
 # GREEN control for merge_group. Its event head identifies the whole synthetic
@@ -300,9 +300,9 @@ group_head="$(git -C "$repo" rev-parse HEAD)"
 group_out=''
 group_rc=0
 group_out="$(cd "$repo" && BASE_SHA="$current_base" HEAD_SHA="$group_head" bash "$GUARD" 2>&1)" ||
-	group_rc=$?
+  group_rc=$?
 if [ "$group_rc" -ne 0 ]; then
-	t_fail "a merge_group checkout should retain its base-to-group diff: $group_out"
+  t_fail "a merge_group checkout should retain its base-to-group diff: $group_out"
 fi
 git -C "$repo" checkout -q main
 git -C "$repo" branch -qD current-main pr merge-group
@@ -329,11 +329,11 @@ expect_fail_matching 'unreadable entry' 'declares no readable version'
 # guard that shrugged here would pass every PR on a shallow checkout.
 missing_base_out=$( (cd "$repo" && BASE_SHA=0000000000000000000000000000000000000000 bash "$GUARD" 2>&1) || true)
 printf '%s' "$missing_base_out" | grep -qF 'is not present in the checkout' ||
-	t_fail "an absent base commit was not refused: $missing_base_out"
+  t_fail "an absent base commit was not refused: $missing_base_out"
 
 unset_base_out=$( (cd "$repo" && BASE_SHA='' bash "$GUARD" 2>&1) || true)
 printf '%s' "$unset_base_out" | grep -qF 'BASE_SHA is unset' ||
-	t_fail "an unset BASE_SHA was not refused: $unset_base_out"
+  t_fail "an unset BASE_SHA was not refused: $unset_base_out"
 
 # --- Pre-release declarations ---------------------------------------------
 # `shipped_in` is how an entry whose version was never cut stops presenting that
@@ -419,11 +419,11 @@ unreleased="$(git -C "$repo" rev-parse HEAD)"
 git -C "$repo" reset -q --hard "$base"
 
 corrections() {
-	# reset_tree's `git clean -fd` takes the directory with it, since an empty
-	# tools/ is not tracked — so recreate it rather than assuming it survived.
-	mkdir -p "$repo/tools"
-	printf '# a comment line, and a blank line, are not listings\n\n%s\t%s\tbecause\n' "$1" "$2" \
-		>"$repo/tools/devlog-entry-corrections.tsv"
+  # reset_tree's `git clean -fd` takes the directory with it, since an empty
+  # tools/ is not tracked — so recreate it rather than assuming it survived.
+  mkdir -p "$repo/tools"
+  printf '# a comment line, and a blank line, are not listings\n\n%s\t%s\tbecause\n' "$1" "$2" \
+    >"$repo/tools/devlog-entry-corrections.tsv"
 }
 
 # GREEN: the correction this mechanism exists for. 0.60.0 is below the newest
@@ -564,20 +564,20 @@ git clone -q "$repo" "$index_repo"
 git -C "$index_repo" config user.email t@example.com
 git -C "$index_repo" config user.name t
 old_first_release_containing() {
-	git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --contains "$1" 2>/dev/null |
-		sed 's/^v//' | oldest_version
+  git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --contains "$1" 2>/dev/null |
+    sed 's/^v//' | oldest_version
 }
 expect_containment() {
-	local got
-	got="$(first_release_containing "$2")"
-	[ "$got" = "$3" ] || t_fail "$1: first_release_containing gave '$got', want '$3'"
+  local got
+  got="$(first_release_containing "$2")"
+  [ "$got" = "$3" ] || t_fail "$1: first_release_containing gave '$got', want '$3'"
 }
 expect_index_matches_old_lookup() {
-	local sha
-	while IFS= read -r sha; do
-		[ "$(first_release_containing "$sha")" = "$(old_first_release_containing "$sha")" ] ||
-			t_fail "$1: index and \`git tag --contains\` disagree on $sha"
-	done < <(git rev-list --all)
+  local sha
+  while IFS= read -r sha; do
+    [ "$(first_release_containing "$sha")" = "$(old_first_release_containing "$sha")" ] ||
+      t_fail "$1: index and \`git tag --contains\` disagree on $sha"
+  done < <(git rev-list --all)
 }
 pushd "$index_repo" >/dev/null
 # Priming resolves the index once for the process and exports its path under
@@ -585,7 +585,7 @@ pushd "$index_repo" >/dev/null
 unset DEVLOG_CONTAINMENT_INDEX_FILE
 prime_containment_index
 [ -f "${DEVLOG_CONTAINMENT_INDEX_FILE:-}" ] ||
-	t_fail "priming did not export an existing index file: '${DEVLOG_CONTAINMENT_INDEX_FILE:-}'"
+  t_fail "priming did not export an existing index file: '${DEVLOG_CONTAINMENT_INDEX_FILE:-}'"
 case "${DEVLOG_CONTAINMENT_INDEX_FILE:-}" in
 "$(git rev-parse --path-format=absolute --git-common-dir)/devlog-containment-index/"*) ;;
 *) t_fail "the primed index is not under the common git directory: '${DEVLOG_CONTAINMENT_INDEX_FILE:-}'" ;;
@@ -611,8 +611,8 @@ index_dir="$(git rev-parse --path-format=absolute --git-common-dir)/devlog-conta
 rm -rf "$index_dir"
 # shellcheck disable=SC2329 # invoked indirectly: it shadows git for the lookups below
 git() {
-	[ "${1:-}" != rev-list ] || return 128
-	command git "$@"
+  [ "${1:-}" != rev-list ] || return 128
+  command git "$@"
 }
 expect_containment 'a lookup while the index cannot be built' "$feature" 0.59.5
 unset -f git
@@ -655,21 +655,21 @@ popd >/dev/null
 # A correct guard that CI never runs passes all of the above and protects
 # nothing, so the wiring is asserted rather than assumed.
 grep -Fq 'tools/devlog-entry-version-guard.sh' "$WORKFLOW" ||
-	t_fail 'CI does not run the dev-log entry version guard'
+  t_fail 'CI does not run the dev-log entry version guard'
 grep -Fq 'tools/devlog-entry-version-guard.test.sh' "$WORKFLOW" ||
-	t_fail 'CI does not run this guard test'
+  t_fail 'CI does not run this guard test'
 # shellcheck disable=SC2016  # literal source expression, must not expand
 grep -Fq '. "$GUARD_DIR/pr-diff-base.sh"' "$GUARD" ||
-	t_fail 'the dev-log guard does not source the shared PR diff-base resolver'
+  t_fail 'the dev-log guard does not source the shared PR diff-base resolver'
 if grep -q '^diff_base()' "$GUARD"; then
-	t_fail 'the dev-log guard still carries a second diff-base implementation'
+  t_fail 'the dev-log guard still carries a second diff-base implementation'
 fi
 # shellcheck disable=SC2016  # literal workflow expression, must not expand
 grep -Fq 'HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}' "$WORKFLOW" ||
-	t_fail 'CI does not pass the pull_request or merge_group head identity to the dev-log guard'
+  t_fail 'CI does not pass the pull_request or merge_group head identity to the dev-log guard'
 
 if [ "$failures" -ne 0 ]; then
-	printf 'dev-log entry version guard test: %d failure(s)\n' "$failures" >&2
-	exit 1
+  printf 'dev-log entry version guard test: %d failure(s)\n' "$failures" >&2
+  exit 1
 fi
 printf 'dev-log entry version guard test: PASS\n'

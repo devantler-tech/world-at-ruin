@@ -16,7 +16,10 @@ unchanged_source() {
   untracked=$(git --no-replace-objects -C "$root" ls-files --others --exclude-standard) || return 1
   [[ -z $untracked ]]
 }
-if ! unchanged_source; then echo 'issued startup measurement source refused' >&2; exit 1; fi
+if ! unchanged_source; then
+  echo 'issued startup measurement source refused' >&2
+  exit 1
+fi
 if ! actual=$(docker image inspect --format '{{.Id}} {{.Os}} {{.Architecture}}' "$image") ||
   [[ $actual != "$image linux $architecture" ]]; then
   echo 'issued startup measurement image observation refused' >&2
@@ -26,7 +29,10 @@ scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
 verdict='NAKAMA ISSUED SPIRE PASS: real issuance and native private claim; disposable PostgreSQL; separate controller profile'
 for ((index = 1; index <= 10; index++)); do
-  if ! unchanged_source; then echo 'issued startup measurement source changed' >&2; exit 1; fi
+  if ! unchanged_source; then
+    echo 'issued startup measurement source changed' >&2
+    exit 1
+  fi
   printf 'ISSUED STARTUP SAMPLE BEGIN: index=%s source=%s architecture=%s image=%s run=%s attempt=%s\n' \
     "$index" "$source" "$architecture" "$image" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
   # The wrapper's verdict precedes its EXIT cleanup. Only its successful process
@@ -36,7 +42,7 @@ for ((index = 1; index <= 10; index++)); do
     exit 1
   fi
   if [[ $(grep -Fxc "$verdict" "$scratch/trial.log") != 1 ||
-    $(grep -c 'ISSUED ORIGINAL CUSTODY PASS: cut=.* credential_prerequisite_joined=true ' "$scratch/trial.log") != 9 ]] ||
+  $(grep -c 'ISSUED ORIGINAL CUSTODY PASS: cut=.* credential_prerequisite_joined=true ' "$scratch/trial.log") != 9 ]] ||
     ! unchanged_source; then
     echo 'issued startup measurement complete observation refused' >&2
     exit 1
