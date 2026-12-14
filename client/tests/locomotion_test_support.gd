@@ -3,6 +3,14 @@ extends RefCounted
 ## Real Player fixtures for directly driven motion laws. The suite selects its
 ## flags and may re-enable physics for its runtime-hook scenario.
 
+const LOCOMOTION_SCRIPT: GDScript = preload("res://scripts/walk_locomotion.gd")
+
+
+## The reviewed test suite is used both before and after the gait promotion.
+static func has_gait_previews() -> bool:
+	var constants := LOCOMOTION_SCRIPT.get_script_constant_map()
+	return constants.has("FLAG_ENV") or constants.has("RUN_FLAG_ENV")
+
 
 static func recipe_fixture(path: String) -> Dictionary:
 	var loaded = CharacterFactory.load_recipe(path)
