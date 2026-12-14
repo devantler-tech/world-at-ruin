@@ -6,6 +6,7 @@ set -euo pipefail
 export LC_ALL=C
 
 ADDRESS_CONTRACT='server/nakamaauth/testdata/golden_google_identity_address_v1.json'
+FORMAT_LOCK='tools/retained-json.sha256'
 SCRATCH_DIR=''
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=tools/file-inspection.sh
@@ -184,7 +185,15 @@ main() {
 
   # The base inventory survives deletion of an entire candidate package.
   # Include untracked additions for the same local pre-commit validation path.
-  git ls-tree -r --name-only "$base" -- server >"$SCRATCH_DIR/base-paths"
+  git ls-tree -r --name-only "$base" -- server "$FORMAT_LOCK" >"$SCRATCH_DIR/base-paths"
+  # Only the pre-existing legacy fixtures use released formatting instead of Prettier.
+  if grep -Fxq "$FORMAT_LOCK" "$SCRATCH_DIR/base-paths"; then
+    require_file "$FORMAT_LOCK"
+    git show "$base:$FORMAT_LOCK" >"$SCRATCH_DIR/base-format-lock" ||
+      fail "could not read $FORMAT_LOCK at base commit $base"
+    cmp -s "$SCRATCH_DIR/base-format-lock" "$FORMAT_LOCK" ||
+      fail "$FORMAT_LOCK changed after adoption — the legacy JSON format contract is immutable"
+  fi
   git ls-files --cached --others --exclude-standard -- server >"$SCRATCH_DIR/head-paths"
   ledger_paths <"$SCRATCH_DIR/base-paths" >"$SCRATCH_DIR/base-ledgers"
   ledger_paths <"$SCRATCH_DIR/head-paths" >"$SCRATCH_DIR/head-ledgers"

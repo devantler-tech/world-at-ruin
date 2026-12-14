@@ -2974,7 +2974,7 @@ jobs:
             ${{ needs.client-scene-proof.result == 'success' && 'success' || 'failure' }}
             ${{ needs.client-export-macos.result }}
             ${{ needs.license-guard.result }}
-            ${{ needs.lint.result }}
+            ${{ needs.lint.result == 'success' && 'success' || 'failure' }}
             ${{ needs.duplication-gate.result }}
             ${{ needs.gdscript-lint.result }}
             ${{ needs.go-vulnerability-scan.result }}

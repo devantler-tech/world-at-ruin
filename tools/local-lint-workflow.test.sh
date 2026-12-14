@@ -4,17 +4,18 @@ set -euo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
+lint_success_required="\${{ needs.lint.result == 'success' && 'success' || 'failure' }}"
 
 # Admit only the complete, unconditional, read-only native lint job declared in $1.
 check() {
   # shellcheck disable=SC2016 # GitHub expressions are literal configuration data.
-  yq -o=json '.' "$1" | jq -e '
+  yq -o=json '.' "$1" | jq -e --arg lint_success_required "$lint_success_required" '
     ([.jobs["client-ordinary"].steps[] | select(.run? == "bash tools/local-lint-workflow.test.sh")] |
       length == 1 and (.[0] |
         (has("if") or has("continue-on-error") or has("shell") | not))) and
     (.jobs["ci-required-checks"].needs | index("lint")) != null and
     (.jobs["ci-required-checks"].steps[-1].with["job-results"] |
-      contains("${{ needs.lint.result }}")) and
+      contains($lint_success_required)) and
     (.jobs.lint |
       (has("uses") | not) and ."runs-on" == "ubuntu-latest" and
       .permissions == {contents:"read"} and (has("secrets") | not) and
@@ -54,7 +55,8 @@ for mutation in \
   '(.jobs.lint.steps[] | select(.env.APPLY_FIXES)).if = "false"' \
   '(.jobs.lint.steps[] | select(.env.APPLY_FIXES)).env.ACTION_ACTIONLINT_ARGUMENTS = "-ignore .*"' \
   '.jobs.lint.env.PAT = "${{ secrets.APP_PRIVATE_KEY }}"' \
-  '.jobs["ci-required-checks"].steps[-1].with["job-results"] |= (split("${{ needs.lint.result }}") | join(""))' \
+  '.jobs["ci-required-checks"].steps[-1].with["job-results"] |= (split(strenv(lint_success_required)) | join(""))' \
+  '.jobs["ci-required-checks"].steps[-1].with["job-results"] |= (split(strenv(lint_success_required)) | join("${{ needs.lint.result }}"))' \
   '(.jobs.lint.steps[] | select(.env.APPLY_FIXES)).env.PAT = "${{ secrets.APP_PRIVATE_KEY }}"' \
   '.env.PAT = "${{ secrets.APP_PRIVATE_KEY }}"' \
   '.jobs.lint.env.PAT = "${{ GITHUB.TOKEN }}"' \
@@ -66,7 +68,7 @@ for mutation in \
   '(.jobs["client-ordinary"].steps[] | select(.run == "bash tools/local-lint-workflow.test.sh"))["continue-on-error"] = true' \
   '(.jobs["client-ordinary"].steps[] | select(.run == "bash tools/local-lint-workflow.test.sh")).shell = "true {0}"' \
   '.jobs["ci-required-checks"].needs |= map(select(. != "lint"))'; do
-  yq "$mutation" "$root/.github/workflows/ci.yaml" >"$scratch/workflow.yaml"
+  lint_success_required="$lint_success_required" yq "$mutation" "$root/.github/workflows/ci.yaml" >"$scratch/workflow.yaml"
   if check "$scratch/workflow.yaml"; then
     echo "FAIL: accepted lint boundary mutation: $mutation" >&2
     exit 1

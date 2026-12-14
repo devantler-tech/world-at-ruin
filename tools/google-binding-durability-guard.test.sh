@@ -139,7 +139,7 @@ expect_fail_matching() {
   out="$(run_guard_from "$base")" || rc=$?
   if [ "$rc" -eq 0 ]; then
     t_fail "$label: expected a refusal, but the guard passed"
-  elif ! printf '%s' "$out" | grep -qF "$needle"; then
+  elif ! grep -qF "$needle" <<<"$out"; then
     t_fail "$label: refused for the wrong reason — wanted '$needle', got: $out"
   fi
 }
@@ -291,7 +291,7 @@ git -C "$repo" commit -qm 'ship a previously unknown family'
 future_base="$(git -C "$repo" rev-parse HEAD)"
 git -C "$repo" rm -qr -- server/futurestore
 future_out="$(run_guard_from "$future_base")" && future_rc=0 || future_rc=$?
-if [ "$future_rc" -eq 0 ] || ! printf '%s' "$future_out" | grep -qF 'shipped_progress_versions.txt'; then
+if [ "$future_rc" -eq 0 ] || ! grep -qF 'shipped_progress_versions.txt' <<<"$future_out"; then
   t_fail "base-only discovery lost a future family: $future_out"
 fi
 
@@ -369,7 +369,7 @@ reset_tree
 
 git -C "$repo" rm -qr -- server
 empty_out="$(run_guard_from "$pre_binding_base")" && empty_rc=0 || empty_rc=$?
-if [ "$empty_rc" -eq 0 ] || ! printf '%s' "$empty_out" | grep -qF 'no server schema ledgers'; then
+if [ "$empty_rc" -eq 0 ] || ! grep -qF 'no server schema ledgers' <<<"$empty_out"; then
   t_fail "empty discovery did not fail closed: $empty_out"
 fi
 
@@ -444,9 +444,25 @@ rm "$lease_data/golden_lease_v1.json"
 expect_fail_matching 'deleted shipped lease fixture' 'golden_lease_v1.json'
 
 reset_tree
+mkdir -p "$repo/tools"
+printf '%s\n' 'legacy JSON checksum inventory' >"$repo/tools/retained-json.sha256"
+git -C "$repo" add -- tools/retained-json.sha256
+git -C "$repo" commit -qm "retain original JSON fixture formats"
+format_base="$(git -C "$repo" rev-parse HEAD)"
+format_out="$(run_guard_from "$format_base")" ||
+  t_fail "unchanged legacy JSON format contract was refused: $format_out"
+printf '%s\n' 'rewritten checksum inventory' >"$repo/tools/retained-json.sha256"
+format_rc=0
+format_out="$(run_guard_from "$format_base")" || format_rc=$?
+if [ "$format_rc" -ne 1 ] ||
+  ! grep -qF 'legacy JSON format contract is immutable' <<<"$format_out"; then
+  t_fail "rewritten legacy JSON format contract was accepted: $format_out"
+fi
+
+reset_tree
 baseline_out="$(run_guard_from "$pre_binding_base")" ||
   t_fail "first binding baseline was refused: $baseline_out"
-printf '%s' "$baseline_out" | grep -qF '4 schema families' ||
+grep -qF '4 schema families' <<<"$baseline_out" ||
   t_fail "first baseline did not check every complete schema family: $baseline_out"
 
 missing_base_out="$(
@@ -454,14 +470,14 @@ missing_base_out="$(
     BASE_SHA=0000000000000000000000000000000000000000 bash "$GUARD" 2>&1
 )" && missing_base_rc=0 || missing_base_rc=$?
 if [ "$missing_base_rc" -eq 0 ] ||
-  ! printf '%s' "$missing_base_out" | grep -qF 'is not present in the checkout'; then
+  ! grep -qF 'is not present in the checkout' <<<"$missing_base_out"; then
   t_fail "missing base commit did not fail closed: $missing_base_out"
 fi
 
 unset_base_out="$(cd "$repo" && BASE_SHA='' bash "$GUARD" 2>&1)" &&
   unset_base_rc=0 || unset_base_rc=$?
 if [ "$unset_base_rc" -eq 0 ] ||
-  ! printf '%s' "$unset_base_out" | grep -qF 'BASE_SHA is unset'; then
+  ! grep -qF 'BASE_SHA is unset' <<<"$unset_base_out"; then
   t_fail "unset base commit did not fail closed: $unset_base_out"
 fi
 

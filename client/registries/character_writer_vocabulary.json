@@ -1,19 +1,8 @@
 {
   "bone_keys": {
-    "bone_girth": [
-      "calf",
-      "lowerarm",
-      "neck_01",
-      "upperarm"
-    ],
-    "bone_scale": [
-      "foot",
-      "hand",
-      "head"
-    ],
-    "joint_push": [
-      "upperarm"
-    ]
+    "bone_girth": ["calf", "lowerarm", "neck_01", "upperarm"],
+    "bone_scale": ["foot", "hand", "head"],
+    "joint_push": ["upperarm"]
   },
   "equipment": {
     "ashen_bindings": "hands",

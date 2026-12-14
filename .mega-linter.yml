@@ -12,6 +12,15 @@ LINTER_RULES_PATH: .
 ERROR_ON_MISSING_EXEC_BIT: true
 BASH_SHFMT_DISABLE_ERRORS: false
 BASH_SHFMT_ARGUMENTS: [-i, "2"]
+JSON_PRETTIER_CONFIG_FILE: .prettierrc.yaml
+JSON_PRETTIER_DISABLE_ERRORS: false
+JSON_PRETTIER_CLI_EXECUTABLE:
+  - bash
+  - tools/check-json-format.sh
+JSON_PRETTIER_PRE_COMMANDS:
+  - command: bash tools/check-json-format.test.sh
+    cwd: workspace
+    continue_if_failed: false
 
 # Exercise the installed lychee and production policy before checking real links.
 # The pinned Go flavour already includes Go; the harness uses only its standard library.
