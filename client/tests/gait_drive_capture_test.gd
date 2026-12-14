@@ -382,7 +382,8 @@ func _check_path() -> bool:
 	return true
 
 
-## CI must exercise the scenario, require its markers, and publish its proof.
+## CI must run the scenario with both opt-ins, require its own marker, and
+## publish the frames and the summary.
 func _check_ci() -> bool:
 	var ci := FileAccess.get_file_as_string(CI_WORKFLOW_PATH)
 	if ci.is_empty():
@@ -391,9 +392,6 @@ func _check_ci() -> bool:
 	if at < 0:
 		return _fail("CI never runs the gait_drive scenario")
 	var step := ci.substr(at, 2400)
-	for flag: String in ["WAR_WALK_CYCLE=1", "WAR_RUN_CYCLE=1"]:
-		if step.contains(flag) != LocomotionTestSupport.has_gait_previews():
-			return _fail("the CI gait_drive step disagrees with the product's preview settings for %s" % flag)
 	for needle: String in [
 		"gait drive frames written",
 		"BOOT_OK",

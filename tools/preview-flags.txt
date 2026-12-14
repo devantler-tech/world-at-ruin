@@ -6,10 +6,8 @@
 #
 # SCOPE: only treatments that change the WORLD SURFACE on every ordinary
 # vantage, so one extra capture of the standard vantages evidences them.
-# Scenario-gated flags do NOT belong here — WAR_LAYERED_OUTFIT_PICKERS,
-# WAR_WALK_CYCLE and WAR_RUN_CYCLE each drive their own dedicated capture with
-# its own camera and fixtures, and forcing them on globally would change those
-# frames rather than add evidence.
+# WAR_LAYERED_OUTFIT_PICKERS belongs to its dedicated capture. It needs its
+# own camera and fixtures, so it is excluded from the global preview pass.
 #
 # Retire a flag from this list in the same change that flips its treatment
 # default-on, so the pass never spends a capture photographing the shipped path.
