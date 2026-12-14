@@ -11,8 +11,6 @@ extends Node
 ##
 ## Run: godot --headless --path client res://tests/jump_motion_test.tscn
 
-const WALK_FLAG := "WAR_WALK_CYCLE"
-const RUN_FLAG := "WAR_RUN_CYCLE"
 const RECIPE_PATH := "res://recipes/wanderer.json"
 const DRIVEN_BONES := [
 	"thigh_l", "thigh_r",
@@ -24,19 +22,12 @@ const POSE_EPSILON := 0.00001
 const CROSS_BODY_EPSILON := 0.004363323
 const MIN_PHASE_DISTANCE_RAD := 0.052359878
 const MIN_TRAVEL_Y := 0.05
-const STANDING_SETTLE_FRAMES := 20
 
-var _environment := {}
 var _recipe := {}
 var _floor: StaticBody3D
 
 
 func _ready() -> void:
-	for key in [WALK_FLAG, RUN_FLAG]:
-		_environment[key] = {
-			"had": OS.has_environment(key),
-			"value": OS.get_environment(key),
-		}
 	var loaded = CharacterFactory.load_recipe(RECIPE_PATH)
 	if not (loaded is Dictionary):
 		_fail("could not load %s" % RECIPE_PATH)
@@ -79,8 +70,8 @@ func _check_real_player_jump_moves_the_shipping_pose() -> bool:
 
 
 ## Production break this catches: the airborne pose is applied, but the
-## grounded path never restores the standing pose, leaving the wanderer
-## crouched after the first jump.
+## grounded rest pose never settles, leaving the wanderer
+## crouched forever after the first jump.
 func _check_landing_restores_standing_pose() -> bool:
 	var subject := await _jump_subject()
 	if subject.is_empty():
@@ -89,9 +80,8 @@ func _check_landing_restores_standing_pose() -> bool:
 	for _i in 180:
 		await get_tree().physics_frame
 		if player.is_on_floor():
-			if not LocomotionTestSupport.has_gait_previews():
-				for _tick in STANDING_SETTLE_FRAMES:
-					await get_tree().physics_frame
+			for _settle in 20:
+				await get_tree().physics_frame
 			var restored := _same_pose(
 				subject["standing"],
 				_snapshot(subject["skeleton"]),
@@ -183,8 +173,8 @@ func _jump_subject() -> Dictionary:
 	var skeleton: Skeleton3D = subject["skeleton"]
 	player.set_physics_process(true)
 	player.global_position = Vector3(0.0, 0.02, 0.0)
-	var settle_frames := 4 if LocomotionTestSupport.has_gait_previews() else STANDING_SETTLE_FRAMES
-	for _i in settle_frames:
+	# Compare a settled standing pose on both sides of the actual jump.
+	for _i in 20:
 		await get_tree().physics_frame
 	if not player.is_on_floor():
 		player.free()
@@ -207,8 +197,6 @@ func _jump_subject() -> Dictionary:
 
 
 func _bound_subject() -> Dictionary:
-	OS.unset_environment(WALK_FLAG)
-	OS.unset_environment(RUN_FLAG)
 	var subject := LocomotionTestSupport.build_subject(self, _recipe, DRIVEN_BONES, "jump")
 	if not String(subject["problem"]).is_empty():
 		_fail(subject["problem"])
@@ -259,12 +247,6 @@ func _free_subject(subject: Dictionary) -> void:
 
 func _finish() -> void:
 	Input.action_release("jump")
-	for key: String in _environment:
-		var saved: Dictionary = _environment[key]
-		if saved["had"] as bool:
-			OS.set_environment(key, saved["value"] as String)
-		else:
-			OS.unset_environment(key)
 	if is_instance_valid(_floor):
 		_floor.free()
 
