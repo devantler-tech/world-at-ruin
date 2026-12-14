@@ -56,7 +56,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        vantage: [sunward, crossfield, shrine, bonepale, cinderreach, cave-chamber, cave-walkout, cave-mouth]
+        vantage:
+          [
+            sunward,
+            crossfield,
+            shrine,
+            bonepale,
+            cinderreach,
+            cave-chamber,
+            cave-walkout,
+            cave-mouth,
+          ]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

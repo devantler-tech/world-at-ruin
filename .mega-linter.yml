@@ -21,6 +21,7 @@ JSON_PRETTIER_PRE_COMMANDS:
   - command: bash tools/check-json-format.test.sh
     cwd: workspace
     continue_if_failed: false
+YAML_PRETTIER_DISABLE_ERRORS: false
 
 # Exercise the installed lychee and production policy before checking real links.
 # The pinned Go flavour already includes Go; the harness uses only its standard library.
@@ -101,6 +102,7 @@ DISABLE_ERRORS_LINTERS:
 COPYPASTE_JSCPD_ARGUMENTS: --no-gitignore
 
 MARKDOWN_MARKDOWNLINT_CONFIG_FILE: .markdownlint.yaml
+MARKDOWN_MARKDOWNLINT_DISABLE_ERRORS: false
 
 # client/assets/characters/** is BAKED OUTPUT, not source. tools/artgen/*/bake.py writes it
 # with json.dump(indent=2, sort_keys=True), and the artgen workflow then diffs the committed
