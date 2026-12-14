@@ -24,6 +24,7 @@ const POSE_EPSILON := 0.00001
 const CROSS_BODY_EPSILON := 0.004363323
 const MIN_PHASE_DISTANCE_RAD := 0.052359878
 const MIN_TRAVEL_Y := 0.05
+const STANDING_SETTLE_FRAMES := 20
 
 var _environment := {}
 var _recipe := {}
@@ -78,8 +79,8 @@ func _check_real_player_jump_moves_the_shipping_pose() -> bool:
 
 
 ## Production break this catches: the airborne pose is applied, but the
-## grounded no-gait path returns without clearing it, leaving the wanderer
-## crouched forever after the first jump.
+## grounded path never restores the standing pose, leaving the wanderer
+## crouched after the first jump.
 func _check_landing_restores_standing_pose() -> bool:
 	var subject := await _jump_subject()
 	if subject.is_empty():
@@ -88,6 +89,9 @@ func _check_landing_restores_standing_pose() -> bool:
 	for _i in 180:
 		await get_tree().physics_frame
 		if player.is_on_floor():
+			if not LocomotionTestSupport.has_gait_previews():
+				for _tick in STANDING_SETTLE_FRAMES:
+					await get_tree().physics_frame
 			var restored := _same_pose(
 				subject["standing"],
 				_snapshot(subject["skeleton"]),
@@ -179,7 +183,8 @@ func _jump_subject() -> Dictionary:
 	var skeleton: Skeleton3D = subject["skeleton"]
 	player.set_physics_process(true)
 	player.global_position = Vector3(0.0, 0.02, 0.0)
-	for _i in 4:
+	var settle_frames := 4 if LocomotionTestSupport.has_gait_previews() else STANDING_SETTLE_FRAMES
+	for _i in settle_frames:
 		await get_tree().physics_frame
 	if not player.is_on_floor():
 		player.free()

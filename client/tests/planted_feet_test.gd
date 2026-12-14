@@ -422,7 +422,11 @@ func _check_pelvis_drop(subject: Dictionary) -> bool:
 		if absf(drop - float(gait[1])) > POSITION_EPSILON_M:
 			return _fail("the %s lowers the pelvis %.4f m, not %.4f m" %
 				["run" if gait[0] else "walk", drop, gait[1]])
-	animator.advance_motion(0.0, true, false, 0.016)
+	if LocomotionTestSupport.has_gait_previews():
+		animator.advance_motion(0.0, true, false, 0.016)
+	else:
+		for _settle in 20:
+			animator.advance_motion(0.0, true, false, 1.0 / 60.0)
 	if absf(skeleton.get_bone_global_pose(pelvis).origin.y - rest_height) > POSITION_EPSILON_M:
 		return _fail("standing still leaves the pelvis lowered")
 	animator.apply_phase(0.3, true)
@@ -690,17 +694,18 @@ func _check_standing_keeps_rest(subject: Dictionary) -> bool:
 		for bone in skeleton.get_bone_count():
 			if skeleton.get_bone_pose(bone) != rest[bone] and problem.is_empty():
 				problem = "standing on %s moved the %s off the rest pose" % [label, skeleton.get_bone_name(bone)]
-	# With neither gait opted in a slope changes nothing either.
-	var slope := _slope(skeleton, animator.get("_lateral") as Vector3)
-	animator.set("_walk_enabled", false)
-	animator.set("_run_enabled", false)
-	animator.ground_height = slope
-	animator.advance_motion(0.0, true, false, BLEND_DT)
-	for bone in skeleton.get_bone_count():
-		if skeleton.get_bone_pose(bone) != rest[bone] and problem.is_empty():
-			problem = "with no gait opted in, standing on a slope moved the %s" % skeleton.get_bone_name(bone)
-	animator.set("_walk_enabled", true)
-	animator.set("_run_enabled", true)
+	if LocomotionTestSupport.has_gait_previews():
+		# With neither preview enabled, a slope preserves the standing pose.
+		var slope := _slope(skeleton, animator.get("_lateral") as Vector3)
+		animator.set("_walk_enabled", false)
+		animator.set("_run_enabled", false)
+		animator.ground_height = slope
+		animator.advance_motion(0.0, true, false, BLEND_DT)
+		for bone in skeleton.get_bone_count():
+			if skeleton.get_bone_pose(bone) != rest[bone] and problem.is_empty():
+				problem = "with no gait opted in, standing on a slope moved the %s" % skeleton.get_bone_name(bone)
+		animator.set("_walk_enabled", true)
+		animator.set("_run_enabled", true)
 	animator.ground_height = Callable()
 	animator.advance_motion(0.0, true, false, BLEND_DT)
 	return problem.is_empty() or _fail(problem)
@@ -961,7 +966,9 @@ func _check_incomplete_rig_keeps_jump() -> bool:
 	add_child(animator)
 	animator.bind(body)
 	var bound: bool = animator.get("_skeleton") != null
-	var gaits_on: bool = animator.get("_walk_enabled") or animator.get("_run_enabled")
+	var gaits_on: bool = animator.get("_legs_ready")
+	if LocomotionTestSupport.has_gait_previews():
+		gaits_on = animator.get("_walk_enabled") or animator.get("_run_enabled")
 	var thigh := skeleton.find_bone("thigh_l")
 	animator.advance_motion(0.0, false, false, 0.016, Player.JUMP_VELOCITY)
 	var jumped := not skeleton.get_bone_pose_rotation(thigh).is_equal_approx(Quaternion.IDENTITY)
@@ -984,7 +991,10 @@ func _bound_subject() -> Dictionary:
 	var animator := WalkLocomotion.new()
 	add_child(animator)
 	animator.bind(body)
-	if not animator.get("_legs_ready") or not animator.get("_walk_enabled") or not animator.get("_run_enabled"):
+	var preview_gaits_ready := true
+	if LocomotionTestSupport.has_gait_previews():
+		preview_gaits_ready = animator.get("_walk_enabled") and animator.get("_run_enabled")
+	if not animator.get("_legs_ready") or not preview_gaits_ready:
 		animator.free()
 		body.free()
 		_fail("the shipped rig did not bind with planted legs and both gaits")
