@@ -109,6 +109,34 @@ func writer(t *testing.T, s *storage) *Writer {
 	return w
 }
 
+func openWriterFixture(t *testing.T) (*storage, *Writer, *Snapshot) {
+	t.Helper()
+	s := &storage{}
+	w := writer(t, s)
+	head, e := w.Create(context.Background())
+	if e != nil {
+		t.Fatal(e)
+	}
+	return s, w, head
+}
+
+func drainWriterFixture(t *testing.T, w *Writer, head *Snapshot, grants ...allocatorjournal.JournalGrant) *Snapshot {
+	t.Helper()
+	ctx := context.Background()
+	for _, grant := range grants {
+		next, e := w.Register(ctx, head, grant)
+		if e != nil {
+			t.Fatalf("register fixture grant %s: %v", grant.UID, e)
+		}
+		head = next
+	}
+	next, e := w.Drain(ctx, head)
+	if e != nil {
+		t.Fatalf("drain writer fixture: %v", e)
+	}
+	return next
+}
+
 var grantA = allocatorjournal.JournalGrant{ActorUID: "pod-a", AttemptID: "attempt-a", Name: "zone-a", UID: "uid-a", SourceVersion: "resource-a"}
 var grantB = allocatorjournal.JournalGrant{ActorUID: "pod-b", AttemptID: "attempt-b", Name: "zone-b", UID: "uid-b", SourceVersion: "resource-b"}
 
@@ -119,24 +147,8 @@ func TestDisabledWriterCannotTouchDependencies(t *testing.T) {
 	}
 }
 func TestRegisterAndDrainPersistCompleteSet(t *testing.T) {
-	s := &storage{}
-	w := writer(t, s)
-	head, e := w.Create(context.Background())
-	if e != nil {
-		t.Fatal(e)
-	}
-	head, e = w.Register(context.Background(), head, grantB)
-	if e != nil {
-		t.Fatal(e)
-	}
-	head, e = w.Register(context.Background(), head, grantA)
-	if e != nil {
-		t.Fatal(e)
-	}
-	head, e = w.Drain(context.Background(), head)
-	if e != nil {
-		t.Fatal(e)
-	}
+	s, w, head := openWriterFixture(t)
+	head = drainWriterFixture(t, w, head, grantB, grantA)
 	got := head.Observation()
 	if got.Phase != "draining" || got.Journal.Binding.IssuedCount != 2 || got.Journal.Binding.IssuedDigest != "4febaec6be92e850b2d08dd58cf55bb7e368994f597c35915286be3278f79226" || got.Journal.Grants[0] != grantA || got.Journal.Grants[1] != grantB {
 		t.Fatalf("complete frozen set: %+v", got)
@@ -177,12 +189,7 @@ func TestGenerationKeyArbitratesDifferentIncarnations(t *testing.T) {
 	}
 }
 func TestStaleSnapshotCannotOverwriteDrain(t *testing.T) {
-	s := &storage{}
-	w := writer(t, s)
-	old, e := w.Create(context.Background())
-	if e != nil {
-		t.Fatal(e)
-	}
+	s, w, old := openWriterFixture(t)
 	closed, e := w.Drain(context.Background(), old)
 	if e != nil {
 		t.Fatal(e)
@@ -222,12 +229,7 @@ func TestCanceledAndInvalidInputDoNotWrite(t *testing.T) {
 	if got, e := w.Create(ctx); got != nil || e == nil || s.calls != 0 {
 		t.Fatal("canceled create wrote")
 	}
-	s = &storage{}
-	w = writer(t, s)
-	head, e := w.Create(context.Background())
-	if e != nil {
-		t.Fatal(e)
-	}
+	s, w, head := openWriterFixture(t)
 	invalid := grantA
 	invalid.ActorUID = "not-member"
 	if got, e := w.Register(context.Background(), head, invalid); got != nil || e == nil || s.calls != 1 {
@@ -275,12 +277,7 @@ func TestAdmissionRejectsAmbiguousDocuments(t *testing.T) {
 func TestRegisterRejectsLossyIdentityBeforeEncoding(t *testing.T) {
 	for _, field := range []string{"uid", "source-version"} {
 		t.Run(field, func(t *testing.T) {
-			s := &storage{}
-			w := writer(t, s)
-			head, e := w.Create(context.Background())
-			if e != nil {
-				t.Fatal(e)
-			}
+			s, w, head := openWriterFixture(t)
 			bad := grantA
 			if field == "uid" {
 				bad.UID = string([]byte{0xff})
@@ -292,15 +289,10 @@ func TestRegisterRejectsLossyIdentityBeforeEncoding(t *testing.T) {
 			}
 		})
 	}
-	s := &storage{}
-	w := writer(t, s)
-	head, e := w.Create(context.Background())
-	if e != nil {
-		t.Fatal(e)
-	}
+	_, w, head := openWriterFixture(t)
 	literal := grantA
 	literal.UID = "\ufffd"
-	head, e = w.Register(context.Background(), head, literal)
+	head, e := w.Register(context.Background(), head, literal)
 	if e != nil || head.Observation().Journal.Grants[0].UID != "\ufffd" {
 		t.Fatal("literal valid UTF-8 identity changed")
 	}
@@ -329,16 +321,8 @@ func TestRegisterRejectsActorAliasBeforeEncoding(t *testing.T) {
 	}
 }
 func TestDrainEmptySetIsExplicit(t *testing.T) {
-	s := &storage{}
-	w := writer(t, s)
-	head, e := w.Create(context.Background())
-	if e != nil {
-		t.Fatal(e)
-	}
-	head, e = w.Drain(context.Background(), head)
-	if e != nil {
-		t.Fatal(e)
-	}
+	_, w, head := openWriterFixture(t)
+	head = drainWriterFixture(t, w, head)
 	got := head.Observation()
 	if got.Phase != "draining" || got.Journal.Binding.IssuedCount != 0 || got.Journal.Binding.IssuedDigest != "fa56417bc7a979772aba3d458f0b5ff22a3462f45e74483a79859c7942fe60ef" || got.Journal.Grants == nil || len(got.Journal.Grants) != 0 {
 		t.Fatal("zero-grant closure incomplete")
@@ -347,14 +331,10 @@ func TestDrainEmptySetIsExplicit(t *testing.T) {
 func TestLostTransitionAcknowledgmentPoisonsFurtherWrites(t *testing.T) {
 	for _, operation := range []string{"register", "drain"} {
 		t.Run(operation, func(t *testing.T) {
-			s := &storage{}
-			w := writer(t, s)
-			head, e := w.Create(context.Background())
-			if e != nil {
-				t.Fatal(e)
-			}
+			s, w, head := openWriterFixture(t)
 			s.fault = "lost"
 			var next *Snapshot
+			var e error
 			if operation == "register" {
 				next, e = w.Register(context.Background(), head, grantA)
 			} else {
@@ -444,12 +424,7 @@ func TestLateWinningReplyCannotRevivePoisonedWriter(t *testing.T) {
 func TestReadRefusesPartialPublicAndConflictingEvidence(t *testing.T) {
 	for _, fault := range []string{"partial", "canceled", "public-read", "public-write", "foreign-owner", "wrong-phase", "wrong-incarnation", "wrong-count", "wrong-digest", "wrong-source"} {
 		t.Run(fault, func(t *testing.T) {
-			s := &storage{}
-			w := writer(t, s)
-			head, e := w.Create(context.Background())
-			if e != nil {
-				t.Fatal(e)
-			}
+			s, _, head := openWriterFixture(t)
 			binding := head.Observation().Journal.Binding
 			phase := "open"
 			ctx, cancel := context.WithCancel(context.Background())
@@ -489,13 +464,8 @@ func TestReadRefusesPartialPublicAndConflictingEvidence(t *testing.T) {
 func TestDuplicateAndOversizedRegistrationsDoNotWrite(t *testing.T) {
 	for _, field := range []string{"uid", "name"} {
 		t.Run(field, func(t *testing.T) {
-			s := &storage{}
-			w := writer(t, s)
-			head, e := w.Create(context.Background())
-			if e != nil {
-				t.Fatal(e)
-			}
-			head, e = w.Register(context.Background(), head, grantA)
+			s, w, head := openWriterFixture(t)
+			head, e := w.Register(context.Background(), head, grantA)
 			if e != nil {
 				t.Fatal(e)
 			}
@@ -510,20 +480,16 @@ func TestDuplicateAndOversizedRegistrationsDoNotWrite(t *testing.T) {
 			}
 		})
 	}
-	s := &storage{}
-	w := writer(t, s)
-	head, e := w.Create(context.Background())
-	if e != nil {
-		t.Fatal(e)
-	}
+	s, w, head := openWriterFixture(t)
 	for i := range 256 {
 		grant := grantA
 		grant.UID = fmt.Sprintf("uid-%03d", i)
 		grant.Name = fmt.Sprintf("zone-%03d", i)
-		head, e = w.Register(context.Background(), head, grant)
+		next, e := w.Register(context.Background(), head, grant)
 		if e != nil {
 			t.Fatalf("bounded registration %d: %v", i, e)
 		}
+		head = next
 	}
 	extra := grantA
 	extra.UID = "uid-256"
