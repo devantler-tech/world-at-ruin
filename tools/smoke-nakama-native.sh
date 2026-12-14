@@ -89,6 +89,17 @@ if [[ "$refused" != 2 ]] || ! grep -q 'native trial requires Linux, explicit opt
   echo 'native trial default invocation did not refuse missing opt-in' >&2
   exit 1
 fi
+postgres_image='ghcr.io/cloudnative-pg/postgresql@sha256:78c4fdf165e8ffb1b5b7a7fc6b22b3cf37890a338b4c1c8c4d913896129a86da'
+if ! docker image inspect --format '{{.Id}}' "$postgres_image" >/dev/null 2>&1; then
+  for attempt in 1 2 3; do
+    if docker pull "$postgres_image" >/dev/null; then break; fi
+    if [[ "$attempt" == 3 ]]; then
+      echo 'could not pull the pinned disposable PostgreSQL image' >&2
+      exit 1
+    fi
+    sleep "$((attempt * 2))"
+  done
+fi
 if [[ $workers == 4 ]]; then
   network_id=$(docker network create --internal "$network")
   [[ $network_id =~ ^[a-f0-9]{64}$ ]] || exit 1
@@ -103,9 +114,8 @@ if [[ ${#WAR_NATIVE_DB_PASSWORD} != 64 ]]; then
 fi
 export WAR_NATIVE_DB_PASSWORD
 postgres_id=$(docker run -d --network "$network" --network-alias postgres \
-  --cap-drop ALL --security-opt no-new-privileges:true --pids-limit 128 --memory 1g --cpus 2 \
-  -e WAR_NATIVE_DB_PASSWORD \
-  ghcr.io/cloudnative-pg/postgresql@sha256:78c4fdf165e8ffb1b5b7a7fc6b22b3cf37890a338b4c1c8c4d913896129a86da \
+  --pull=never --cap-drop ALL --security-opt no-new-privileges:true --pids-limit 128 --memory 1g --cpus 2 \
+  -e WAR_NATIVE_DB_PASSWORD "$postgres_image" \
   bash -ec 'printf "%s" "$WAR_NATIVE_DB_PASSWORD" > /tmp/pw; initdb -D /tmp/war-native-pg -U war_native_trial --encoding=UTF8 --pwfile=/tmp/pw --auth-host=scram-sha-256 >/dev/null; printf "host all all all scram-sha-256\n" >> /tmp/war-native-pg/pg_hba.conf; exec postgres -D /tmp/war-native-pg -c listen_addresses=*')
 ready=false
 for ((attempt = 1; attempt <= 30; attempt++)); do

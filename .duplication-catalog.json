@@ -280,17 +280,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "37c4bb7a2e83843d091ce1bad15b22ff6bb1e72616ec1540a18f1051bcc7266d",
-      "format": "go",
-      "files": [
-        "server/nakamalease/store_test.go",
-        "server/nakamalease/store_test.go"
-      ],
-      "fragmentSHA256": "d7943b5fcc937551b8acac602102f7d1b2684c18623b9507f94fa7256319e2ac",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "3a5a2f398374f2e8ff023f744a0d246bbad431c1101afce5997e2f72581cc937",
       "format": "gdscript",
       "files": [
@@ -1069,17 +1058,6 @@
       ],
       "fragmentSHA256": "d48b86e1530fde82710af91bae39779700290a98bd2a0ba7aac027c6a9fffc04",
       "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "d3961e15aa8569caff8ad8762bf331e169ca2275f54100b2936f4e581bbad6b6",
-      "format": "go",
-      "files": [
-        "server/nakamalease/store_test.go",
-        "server/nakamalease/store_test.go"
-      ],
-      "fragmentSHA256": "4d8f2d4252bd7bfcd6bba9de7fd4cc5ccff6e512caf76fd0e6fa41f54bd1f911",
-      "occurrences": 3,
       "cleanupIssue": 276
     },
     {
