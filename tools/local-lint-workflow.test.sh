@@ -29,12 +29,23 @@ check() {
           (has("if") or has("continue-on-error") | not) and
           .env.DEFAULT_WORKSPACE == "." and .env.VALIDATE_ALL_CODEBASE == true and
           .env.MEGALINTER_CONFIG == "${{ github.workspace }}/.mega-linter.yml" and
-          .env.ACTION_ACTIONLINT_ARGUMENTS == "-ignore code-quality -ignore unexpected.key..queue..for..concurrency..section" and
+          .env.ACTION_ACTIONLINT_ARGUMENTS == "-ignore code-quality" and
           .env.APPLY_FIXES == "none" and .env.GOTOOLCHAIN == "local")) and
       ([.steps[] | (.env // {}) | keys[] | select(test("TOKEN|SECRET|PRIVATE_KEY"))] | length) == 0) and
     ([((.env // {}), .jobs.lint) | .. | strings |
       select(test("(?i)\\bsecrets\\b|\\bgithub[[:space:]]*(\\.[[:space:]]*token|\\[)|tojson[[:space:]]*\\([[:space:]]*github\\b"))] | length) == 0
   ' >/dev/null
+}
+
+check_queue_config() {
+  yq -o=json '.' "$1" | jq -e \
+    --arg message 'unexpected key "queue" for "concurrency" section' \
+    '. == {paths:{".github/workflows/**":{ignore:[$message]}}}' >/dev/null
+}
+
+check_queue_config "$root/.github/actionlint.yaml" || {
+  echo 'FAIL: actionlint must retain only the workflow-scoped queue exception in its configuration' >&2
+  exit 1
 }
 
 check "$root/.github/workflows/ci.yaml" || {
@@ -71,6 +82,14 @@ for mutation in \
   lint_success_required="$lint_success_required" yq "$mutation" "$root/.github/workflows/ci.yaml" >"$scratch/workflow.yaml"
   if check "$scratch/workflow.yaml"; then
     echo "FAIL: accepted lint boundary mutation: $mutation" >&2
+    exit 1
+  fi
+done
+
+for mutation in '.paths = {}' '.paths[".github/workflows/**"].ignore += [".*"]'; do
+  yq "$mutation" "$root/.github/actionlint.yaml" >"$scratch/actionlint.yaml"
+  if check_queue_config "$scratch/actionlint.yaml"; then
+    echo "FAIL: accepted queue exception mutation: $mutation" >&2
     exit 1
   fi
 done
