@@ -5,17 +5,6 @@
   "settingsSHA256": "84faac11c88bd73b70d8677aa6bbd94076ee6c58a088f74062d48393db950f6d",
   "entries": [
     {
-      "identitySHA256": "0197786ce398a1116485e0a6bd7048bd6881c30ab873b11ae652bc9d4c5d9071",
-      "format": "go",
-      "files": [
-        "server/internal/nakamatrial/recovery_fence_test.go",
-        "server/internal/nakamatrial/recovery_owner_test.go"
-      ],
-      "fragmentSHA256": "be2aae3183ba3bb28b179d94e5fec0dfe2939dee787a68ff9bd7eed4779254f6",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "01ed944f04afeac1ed54fecf907a8278acad2d11d7df0f7b0b40650c5e231182",
       "format": "go",
       "files": [
@@ -100,17 +89,6 @@
         "server/internal/nakamatrial/recovery_fence_test.go"
       ],
       "fragmentSHA256": "d640923f8e11575ed9047cc022d71c34e1ead5cc26799f6f707866a866fa76a6",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "0ec1b9b2821094b4537301fbb601edd2c372e169fc69303f55f85f672a3bac1a",
-      "format": "go",
-      "files": [
-        "server/internal/nakamatrial/recovery_fence_test.go",
-        "server/internal/nakamatrial/recovery_owner_test.go"
-      ],
-      "fragmentSHA256": "d447d458587342c156acc3d61254f4176e1b71048476f5d0773533bc48abb684",
       "occurrences": 1,
       "cleanupIssue": 276
     },
@@ -687,17 +665,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "8896fcab7d3f7fa788216f0eac4298c7bf3f649256be2727b260de4f7108d73c",
-      "format": "go",
-      "files": [
-        "server/internal/nakamatrial/capability_test.go",
-        "server/internal/nakamatrial/recovery_fence_test.go"
-      ],
-      "fragmentSHA256": "dac98950cc326cc2675e18e3c5126a0f9a5bc13bf63f20761a8aec444e63ac2c",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "8e5d1a56295fe141181f2238fd49d66bb49d9e7248bb11d617f92c0b81f3498e",
       "format": "go",
       "files": [
@@ -885,17 +852,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "aa29bee13dfc7a3d5b0dbc5c6a73895ca417a8b2ce0809c0bfd33cbf25eaa598",
-      "format": "go",
-      "files": [
-        "server/internal/nakamatrial/recovery_fence_test.go",
-        "server/internal/nakamatrial/recovery_owner_test.go"
-      ],
-      "fragmentSHA256": "8bd90f48c3903e922f9d375e5b81bf23d595cf71171e888f32e6b5ce8cc3f572",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "aac1b5dd6d2ce29dcdc5d522f77fd8cfa6b836185281b348b77122ae2d938763",
       "format": "gdscript",
       "files": [
@@ -1002,17 +958,6 @@
         "server/handoffalloc/coordinator_test.go"
       ],
       "fragmentSHA256": "4798e9ffd7e80e2e2b866a401da623f195041ca77c2298cbd8aeb298082cc34d",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "b76f6a161a1e4030a3fc2518c04630d07a40261a0c79c83dc027cf6fd9f332a9",
-      "format": "go",
-      "files": [
-        "server/internal/nakamatrial/handoff_test.go",
-        "server/internal/nakamatrial/recovery_fence_test.go"
-      ],
-      "fragmentSHA256": "ffa4d06c6289466b33e943629844f3c184ea9284a3522b18cc2082e41fdee3ed",
       "occurrences": 1,
       "cleanupIssue": 276
     },
