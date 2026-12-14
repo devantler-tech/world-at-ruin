@@ -22,7 +22,7 @@ if ! yq -o=json '.' "$workflow" | jq -e '
       and .run == ("bash tools/client-proof-completion.sh " + $kind) and (has("if") | not));
   def result($job):
     "${{ needs." + $job + ".result"
-    + (if (["client-ordinary","client-sandbox","client-scene-shards","client-scene-proof","owned-child-native"] | index($job)) != null
+    + (if (["client-ordinary","client-sandbox","client-scene-shards","client-scene-proof","lint","owned-child-native"] | index($job)) != null
       then " == '\''success'\'' && '\''success'\'' || '\''failure'\''" else "" end) + " }}";
   ["retired-repo-links","client-ordinary","client-sandbox","client-scene-shards","client-scene-proof","client-export-macos",
     "license-guard","lint","duplication-gate","gdscript-lint","go-vulnerability-scan",
