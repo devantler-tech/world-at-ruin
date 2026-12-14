@@ -17,9 +17,7 @@ import (
 func TestMovementNegotiationBothStates(t *testing.T) {
 	for _, enabled := range []bool{false, true} {
 		t.Run(map[bool]string{false: "off", true: "on"}[enabled], func(t *testing.T) {
-			h, key := newTestHub(t, Config{MovementEnabled: enabled})
-			s := httptest.NewTLSServer(h.Handler())
-			defer s.Close()
+			h, s, key := newMovementTLSServer(t, Config{MovementEnabled: enabled})
 			drive := startSim(t, h)
 			defer drive.stop()
 			c, response, err := dialVersion(t, s, key, 1, wire.MovementVersion)
@@ -57,9 +55,7 @@ func TestMovementHoldConfigurationIsBounded(t *testing.T) {
 func TestRetainedPeersRefuseInputWithMovementEnabled(t *testing.T) {
 	for _, version := range []uint16{wire.LegacyVersion, wire.Version} {
 		t.Run(map[uint16]string{1: "v1", 2: "v2"}[version], func(t *testing.T) {
-			h, key := newTestHub(t, Config{MovementEnabled: true})
-			s := httptest.NewTLSServer(h.Handler())
-			defer s.Close()
+			h, s, key := newMovementTLSServer(t, Config{MovementEnabled: true})
 			drive := startSim(t, h)
 			defer drive.stop()
 			c, response, err := dialVersion(t, s, key, 1, version)
@@ -93,22 +89,7 @@ func TestRetainedPeersRefuseInputWithMovementEnabled(t *testing.T) {
 }
 
 func TestMovementProtocolViolationAfterInputBudget(t *testing.T) {
-	h, key := newTestHub(t, Config{MovementEnabled: true})
-	s := httptest.NewTLSServer(h.Handler())
-	defer s.Close()
-	w := sim.NewWorld(sim.DemoBounds)
-	w.Add(sim.Entity{ID: 1, MaxSpeed: 4000})
-	c, response, err := dialVersion(t, s, key, 1, wire.MovementVersion)
-	if response != nil && response.Body != nil {
-		_ = response.Body.Close()
-	}
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer closeConnection(t, c)
-	waitMovementSockets(t, h, 1)
-	h.BeforeStep(w)
-	_ = readMessage(t, c)
+	h, _, c := movementPeer(t)
 	for seq := uint64(1); seq <= 64; seq++ {
 		b, _ := wire.EncodeIntent(wire.MovementIntent{Sequence: seq})
 		if err := c.Write(t.Context(), websocket.MessageBinary, b); err != nil {
@@ -130,9 +111,7 @@ func TestMovementProtocolViolationAfterInputBudget(t *testing.T) {
 // Manual tick ownership gives input an observable before/after boundary;
 // neither the socket reader nor wall-clock sleeps can move the world.
 func TestMovementTLSAppliesOnlyOwnedActorAndAcknowledgesCompletedStep(t *testing.T) {
-	h, key := newTestHub(t, Config{MovementEnabled: true, MovementHoldTicks: 2, SendQueue: 1})
-	s := httptest.NewTLSServer(h.Handler())
-	defer s.Close()
+	h, s, key := newMovementTLSServer(t, Config{MovementEnabled: true, MovementHoldTicks: 2, SendQueue: 1})
 	w := sim.NewWorld(sim.DemoBounds)
 	w.Add(sim.Entity{ID: 1, MaxSpeed: 4000})
 	w.Add(sim.Entity{ID: 2, Pos: sim.Vec3{X: 10000}, MaxSpeed: 6000})
@@ -140,14 +119,7 @@ func TestMovementTLSAppliesOnlyOwnedActorAndAcknowledgesCompletedStep(t *testing
 	if !ok {
 		t.Fatal("socket hub has no simulation-owner input phase")
 	}
-	c, response, err := dialVersion(t, s, key, 1, wire.MovementVersion)
-	if response != nil && response.Body != nil {
-		defer func() { _ = response.Body.Close() }()
-	}
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer closeConnection(t, c)
+	c := dialMovement(t, s, key)
 	waitMovementSockets(t, h, 1)
 	stepper.BeforeStep(w)
 	if got := readMessage(t, c); got.Kind != wire.KindSnapshot {
@@ -191,14 +163,7 @@ func TestMovementTLSAppliesOnlyOwnedActorAndAcknowledgesCompletedStep(t *testing
 	if ack.Pos.X != 266 || ack.Tick != 3 {
 		t.Fatalf("input silence did not stop: %+v", ack)
 	}
-	duplicate, response, err := dialVersion(t, s, key, 1, wire.MovementVersion)
-	if response != nil && response.Body != nil {
-		_ = response.Body.Close()
-	}
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer closeConnection(t, duplicate)
+	duplicate := dialMovement(t, s, key)
 	b, _ := wire.EncodeIntent(wire.MovementIntent{Sequence: 100, Z: 1000, Sprint: true})
 	if err := duplicate.Write(t.Context(), websocket.MessageBinary, b); err != nil {
 		t.Fatal(err)
@@ -226,14 +191,7 @@ func TestMovementTLSAppliesOnlyOwnedActorAndAcknowledgesCompletedStep(t *testing
 	if w.Get(1).Pos.X != 266 || w.Get(1).Pos.Z != 0 {
 		t.Fatal("disconnect resumed scripted movement")
 	}
-	reconnected, response, err := dialVersion(t, s, key, 1, wire.MovementVersion)
-	if response != nil && response.Body != nil {
-		_ = response.Body.Close()
-	}
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer closeConnection(t, reconnected)
+	reconnected := dialMovement(t, s, key)
 	// Registration queues this socket's attach under the same lock. A leftover
 	// detach therefore cannot stand in for the reconnect's admission.
 	waitMovementSockets(t, h, 1)
@@ -327,6 +285,18 @@ func controlledFixture(t *testing.T, hold uint64) (*Hub, *sim.World, *conn) {
 	return h, w, c
 }
 
+func tickMovementAck(t *testing.T, h *Hub, w *sim.World, c *conn) wire.MovementAck {
+	t.Helper()
+	h.BeforeStep(w)
+	w.Step()
+	h.Tick(w)
+	message, err := wire.Decode(c.takeAck())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return message.Ack
+}
+
 func TestMovementIngressBudgetAndReplayDoNotRefreshHold(t *testing.T) {
 	h, w, c := controlledFixture(t, 1)
 	for seq := uint64(1); seq <= 100; seq++ {
@@ -334,39 +304,21 @@ func TestMovementIngressBudgetAndReplayDoNotRefreshHold(t *testing.T) {
 			c.offerIntent(wire.MovementIntent{Sequence: seq, X: 1000, Sprint: true})
 		}
 	}
-	h.BeforeStep(w)
-	w.Step()
-	h.Tick(w)
-	ack, err := wire.Decode(c.takeAck())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if ack.Ack.AppliedSequence != 64 || ack.Ack.Pos.X != 133 {
-		t.Fatalf("ingress exceeded bounded newest input: %+v", ack.Ack)
+	ack := tickMovementAck(t, h, w, c)
+	if ack.AppliedSequence != 64 || ack.Pos.X != 133 {
+		t.Fatalf("ingress exceeded bounded newest input: %+v", ack)
 	}
 	if !c.inputBudget() {
 		t.Fatal("new tick did not restore ingress budget")
 	}
 	c.offerIntent(wire.MovementIntent{Sequence: 64, Z: 1000, Sprint: true})
-	h.BeforeStep(w)
-	w.Step()
-	h.Tick(w)
-	ack, err = wire.Decode(c.takeAck())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if ack.Ack.AppliedSequence != 64 || ack.Ack.Pos.X != 133 || ack.Ack.Pos.Z != 0 {
+	ack = tickMovementAck(t, h, w, c)
+	if ack.AppliedSequence != 64 || ack.Pos.X != 133 || ack.Pos.Z != 0 {
 		t.Fatal("replay refreshed held movement")
 	}
 	c.offerIntent(wire.MovementIntent{Sequence: 65, Z: 1000})
-	h.BeforeStep(w)
-	w.Step()
-	h.Tick(w)
-	ack, err = wire.Decode(c.takeAck())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if ack.Ack.AppliedSequence != 65 || ack.Ack.Pos.Z != 66 {
+	ack = tickMovementAck(t, h, w, c)
+	if ack.AppliedSequence != 65 || ack.Pos.Z != 66 {
 		t.Fatal("fresh walking input did not use server speed")
 	}
 }
@@ -484,11 +436,11 @@ func (h *Hub) movementDroppedForTest() uint64 {
 	return dropped
 }
 
-// dialMovement opens one v3 movement connection for `observer`, fails the test
+// dialMovement opens one v3 movement connection for entity 1, fails the test
 // if it cannot, and closes it when the test ends.
-func dialMovement(t *testing.T, ts *httptest.Server, secret []byte, observer sim.EntityID) *websocket.Conn {
+func dialMovement(t *testing.T, ts *httptest.Server, secret []byte) *websocket.Conn {
 	t.Helper()
-	conn, resp, err := dialVersion(t, ts, secret, observer, wire.MovementVersion)
+	conn, resp, err := dialVersion(t, ts, secret, 1, wire.MovementVersion)
 	if resp != nil && resp.Body != nil {
 		if closeErr := resp.Body.Close(); closeErr != nil {
 			t.Errorf("close dial response body: %v", closeErr)
@@ -501,17 +453,23 @@ func dialMovement(t *testing.T, ts *httptest.Server, secret []byte, observer sim
 	return conn
 }
 
+func newMovementTLSServer(t *testing.T, cfg Config) (*Hub, *httptest.Server, []byte) {
+	t.Helper()
+	h, key := newTestHub(t, cfg)
+	server := httptest.NewTLSServer(h.Handler())
+	t.Cleanup(server.Close)
+	return h, server, key
+}
+
 // movementPeer dials one v3 movement peer for entity 1 over TLS, attaches it on
 // the first manual tick and reads its join snapshot. The server and the
 // connection close when the test ends.
 func movementPeer(t *testing.T) (*Hub, *sim.World, *websocket.Conn) {
 	t.Helper()
-	h, key := newTestHub(t, Config{MovementEnabled: true})
-	s := httptest.NewTLSServer(h.Handler())
-	t.Cleanup(s.Close)
+	h, s, key := newMovementTLSServer(t, Config{MovementEnabled: true})
 	w := sim.NewWorld(sim.DemoBounds)
 	w.Add(sim.Entity{ID: 1, MaxSpeed: 4000})
-	c := dialMovement(t, s, key, 1)
+	c := dialMovement(t, s, key)
 	waitMovementSockets(t, h, 1)
 	h.BeforeStep(w)
 	_ = readMessage(t, c)
