@@ -80,7 +80,7 @@ func _ready() -> void:
 		return
 	_recipe = fixture["recipe"]
 
-	if not _check_default_off():
+	if not _check_launch_default():
 		return
 	if not _check_invalid_rig_disarms_airborne():
 		return
@@ -94,7 +94,7 @@ func _ready() -> void:
 		return
 	if not _check_sprint_runs():
 		return
-	if not _check_gaits_are_independently_opt_in():
+	if LocomotionTestSupport.has_gait_previews() and not _check_gaits_are_independently_opt_in():
 		return
 	if not _check_gait_switch_blends():
 		return
@@ -106,25 +106,27 @@ func _ready() -> void:
 		return
 
 	_restore_flag()
-	print("TEST PASS — grounded locomotion is default-off, distance-driven and deterministic; walk and run are authored, gait changes blend continuously, stop restores rest, and air selects the jump arc")
+	print("TEST PASS — launch settings and grounded motion agree; walk and run are distance-driven, gait changes blend, stopping restores rest, and air selects the jump")
 	get_tree().quit(0)
 
 
-## 1. Removing the flag gate makes this fail: a plain shipped boot would move
-## limb poses after one walk update.
-func _check_default_off() -> bool:
-	var subject := _player_with_flag("")
-	if subject.is_empty():
-		return false
-	var player: Player = subject["player"]
-	var skeleton: Skeleton3D = subject["skeleton"]
-	var animator: Node = subject["animator"]
-	var before := _snapshot(skeleton)
-	animator.call("advance_motion", Player.WALK_SPEED, true, false, 0.25)
-	var after := _snapshot(skeleton)
-	player.free()
-	return _same_pose(before, after,
-		"flag unset: ordinary movement changed the shipped skeleton pose")
+## An ordinary launch must keep previews off or drive both promoted gaits.
+func _check_launch_default() -> bool:
+	var expected_motion := not LocomotionTestSupport.has_gait_previews()
+	for sprinting: bool in [false, true]:
+		var subject := _player_with_flags("", "")
+		if subject.is_empty():
+			return false
+		var skeleton: Skeleton3D = subject["skeleton"]
+		var animator: Node = subject["animator"]
+		var before := _snapshot(skeleton)
+		var speed := Player.SPRINT_SPEED if sprinting else Player.WALK_SPEED
+		animator.call("advance_motion", speed, true, sprinting, 0.1)
+		var moved := not _same_pose(before, _snapshot(skeleton), "")
+		_free_subject(subject)
+		if moved != expected_motion:
+			return _fail("ordinary launch did not honor the release state for %s" % ["sprint" if sprinting else "walk"])
+	return true
 
 
 ## The permanent jump no longer has a feature gate that happened to suppress
@@ -267,7 +269,15 @@ func _check_stop_restores_and_air_selects_jump() -> bool:
 		_free_subject(subject)
 		return _fail("enabled grounded walk produced no pose change")
 	var walk_pose := _snapshot(skeleton)
-	animator.call("advance_motion", 0.0, true, false, 0.1)
+	if LocomotionTestSupport.has_gait_previews():
+		animator.call("advance_motion", 0.0, true, false, 0.1)
+	else:
+		animator.call("advance_motion", 0.0, true, false, 1.0 / 60.0)
+		if _max_pose_delta_deg(walk_pose, _snapshot(skeleton)) > 16.0:
+			_free_subject(subject)
+			return _fail("stopping stepped straight from the walk pose toward rest")
+		for _tick in SETTLE_STEPS:
+			animator.call("advance_motion", 0.0, true, false, SETTLE_DELTA)
 	if not _same_pose(rest, _snapshot(skeleton), "stopping left a walk pose stuck on the body"):
 		_free_subject(subject)
 		return false

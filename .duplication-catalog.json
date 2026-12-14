@@ -1028,17 +1028,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "b7b6e54007d93bef5d99c8ba729ab2a45bb93220f15baf8733560a76065970f9",
-      "format": "go",
-      "files": [
-        "server/zonesock/movement_test.go",
-        "server/zonesock/movement_test.go"
-      ],
-      "fragmentSHA256": "4d8e9d5995436430352bac930058d7695f9ad57499b017b94a6bc5a0a98c14f0",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "b83ef00c0832a5a50d31429e61f1054d8786d555f53061c216952ef20bc2c347",
       "format": "gdscript",
       "files": [
@@ -1391,17 +1380,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "eabae1ce1f45304d38f72a99f6bba6ac90296ee809a5d6a35c86bd067891ac05",
-      "format": "go",
-      "files": [
-        "server/zonesock/movement_test.go",
-        "server/zonesock/movement_test.go"
-      ],
-      "fragmentSHA256": "99e502db67fc736471a1fc596ddf7b017f7aed8df59f4837a73a6bb49789798b",
-      "occurrences": 2,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "eadc8ff448312909f9dcb05788efbf05824af6654a0b315599dab8cdff9b060e",
       "format": "gdscript",
       "files": [
@@ -1475,17 +1453,6 @@
         "server/nakamageneration/reader_expansion_test.go"
       ],
       "fragmentSHA256": "0c85cb2b4d830c200d92790305dc338fb43bcb7100e17cab3353c2c2d3068154",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "f3b5d8a43caaf86aa0269adaaaefe386c0fbe79adf32bdaeb244e7ea03d85ce5",
-      "format": "go",
-      "files": [
-        "server/zonesock/movement_test.go",
-        "server/zonesock/movement_test.go"
-      ],
-      "fragmentSHA256": "c9e639ff879594cedeb55331508448488a76c838fa75ca657a7fef5fe81c2d5a",
       "occurrences": 1,
       "cleanupIssue": 276
     },
