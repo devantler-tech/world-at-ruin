@@ -354,6 +354,16 @@ func mustClaimLease(t *testing.T, store *Store, current Record, claimedAt time.T
 	return record
 }
 
+func requireClaimRejected(t *testing.T, store *Store, storage *memoryStorage, current Record, at time.Time, want error) {
+	t.Helper()
+	if _, err := store.Claim(context.Background(), current, testAttemptID, at); !errors.Is(err, want) {
+		t.Fatalf("Claim error = %v, want %v", err, want)
+	}
+	if len(storage.writes) != 1 {
+		t.Fatalf("storage writes after rejected claim = %d, want only the create", len(storage.writes))
+	}
+}
+
 // releaseTestLease keeps the fixture identity fixed while returning the real outcome.
 func releaseTestLease(store *Store) error {
 	return store.Release(context.Background(), testUserID, testReservationID, testAttemptID)
@@ -1226,34 +1236,14 @@ func TestClaimRejectsAStagingIntentWithoutWriting(t *testing.T) {
 	staging := stagingLease()
 	current := mustCreateLease(t, store, staging)
 
-	if _, err := store.Claim(
-		context.Background(),
-		current,
-		testAttemptID,
-		staging.ExpiresAt.Add(-time.Second),
-	); !errors.Is(err, ErrStaging) {
-		t.Fatalf("Claim staging intent error = %v, want ErrStaging", err)
-	}
-	if len(storage.writes) != 1 {
-		t.Fatalf("claim staging writes = %d, want only the create", len(storage.writes))
-	}
+	requireClaimRejected(t, store, storage, current, staging.ExpiresAt.Add(-time.Second), ErrStaging)
 }
 
 func TestClaimRejectsAnExpiredUnclaimedLease(t *testing.T) {
 	storage, store := newLeaseStoreFixture(t)
 	current := mustCreateLease(t, store, validLease())
 
-	if _, err := store.Claim(
-		context.Background(),
-		current,
-		testAttemptID,
-		current.Lease.ExpiresAt,
-	); !errors.Is(err, ErrExpired) {
-		t.Fatalf("expired Claim error = %v, want ErrExpired", err)
-	}
-	if len(storage.writes) != 1 {
-		t.Fatalf("storage writes after expired claim = %d, want 1", len(storage.writes))
-	}
+	requireClaimRejected(t, store, storage, current, current.Lease.ExpiresAt, ErrExpired)
 }
 
 func TestClaimRejectsAnUnsetClaimTimeWithoutWriting(t *testing.T) {
@@ -1780,6 +1770,13 @@ func TestLoadRequiresDispatchIdentityToMatchTheDispatchFlag(t *testing.T) {
 	}
 }
 
+func schemaOneWithFlag(name string, value bool) func(*api.StorageObject) {
+	return func(object *api.StorageObject) {
+		legacy := strings.Replace(object.GetValue(), `"schema":3`, `"schema":1`, 1)
+		object.Value = strings.Replace(legacy, "{", fmt.Sprintf(`{%q:%t,`, name, value), 1)
+	}
+}
+
 // TestLoadRejectsMalformedOrPublicStoredObjects refuses unsupported schema
 // fields, public permissions and inconsistent claim or cleanup state at read.
 func TestLoadRejectsMalformedOrPublicStoredObjects(t *testing.T) {
@@ -1810,72 +1807,20 @@ func TestLoadRejectsMalformedOrPublicStoredObjects(t *testing.T) {
 			},
 		},
 		{
-			name: "schema one cannot encode releasing",
-			tamper: func(object *api.StorageObject) {
-				object.Value = strings.Replace(
-					object.GetValue(),
-					`"schema":3`,
-					`"schema":1`,
-					1,
-				)
-				object.Value = strings.Replace(
-					object.GetValue(),
-					"{",
-					`{"releasing":true,`,
-					1,
-				)
-			},
+			name:   "schema one cannot encode releasing",
+			tamper: schemaOneWithFlag("releasing", true),
 		},
 		{
-			name: "schema one cannot carry releasing at its zero value",
-			tamper: func(object *api.StorageObject) {
-				object.Value = strings.Replace(
-					object.GetValue(),
-					`"schema":3`,
-					`"schema":1`,
-					1,
-				)
-				object.Value = strings.Replace(
-					object.GetValue(),
-					"{",
-					`{"releasing":false,`,
-					1,
-				)
-			},
+			name:   "schema one cannot carry releasing at its zero value",
+			tamper: schemaOneWithFlag("releasing", false),
 		},
 		{
-			name: "schema one cannot encode staging",
-			tamper: func(object *api.StorageObject) {
-				object.Value = strings.Replace(
-					object.GetValue(),
-					`"schema":3`,
-					`"schema":1`,
-					1,
-				)
-				object.Value = strings.Replace(
-					object.GetValue(),
-					"{",
-					`{"staging":true,`,
-					1,
-				)
-			},
+			name:   "schema one cannot encode staging",
+			tamper: schemaOneWithFlag("staging", true),
 		},
 		{
-			name: "schema one cannot carry staging at its zero value",
-			tamper: func(object *api.StorageObject) {
-				object.Value = strings.Replace(
-					object.GetValue(),
-					`"schema":3`,
-					`"schema":1`,
-					1,
-				)
-				object.Value = strings.Replace(
-					object.GetValue(),
-					"{",
-					`{"staging":false,`,
-					1,
-				)
-			},
+			name:   "schema one cannot carry staging at its zero value",
+			tamper: schemaOneWithFlag("staging", false),
 		},
 		{
 			name: "player-readable permissions",
