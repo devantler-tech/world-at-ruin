@@ -152,7 +152,7 @@ func _ready() -> void:
 	# absence; if one has appeared since, replacing it destroys a document this
 	# process never saw. "Expected nothing" therefore has to be a real
 	# expectation, not a synonym for "no expectation".
-	_remove(PROBE)
+	PersistenceTestSupport.remove_file(PROBE)
 	SaveVault.clear_refusals_for_test()
 	var absent := SaveVault.document_identity(PROBE)
 	if absent != SaveVault.IDENTITY_ABSENT:
@@ -193,7 +193,7 @@ func _ready() -> void:
 	if SaveVault.replace_if_unchanged(PROBE, SaveVault.empty(), SaveVault.IDENTITY_UNREADABLE):
 		_fail("a write proceeded against an UNREADABLE expectation")
 		return
-	if _read(PROBE) != appeared_bytes:
+	if PersistenceTestSupport.read_text(PROBE) != appeared_bytes:
 		_fail("the refused unreadable-expectation write still modified the vault")
 		return
 
@@ -212,8 +212,8 @@ func _ready() -> void:
 	# through a PRIVATE per-attempt path so a foreign writer cannot truncate the
 	# document being committed, which means a fixed-name probe would report clean
 	# without ever looking at the file a refused write created.
-	if not _staging_leftovers().is_empty():
-		_fail("a refused write left staging files behind: %s" % ", ".join(_staging_leftovers()))
+	if not PersistenceTestSupport.staging_paths(PROBE, SaveVault.WRITE_TMP_SUFFIX).is_empty():
+		_fail("a refused write left staging files behind: %s" % ", ".join(PersistenceTestSupport.staging_paths(PROBE, SaveVault.WRITE_TMP_SUFFIX)))
 		return
 
 	# 6b. The write stages through a PRIVATE path, so a foreign writer cannot
@@ -234,7 +234,7 @@ func _ready() -> void:
 		return
 	squat_file.store_string("{\"foreign\": \"mid-write\"}")
 	squat_file.close()
-	var squat_bytes := _read(squatter)
+	var squat_bytes := PersistenceTestSupport.read_text(squatter)
 	var staged_expected := SaveVault.document_identity(PROBE)
 	var staged_current = SaveVault.load_or_empty()
 	if staged_current is not Dictionary:
@@ -244,7 +244,7 @@ func _ready() -> void:
 			PROBE, SaveVault.attune(staged_current, SaveVault.SHRINE_WARDENS), staged_expected):
 		_fail("an uncontended write failed while a squatter held the shared temp name")
 		return
-	if _read(squatter) != squat_bytes:
+	if PersistenceTestSupport.read_text(squatter) != squat_bytes:
 		_fail("the write staged through the SHARED temp name — a foreign writer could corrupt it")
 		return
 	var committed = SaveVault.load_saved()
@@ -252,7 +252,7 @@ func _ready() -> void:
 			committed, SaveVault.SHRINE_WARDENS):
 		_fail("the write committed something other than its own document")
 		return
-	_remove(squatter)
+	PersistenceTestSupport.remove_file(squatter)
 
 	# 7. save_to() is still a blind whole-document replace. The sentinel is the
 	# opt-out for callers that never read first, and it must remain usable — a CAS
@@ -314,13 +314,13 @@ func _ready() -> void:
 	if not _foreign_write(PROBE, foreign):
 		_fail("could not simulate a foreign writer during the helper sequence")
 		return
-	var during_bytes := _read(PROBE)
+	var during_bytes := PersistenceTestSupport.read_text(PROBE)
 	var helper_next := SaveVault.record_discoveries(
 		helper_current, [SaveVault.DISCOVERY_STARTER_CAVE])
 	if SaveVault.replace_if_unchanged(PROBE, helper_next, helper_expected):
 		_fail("the helper's own sequence overwrote a foreign writer — the identity is not threaded")
 		return
-	if _read(PROBE) != during_bytes:
+	if PersistenceTestSupport.read_text(PROBE) != during_bytes:
 		_fail("the refused helper write still modified the vault")
 		return
 
@@ -333,17 +333,11 @@ func _ready() -> void:
 func _fail(message: String) -> void:
 	_cleanup()
 	OS.set_environment(SaveVault.VAULT_PATH_ENV, "")
-	push_error(message)
-	print("TEST FAIL — %s" % message)
-	get_tree().quit(1)
+	PersistenceTestSupport.fail(get_tree(), message)
 
 
 func _exit_tree() -> void:
 	_cleanup()
-
-
-func _abs(path: String) -> String:
-	return ProjectSettings.globalize_path(path)
 
 
 ## Replace the vault WITHOUT taking the lock and without going through SaveVault
@@ -354,29 +348,7 @@ func _foreign_write(path: String, doc: Dictionary) -> bool:
 	return PersistenceTestSupport.write_text(path, JSON.stringify(doc, "  "))
 
 
-## The vault's bytes, or "" when absent. Byte comparison is deliberate: a refused
-## write must leave the file untouched, and comparing parsed documents would hide
-## a rewrite that happened to round-trip to the same state.
-func _read(path: String) -> String:
-	return PersistenceTestSupport.read_text(path)
-
-
-func _remove(path: String) -> void:
-	PersistenceTestSupport.remove_file(path)
-
-
-## Every staging file beside the probe. Staging paths carry a per-attempt stamp,
-## so they cannot be reconstructed by name — scan the directory for the prefix.
-func _staging_leftovers() -> Array:
-	return PersistenceTestSupport.staging_paths(PROBE, SaveVault.WRITE_TMP_SUFFIX)
-
-
 func _cleanup() -> void:
 	FileLock.clear_for_test()
 	SaveVault.clear_refusals_for_test()
-	var lock := FileLock.path_for(PROBE)
-	FileLock.remove_dir(lock)
-	for path: String in [PROBE, PROBE + ".tmp"]:
-		_remove(path)
-	for leftover: String in _staging_leftovers():
-		_remove(leftover)
+	PersistenceTestSupport.remove_probe(PROBE, SaveVault.WRITE_TMP_SUFFIX)

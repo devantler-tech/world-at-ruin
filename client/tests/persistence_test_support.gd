@@ -1,8 +1,14 @@
 class_name PersistenceTestSupport
 extends RefCounted
-## Test-only raw-file and private-stage observations. Suites own their failure
-## handling, refusal resets and environment restoration; no production sweep is
+## Test-only raw-file and private-stage observations. Suites own their cleanup,
+## refusal resets and environment restoration; no production sweep is
 ## used as the oracle for whether a stage survived or a refused write changed bytes.
+
+
+static func fail(tree: SceneTree, message: String) -> void:
+	push_error(message)
+	print("TEST FAIL — %s" % message)
+	tree.quit(1)
 
 
 static func read_text(path: String, check_exists: bool = true) -> String:
@@ -28,6 +34,23 @@ static func write_text(path: String, text: String) -> bool:
 static func remove_file(path: String) -> void:
 	if FileAccess.file_exists(path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+static func remove_probe(path: String, stage_suffix: String) -> void:
+	FileLock.remove_dir(FileLock.path_for(path))
+	remove_file(path)
+	remove_file(path + ".tmp")
+	for stage: String in staging_paths(path, stage_suffix):
+		remove_file(stage)
+
+
+static func editable_wanderer_recipe() -> Variant:
+	var recipe = CharacterFactory.load_recipe("res://recipes/wanderer.json")
+	if recipe is not Dictionary:
+		return null
+	var copy: Dictionary = (recipe as Dictionary).duplicate(true)
+	copy.erase("comment")
+	return copy
 
 
 static func staging_names(path: String, suffix: String) -> Array[String]:

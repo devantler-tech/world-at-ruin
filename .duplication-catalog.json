@@ -247,17 +247,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "2e40f25a64df83322a7b49d0614968e76fcda715861c5a87dfa20ed88e972dc3",
-      "format": "gdscript",
-      "files": [
-        "client/tests/boot_recovery_cas_test.gd",
-        "client/tests/boot_recovery_lock_test.gd"
-      ],
-      "fragmentSHA256": "50335f5f34630c76bc0c29cae6f42e9760b3731f61bcf514734c10602efc1399",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "30586dd95979770934a89a3703f1b3e53a89b92a13ccc1a9defd45932b4beeeb",
       "format": "gdscript",
       "files": [
@@ -709,17 +698,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "9389a3563da109bcae8d427fd7ed6efe8191ec2bc9fa618099d75e6d0556c3a9",
-      "format": "gdscript",
-      "files": [
-        "client/tests/boot_recovery_cas_test.gd",
-        "client/tests/character_cas_test.gd"
-      ],
-      "fragmentSHA256": "b476b5af6ad4e5e3d86b9f886ebc9308e40b9aa78b432cec33e3fb75ba651667",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "9493d92e9aee2f95f86e97863c1b5e2a882ab52c5b0d5fa10797a0f9eda2b8cc",
       "format": "gdscript",
       "files": [
@@ -830,17 +808,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "a47d36270e11c1211cece68c2d87c999865ffbdeda4e991ef81f3e5be15f02c0",
-      "format": "gdscript",
-      "files": [
-        "client/tests/boot_recovery_cas_test.gd",
-        "client/tests/character_cas_test.gd"
-      ],
-      "fragmentSHA256": "50335f5f34630c76bc0c29cae6f42e9760b3731f61bcf514734c10602efc1399",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "a703bf3706a4b5b9bc08f1bcaadfea9d96a002b7263ee576eb7d395c0caa7a09",
       "format": "gdscript",
       "files": [
@@ -848,17 +815,6 @@
         "client/tests/equipment_visibility_test.gd"
       ],
       "fragmentSHA256": "eec8ba2de7b140310d0e93daa09c7f0ff136be32326d19fb74703d7b98dc95ba",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "aac1b5dd6d2ce29dcdc5d522f77fd8cfa6b836185281b348b77122ae2d938763",
-      "format": "gdscript",
-      "files": [
-        "client/tests/boot_recovery_lock_test.gd",
-        "client/tests/vault_lock_test.gd"
-      ],
-      "fragmentSHA256": "c6892e8ce518b1f476e4d87aba2a99a2cab52f02f6ef28498f2403b63c894000",
       "occurrences": 1,
       "cleanupIssue": 276
     },
@@ -1039,17 +995,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "c75616e66f1610b1724fe268ffc5a34387435dd2b556655dc5b7b07e7d572652",
-      "format": "gdscript",
-      "files": [
-        "client/tests/character_cas_test.gd",
-        "client/tests/vault_cas_test.gd"
-      ],
-      "fragmentSHA256": "05a81fd68a3c80d94976385546414007deb56df510f83596c314bf783d744154",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "c919635e3c92c55e3c5755a8e66ae8edfdc5dd7dc9efbc222e10dbe86e43a342",
       "format": "gdscript",
       "files": [
@@ -1112,17 +1057,6 @@
         "server/internal/nakamatrial/recovery_fence_test.go"
       ],
       "fragmentSHA256": "a58402b16d0e531abbb00628ebd76ed1512145ecbf876727c18e050b5165f50a",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "cf21056d49edfcb6f71a74533fc2702173dc78ea1a78665719199df42b7ecd5e",
-      "format": "gdscript",
-      "files": [
-        "client/tests/character_cas_test.gd",
-        "client/tests/character_refusal_test.gd"
-      ],
-      "fragmentSHA256": "7628198b67a130ef9a90627082415ec131191911653ddbd11f07a67e69935868",
       "occurrences": 1,
       "cleanupIssue": 276
     },
@@ -1475,17 +1409,6 @@
         "server/claimrpc/handler_test.go"
       ],
       "fragmentSHA256": "1bd26498323753df983c60f2ce079702afbfc4828cfd23090a30d47aea2b6eb3",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "ff3de83d0100a53182e1de448fa751308fc4a9f8f8a6e3fa662a4e1508a61198",
-      "format": "gdscript",
-      "files": [
-        "client/tests/boot_recovery_cas_test.gd",
-        "client/tests/vault_cas_test.gd"
-      ],
-      "fragmentSHA256": "50335f5f34630c76bc0c29cae6f42e9760b3731f61bcf514734c10602efc1399",
       "occurrences": 1,
       "cleanupIssue": 276
     }

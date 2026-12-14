@@ -160,12 +160,10 @@ func _assert_refused(label: String, path: String) -> void:
 
 
 func _wanderer() -> Dictionary:
-	var recipe = CharacterFactory.load_recipe("res://recipes/wanderer.json")
-	if recipe is not Dictionary:
+	var copy = PersistenceTestSupport.editable_wanderer_recipe()
+	if copy is not Dictionary:
 		_fail("wanderer preset unreadable")
 		return {}
-	var copy: Dictionary = (recipe as Dictionary).duplicate(true)
-	copy.erase("comment")
 	return copy
 
 
