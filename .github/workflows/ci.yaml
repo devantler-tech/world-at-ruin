@@ -1393,9 +1393,8 @@ jobs:
           APPLY_FIXES: none
           APPLY_FIXES_EVENT: all
           APPLY_FIXES_MODE: commit
-          # Preserve the two documented compatibility exceptions only; other
-          # unknown workflow permissions/concurrency keys remain errors.
-          ACTION_ACTIONLINT_ARGUMENTS: -ignore code-quality -ignore unexpected.key..queue..for..concurrency..section
+          # The concurrency queue exception comes from .github/actionlint.yaml.
+          ACTION_ACTIONLINT_ARGUMENTS: -ignore code-quality
 
   duplication-gate:
     name: Block new code duplication
