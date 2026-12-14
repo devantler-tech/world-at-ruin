@@ -16,7 +16,10 @@ resolve_gnu_timeout() {
 }
 if [ "${1:-}" = --cleanup-containers ]; then
   resolve_gnu_timeout
-  if [ -z "$timeout_command" ]; then echo '::error::sandbox cleanup requires GNU coreutils timeout' >&2; exit 2; fi
+  if [ -z "$timeout_command" ]; then
+    echo '::error::sandbox cleanup requires GNU coreutils timeout' >&2
+    exit 2
+  fi
   directory="${2:?private container record directory required}"
   shopt -s nullglob
   failed=0
@@ -41,14 +44,38 @@ fi
 phase="${1:?named phase required}"
 shift
 case "$phase" in
-  'runtime build/pull') seconds="${WAR_TRUSTED_BUILD_SECONDS:-900}"; maximum=900 ;;
-  'runtime image inspection') seconds="${WAR_TRUSTED_INSPECT_SECONDS:-30}"; maximum=30 ;;
-  'editor import') seconds="${WAR_TRUSTED_IMPORT_SECONDS:-600}"; maximum=600 ;;
-  'sandbox execution') seconds="${WAR_TRUSTED_PROBE_SECONDS:-180}"; maximum=180 ;;
-  'host cache guard build') seconds="${WAR_TRUSTED_BUILD_SECONDS:-900}"; maximum=900 ;;
-  'sandbox cleanup') seconds=30; maximum=30 ;;
-  'ordinary client step') seconds="${WAR_CLIENT_STEP_SECONDS:-2700}"; maximum=2700 ;;
-  *) echo '::error::unknown trusted setup phase' >&2; exit 2 ;;
+'runtime build/pull')
+  seconds="${WAR_TRUSTED_BUILD_SECONDS:-900}"
+  maximum=900
+  ;;
+'runtime image inspection')
+  seconds="${WAR_TRUSTED_INSPECT_SECONDS:-30}"
+  maximum=30
+  ;;
+'editor import')
+  seconds="${WAR_TRUSTED_IMPORT_SECONDS:-600}"
+  maximum=600
+  ;;
+'sandbox execution')
+  seconds="${WAR_TRUSTED_PROBE_SECONDS:-180}"
+  maximum=180
+  ;;
+'host cache guard build')
+  seconds="${WAR_TRUSTED_BUILD_SECONDS:-900}"
+  maximum=900
+  ;;
+'sandbox cleanup')
+  seconds=30
+  maximum=30
+  ;;
+'ordinary client step')
+  seconds="${WAR_CLIENT_STEP_SECONDS:-2700}"
+  maximum=2700
+  ;;
+*)
+  echo '::error::unknown trusted setup phase' >&2
+  exit 2
+  ;;
 esac
 grace="${WAR_TRUSTED_TERMINATION_SECONDS:-5}"
 for value in "$seconds" "$grace"; do
@@ -79,9 +106,11 @@ acknowledge_child() {
     echo '::error::phase child join is unverified; private state retained' >&2
     return 2
   fi
-  case "$verdict" in 2|137|143)
+  case "$verdict" in 2 | 137 | 143)
     echo '::error::phase child cleanup refused or supervisor exited by signal; private state retained' >&2
-    return 2;; esac
+    return 2
+    ;;
+  esac
   rm -rf "$phase_state"
 }
 # shellcheck disable=SC2329 # Invoked by the signal trap.

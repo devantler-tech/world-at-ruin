@@ -6,7 +6,7 @@ guard="$root/tools/client-proof-workflow-guard.sh"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 bash "$guard"
-yq -o=json '.' "$root/.github/workflows/ci.yaml" > "$tmp/base.json"
+yq -o=json '.' "$root/.github/workflows/ci.yaml" >"$tmp/base.json"
 if ! jq -e '
   (.jobs | has("client-smoke") | not)
   and (.jobs["ci-required-checks"] |
@@ -91,12 +91,14 @@ done
 mutation_count=0
 for mutation in "${mutations[@]}"; do
   mutation_count=$((mutation_count + 1))
-  jq "$mutation" "$tmp/base.json" > "$tmp/mutated.json"
+  jq "$mutation" "$tmp/base.json" >"$tmp/mutated.json"
   if cmp -s "$tmp/base.json" "$tmp/mutated.json"; then
-    echo "FAIL: no-op workflow mutation: $mutation" >&2; exit 1
+    echo "FAIL: no-op workflow mutation: $mutation" >&2
+    exit 1
   fi
-  if bash "$guard" "$tmp/mutated.json" > "$tmp/verdict" 2>&1; then
-    echo "FAIL: workflow guard accepted $mutation" >&2; exit 1
+  if bash "$guard" "$tmp/mutated.json" >"$tmp/verdict" 2>&1; then
+    echo "FAIL: workflow guard accepted $mutation" >&2
+    exit 1
   fi
 done
 echo "TEST PASS -- client workflow rejects $mutation_count omissions, skips, error masking and false completion"

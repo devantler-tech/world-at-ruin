@@ -70,25 +70,25 @@ for surface in workflow reference; do
     log=$'CAPTURE PASS\nBOOT_OK'
     engine_exit=0
     case $scenario in
-      missing-pass) log=BOOT_OK ;;
-      missing-boot) log='CAPTURE PASS' ;;
-      script-error) log+=$'\nSCRIPT ERROR: fixture failure' ;;
-      engine-error) engine_exit=17 ;;
-      metal-retry) log+=$'\nERROR: timeout waiting for fence' ;;
+    missing-pass) log=BOOT_OK ;;
+    missing-boot) log='CAPTURE PASS' ;;
+    script-error) log+=$'\nSCRIPT ERROR: fixture failure' ;;
+    engine-error) engine_exit=17 ;;
+    metal-retry) log+=$'\nERROR: timeout waiting for fence' ;;
     esac
     result=0
     (cd "$dir" && PATH="$work/bin:$PATH" RUNNER_TEMP="$dir/temp" \
       FIXTURE_RENDER_LOG="$log" FIXTURE_RENDER_EXIT="$engine_exit" \
       bash -e -o pipefail "$work/capture.sh") >"$dir/output" 2>&1 || result=$?
     case $scenario in
-      valid | metal-retry) [[ $result == 0 ]] || {
-        echo "FAIL: rejected $scenario" >&2
-        exit 1
-      } ;;
-      *) [[ $result != 0 ]] || {
-        echo "FAIL: accepted $scenario" >&2
-        exit 1
-      } ;;
+    valid | metal-retry) [[ $result == 0 ]] || {
+      echo "FAIL: rejected $scenario" >&2
+      exit 1
+    } ;;
+    *) [[ $result != 0 ]] || {
+      echo "FAIL: accepted $scenario" >&2
+      exit 1
+    } ;;
     esac
   done
   echo "PASS: $surface source routing and actual renderer failure guards"

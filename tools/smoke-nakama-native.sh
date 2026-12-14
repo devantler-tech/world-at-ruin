@@ -8,7 +8,7 @@ fi
 image=$1
 issued=${3:-}
 workers=${WAR_NATIVE_WORKERS-1}
-if [[ ( $workers != 1 && $workers != 4 ) || ( $workers == 4 && $issued == --spire ) ]]; then
+if [[ ($workers != 1 && $workers != 4) || ($workers == 4 && $issued == --spire) ]]; then
   echo 'native workers must be 1 or 4; issued-SPIRE requires 1' >&2
   exit 2
 fi
@@ -44,7 +44,8 @@ cleanup() {
     done
     if [[ $workers == 4 ]]; then
       if [[ -n $network_id ]]; then
-        if ! docker network rm "$network_id" >/dev/null 2>&1; then rc=1;
+        if ! docker network rm "$network_id" >/dev/null 2>&1; then
+          rc=1
         elif ! remaining=$(docker network ls --filter "id=$network_id" --format '{{.ID}}') || [[ -n $remaining ]]; then rc=1; fi
       fi
       if [[ $rc == 0 && $parallel_complete != 1 ]]; then rc=1; fi
@@ -54,7 +55,8 @@ cleanup() {
       fi
     elif ! docker network rm "$network" >/dev/null 2>&1; then rc=1; fi
     if [[ $rc == 0 ]]; then
-      if ! rm -rf "$state"; then rc=1;
+      if ! rm -rf "$state"; then
+        rc=1
       elif [[ $workers == 4 ]]; then printf 'NATIVE WORKER RECEIPT: %s\n%s\n' "$receipt" "$verdict"; fi
     fi
     exit "$rc"
@@ -127,34 +129,34 @@ if [[ $workers == 4 ]]; then
     exit "$shard_result"
   fi
 else
-# Sixteen minutes bounds all 41 mandatory scenarios, including the thirteen
-# two-target recovery cuts, fifteen complete-proof publication cuts and two
-# additional restarted 45-second expiry controls after exact zone death, plus
-# one bounded suspension/watch-loss/resumed-movement control. The nineteen
-# original-custody reader faults each start two independent refusing readers;
-# the complete arm64 suite now exceeds the former fourteen-minute budget.
-# Individual RPC, stage and process limits stay fixed;
-# the suite-level budget includes their actual native startup/cleanup work.
-profile_args=()
-if [[ $issued == --spire ]]; then
-  profile_args=(--user 0:0 --cap-add SETUID --cap-add SETGID --cap-add KILL)
-  test_args=('-test.run=^TestNativeIssued(SPIRE|OriginalClaimCustody)$' -test.timeout=6m)
-else
-  test_args=(-test.timeout=16m)
-fi
-trial_id=$(docker create --network "$network" --read-only --cap-drop ALL \
-  --security-opt no-new-privileges:true --pids-limit 256 --memory 2g --cpus 2 \
-  "${profile_args[@]}" \
-  --tmpfs /tmp:rw,nosuid,nodev,size=256m,mode=1777 \
-  --tmpfs /var/run/secrets/kubernetes.io/serviceaccount:rw,nosuid,nodev,size=1m,uid=10001,gid=10001,mode=0700 \
-  -e WAR_NATIVE_DB_PASSWORD "$image" -war-experimental -war-bundle=/out/bundle \
-  -war-postgres=postgres:5432 -war-zone=/out/zone -test.v "${test_args[@]}")
-docker start -a "$trial_id" | tee "$state/trial.log"
-exit_code=$(docker inspect --format '{{.State.ExitCode}}' "$trial_id")
-if [[ "$exit_code" != 0 ]] || ! grep -q '^PASS$' "$state/trial.log"; then
-  echo 'native Nakama acceptance did not produce a complete passing verdict' >&2
-  exit 1
-fi
+  # Sixteen minutes bounds all 41 mandatory scenarios, including the thirteen
+  # two-target recovery cuts, fifteen complete-proof publication cuts and two
+  # additional restarted 45-second expiry controls after exact zone death, plus
+  # one bounded suspension/watch-loss/resumed-movement control. The nineteen
+  # original-custody reader faults each start two independent refusing readers;
+  # the complete arm64 suite now exceeds the former fourteen-minute budget.
+  # Individual RPC, stage and process limits stay fixed;
+  # the suite-level budget includes their actual native startup/cleanup work.
+  profile_args=()
+  if [[ $issued == --spire ]]; then
+    profile_args=(--user 0:0 --cap-add SETUID --cap-add SETGID --cap-add KILL)
+    test_args=('-test.run=^TestNativeIssued(SPIRE|OriginalClaimCustody)$' -test.timeout=6m)
+  else
+    test_args=(-test.timeout=16m)
+  fi
+  trial_id=$(docker create --network "$network" --read-only --cap-drop ALL \
+    --security-opt no-new-privileges:true --pids-limit 256 --memory 2g --cpus 2 \
+    "${profile_args[@]}" \
+    --tmpfs /tmp:rw,nosuid,nodev,size=256m,mode=1777 \
+    --tmpfs /var/run/secrets/kubernetes.io/serviceaccount:rw,nosuid,nodev,size=1m,uid=10001,gid=10001,mode=0700 \
+    -e WAR_NATIVE_DB_PASSWORD "$image" -war-experimental -war-bundle=/out/bundle \
+    -war-postgres=postgres:5432 -war-zone=/out/zone -test.v "${test_args[@]}")
+  docker start -a "$trial_id" | tee "$state/trial.log"
+  exit_code=$(docker inspect --format '{{.State.ExitCode}}' "$trial_id")
+  if [[ "$exit_code" != 0 ]] || ! grep -q '^PASS$' "$state/trial.log"; then
+    echo 'native Nakama acceptance did not produce a complete passing verdict' >&2
+    exit 1
+  fi
 fi
 if [[ $issued == --spire ]]; then
   if [[ $(grep -c '^--- PASS: Test' "$state/trial.log") != 2 ]] ||

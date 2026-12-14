@@ -18,27 +18,27 @@ failures=0
 
 # Prints the verdict for one file and returns 0 only when it fits with headroom.
 check_size() {
-	local file="$1" bytes
-	if [ ! -f "$file" ] || [ -L "$file" ]; then
-		printf 'agents core size: %s is missing or not a regular file\n' "$file" >&2
-		return 2
-	fi
-	bytes="$(wc -c <"$file" | tr -d '[:space:]')"
-	if ! [[ "$bytes" =~ ^[0-9]+$ ]]; then
-		printf 'agents core size: could not measure %s\n' "$file" >&2
-		return 2
-	fi
-	if [ "$bytes" -gt "$limit" ]; then
-		printf 'agents core size: %s is %s bytes; the limit is %s (a %s-byte budget minus %s bytes of headroom). Move a section into a guide under docs/agents/ and link it from the core.\n' \
-			"$file" "$bytes" "$limit" "$budget" "$headroom" >&2
-		return 1
-	fi
-	printf 'agents core size: %s is %s bytes, %s under the %s-byte limit\n' "$file" "$bytes" "$((limit - bytes))" "$limit"
+  local file="$1" bytes
+  if [ ! -f "$file" ] || [ -L "$file" ]; then
+    printf 'agents core size: %s is missing or not a regular file\n' "$file" >&2
+    return 2
+  fi
+  bytes="$(wc -c <"$file" | tr -d '[:space:]')"
+  if ! [[ "$bytes" =~ ^[0-9]+$ ]]; then
+    printf 'agents core size: could not measure %s\n' "$file" >&2
+    return 2
+  fi
+  if [ "$bytes" -gt "$limit" ]; then
+    printf 'agents core size: %s is %s bytes; the limit is %s (a %s-byte budget minus %s bytes of headroom). Move a section into a guide under docs/agents/ and link it from the core.\n' \
+      "$file" "$bytes" "$limit" "$budget" "$headroom" >&2
+    return 1
+  fi
+  printf 'agents core size: %s is %s bytes, %s under the %s-byte limit\n' "$file" "$bytes" "$((limit - bytes))" "$limit"
 }
 
 fail() {
-	printf 'agents core size test: FAIL — %s\n' "$1" >&2
-	failures=$((failures + 1))
+  printf 'agents core size test: FAIL — %s\n' "$1" >&2
+  failures=$((failures + 1))
 }
 
 scratch="$(mktemp -d)"
@@ -70,6 +70,6 @@ check_size "$scratch/absent.md" 2>/dev/null || status=$?
 check_size "$root/AGENTS.md" || fail "AGENTS.md does not fit"
 
 if [ "$failures" -ne 0 ]; then
-	exit 1
+  exit 1
 fi
 printf 'TEST PASS — AGENTS.md fits what every agent reads, and the controls refuse an oversized core\n'

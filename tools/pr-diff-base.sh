@@ -34,29 +34,29 @@ set -euo pipefail
 # difference between diffing from the base branch and diffing from an arbitrary
 # point in someone's feature branch.
 resolve_pr_diff_base() {
-	local head_sha="${1-}"
-	local fallback="${2-}"
-	local second_parent
+  local head_sha="${1-}"
+  local fallback="${2-}"
+  local second_parent
 
-	if second_parent="$(git rev-parse --verify --quiet 'HEAD^2' 2>/dev/null)" &&
-		[ -n "$head_sha" ] &&
-		[ "$second_parent" = "$(git rev-parse --verify --quiet "$head_sha" 2>/dev/null || true)" ]; then
-		git rev-parse 'HEAD^1'
-		return 0
-	fi
+  if second_parent="$(git rev-parse --verify --quiet 'HEAD^2' 2>/dev/null)" &&
+    [ -n "$head_sha" ] &&
+    [ "$second_parent" = "$(git rev-parse --verify --quiet "$head_sha" 2>/dev/null || true)" ]; then
+    git rev-parse 'HEAD^1'
+    return 0
+  fi
 
-	# Not the merge ref — the head sha itself is checked out, or the event gave
-	# us no head to confirm against. The frozen base is still a correct starting
-	# point in that shape, because the PR's own commits are what descend from it.
-	if [ -n "$fallback" ] && git cat-file -e "$fallback" 2>/dev/null; then
-		git merge-base "$fallback" HEAD
-		return 0
-	fi
+  # Not the merge ref — the head sha itself is checked out, or the event gave
+  # us no head to confirm against. The frozen base is still a correct starting
+  # point in that shape, because the PR's own commits are what descend from it.
+  if [ -n "$fallback" ] && git cat-file -e "$fallback" 2>/dev/null; then
+    git merge-base "$fallback" HEAD
+    return 0
+  fi
 
-	return 1
+  return 1
 }
 
 # Executed rather than sourced: print the resolved base for the workflow step.
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
-	resolve_pr_diff_base "${1-}" "${2-}"
+  resolve_pr_diff_base "${1-}" "${2-}"
 fi

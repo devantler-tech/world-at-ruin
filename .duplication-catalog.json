@@ -192,17 +192,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "1676eaed3675408c717f6f63352d64c54365e76144787c1924ee9c8818c5752b",
-      "format": "bash",
-      "files": [
-        "tools/smoke-zone-container.sh",
-        "tools/smoke-zone-container.sh"
-      ],
-      "fragmentSHA256": "39c5cd5b9ec6464ad312a20de83d8414510c475d9478226873bd47474f6ec9e3",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "17e352a873457a63a162638e28b00c09aea81135917d04110d7f1866d09dcb88",
       "format": "go",
       "files": [

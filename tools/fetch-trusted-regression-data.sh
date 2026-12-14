@@ -7,8 +7,10 @@ if [ "$#" -ne 2 ] || [[ ! "$2" =~ ^[0-9a-f]{40}$ ]]; then
 fi
 target="$1"
 identity="$2"
-case "$target" in trusted|candidate) ;; *)
-  echo '::error::public data checkout target is not admitted' >&2; exit 1 ;;
+case "$target" in trusted | candidate) ;; *)
+  echo '::error::public data checkout target is not admitted' >&2
+  exit 1
+  ;;
 esac
 if [ -e "$target" ] || [ -L "$target" ]; then
   echo '::error::public data checkout refuses an existing target' >&2

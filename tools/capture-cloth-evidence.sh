@@ -9,7 +9,7 @@ if [[ $# -gt 0 ]]; then
     exit 2
   fi
   case "$1" in
-    off | on) modes=("$1") ;;
+  off | on) modes=("$1") ;;
   *)
     echo 'cloth capture: unknown mode' >&2
     exit 2
