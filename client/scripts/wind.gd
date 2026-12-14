@@ -31,9 +31,8 @@ const DIR := Vector3(1.0, 0.0, 0.35)
 ## grass and its neighbour move together while the far side of the field is
 ## doing something else.
 ##
-## Heavier things ride the same wind on their OWN wavelength (see
-## [constant HollowFog.DRIFT_WAVELENGTH]); what makes it one wind is the shared
-## [constant DIR] and the shared gust shape, not one number for every scale.
+## Hollow ash travels on the same axis at its own scale (see
+## [constant HollowFog.FIELD_WAVELENGTH]).
 const WAVELENGTH := 9.0
 
 ## The gust curve, as bias + swing. Biased so the scrub's sway is always
@@ -41,11 +40,8 @@ const WAVELENGTH := 9.0
 ## oscillation would have the field spending half its time bending into the
 ## wind.
 ##
-## The bias is what makes this curve directional, so it belongs to things that
-## are PUSHED. A quantity that merely thickens and thins around a resting value
-## (ash density) wants a symmetric swing about 1.0 instead — see
-## [method HollowFog.drift_density]. Both are still this wind, read through the
-## same phase.
+## Ash tracks the shared direction with a separate moving field whose local
+## density averages to its placed value (see [method HollowFog.field_density]).
 const GUST_BIAS := 0.62
 ## Half-amplitude of the gust curve. GUST_BIAS - GUST_SWING must stay >= 0 or a
 ## gust would invert the thing it blows on.

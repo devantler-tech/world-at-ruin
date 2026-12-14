@@ -68,7 +68,7 @@ func _ready() -> void:
 	var got_dir := "%v" % shader_dir
 
 	# 2. WAVELENGTH. Wind.WAVELENGTH is the SCRUB's scale; the ash rides the
-	# same wind on its own (HollowFog.DRIFT_WAVELENGTH). Pinned anyway, because
+	# same wind on its own (HollowFog.FIELD_WAVELENGTH). Pinned anyway, because
 	# it is a restated value like any other and the comment on Wind.WAVELENGTH
 	# tells a reader it is the shader's number.
 	var wavelength := _capture(source, "uniform\\s+float\\s+wind_wavelength\\s*=\\s*([0-9.]+)")

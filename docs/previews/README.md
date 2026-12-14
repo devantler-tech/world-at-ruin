@@ -30,7 +30,6 @@ given, saved characters must keep their shape and equipment.
 |---|---|---|---|---|
 | [Layered outfit pickers](#layered-outfit-pickers) | `WAR_LAYERED_OUTFIT_PICKERS` | [#336](https://github.com/devantler-tech/world-at-ruin/issues/336) | 2026-07-22 | — |
 | [Walk cycle](#walk-cycle) | `WAR_WALK_CYCLE` | [#405](https://github.com/devantler-tech/world-at-ruin/issues/405) | 2026-07-27 | — |
-| [Drifting ash](#drifting-ash) | `WAR_ASH_FIELD_DRIFT` | [#577](https://github.com/devantler-tech/world-at-ruin/issues/577) | 2026-07-29 | — |
 | [Run cycle](#run-cycle) | `WAR_RUN_CYCLE` | [#868](https://github.com/devantler-tech/world-at-ruin/issues/868) | 2026-09-23 | — |
 | [Regional exposed stone](#regional-exposed-stone) | `WAR_REGION_STONE` | [#1287](https://github.com/devantler-tech/world-at-ruin/issues/1287) | 2026-10-08 | 2026-11-07 |
 
@@ -82,28 +81,6 @@ instead of the standing pose sliding across the ground.
 
 **Decide:** flip on · iterate (name the gap) · remove. #868 says the walk and run may be
 retired together, provided each gait's evidence is recorded.
-
-## Drifting ash
-
-**Launch setting:** `WAR_ASH_FIELD_DRIFT=1`. **Retires through:**
-[#577](https://github.com/devantler-tech/world-at-ruin/issues/577).
-
-**What the player sees change:** the ash lying in each hollow moves and thins in patches
-with the wind, instead of the whole pool swelling as one mass.
-
-| Held still | After two seconds | After four seconds |
-|---|---|---|
-| ![Ash with the field clock held](../evidence/issue-328-ash-motion/ash-motion-control-1.png) | ![Ash field at two seconds](../evidence/issue-328-ash-motion/ash-motion-phase-04.png) | ![Ash field at four seconds](../evidence/issue-328-ash-motion/ash-motion-phase-08.png) |
-
-[All eight phases, the controls and the measurements](../evidence/issue-328-ash-motion/README.md)
-
-**Still unfinished, from #577:**
-
-> The measured field motion is quoted against the maximum same-run control-pair floor and a maintainer accepts the result against the exact named moving and still references.
-
-> The ash preserves readable terrain and silhouettes, no longer reads as one broad exposure shift, and shows no unacceptable froxel banding, temporal smearing, or supported-GPU performance regression.
-
-**Decide:** flip on · iterate (name the gap) · remove.
 
 ## Run cycle
 

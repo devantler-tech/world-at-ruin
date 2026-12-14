@@ -207,19 +207,28 @@ func _ready() -> void:
 	# reaches through build_volume() to the node main.gd actually adds.
 	for i in pools.size():
 		var vol := HollowFog.build_volume(pools[i])
-		var mat := vol.material as FogMaterial
+		var mat := vol.material as ShaderMaterial
 		var want: float = pools[i]["density"]
+		HollowFog.apply_drift(vol, 7.5)
+		var anchored := vol.position.is_equal_approx(pools[i]["pos"])
 		# The volume is ours and never enters the tree, so free it before any
 		# early return — otherwise a failing law leaks every RID it built.
 		vol.free()
-		if mat == null:
-			_fail("pool %d built a FogVolume with no FogMaterial — it contributes no density and renders nothing, so the ash is invisible" % i)
+		if mat == null or mat.shader != HollowFog.FIELD_SHADER:
+			_fail("pool %d did not use the spatial ash shader on the ordinary path" % i)
 			return
-		if not is_equal_approx(mat.density, want):
-			_fail("pool %d built at density %.4f but its placement asked for %.4f — the depth-scaled density never reaches the renderer" % [i, mat.density, want])
+		var density := float(mat.get_shader_parameter("placed_density"))
+		if not is_equal_approx(density, want):
+			_fail("pool %d built at density %.4f but its placement asked for %.4f — the depth-scaled density never reaches the renderer" % [i, density, want])
 			return
-		if mat.density <= 0.0:
-			_fail("pool %d built at density %.4f — non-positive density is invisible air" % [i, mat.density])
+		if density <= 0.0:
+			_fail("pool %d built at density %.4f — non-positive density is invisible air" % [i, density])
+			return
+		if not Vector3(mat.get_shader_parameter("wind_dir")).is_equal_approx(Wind.axis()):
+			_fail("pool %d does not follow the Reach's wind axis" % i)
+			return
+		if not anchored or not is_equal_approx(float(mat.get_shader_parameter("field_time")), 7.5):
+			_fail("pool %d moved its placement or ignored the production field clock" % i)
 			return
 
 	# 10. DEPTH READS AS DENSITY — the dev log tells the player that deeper
@@ -268,107 +277,25 @@ func _ready() -> void:
 		_fail("marker() must distinguish 'no qualifying hollow' from 'volumetrics unavailable'")
 		return
 
-	var field_material := _run_field_material_laws(pools[0])
-	if field_material != "":
-		_fail(field_material)
-		return
-
 	var spatial_field := _run_spatial_field_laws(pools[0])
 	if spatial_field != "":
 		_fail(spatial_field)
 		return
 
-	var drift := _run_drift_laws(pools)
-	if drift != "":
-		_fail(drift)
-		return
-
-	print("TEST PASS — %d ash pools, shallowest clears its surroundings by %.2f m, %.2f m below world median, %s, every built volume carries its density, deepest %.2fx denser than shallowest, drift swells +/-%.0f%% around each placed density on a %.0f s gust that stays staggered across the Reach" % [
-		pools.size(), worst_relief, drop, "4 controls held",
-		float(deep["density"]) / maxf(float(shallow["density"]), 1e-9),
-		HollowFog.DRIFT_SWING * 100.0, TAU / HollowFog.DRIFT_SPEED
-	])
+	print("TEST PASS — %d ash pools, placement and depth-scaled density hold, the spatial field rides Wind and preserves its temporal mean" % pools.size())
 	get_tree().quit(0)
 
 
-## How many samples one drift period is cut into. 64 lands within 0.12% of the
-## true extremes of a sinusoid, which is far inside every margin asserted below.
-const DRIFT_SAMPLES := 64
-const HOLLOW_FOG_API: GDScript = preload("res://scripts/hollow_fog.gd")
-
-
-## Product law 2: the unsettled intra-pool density field is default-off, and a
-## player's explicit opt-in reaches the material the renderer consumes.
-func _run_field_material_laws(placement: Dictionary) -> String:
-	const FLAG := "WAR_ASH_FIELD_DRIFT"
-	var had_flag := OS.has_environment(FLAG)
-	var previous := OS.get_environment(FLAG)
-
-	OS.unset_environment(FLAG)
-	var resting := HollowFog.build_volume(placement)
-	var resting_material := resting.material
-	resting.free()
-	if not resting_material is FogMaterial:
-		_restore_environment(FLAG, had_flag, previous)
-		return "unset %s no longer builds the settled scalar FogMaterial — the experimental field drift is not default-off" % FLAG
-
-	OS.set_environment(FLAG, "1")
-	var drifting := HollowFog.build_volume(placement)
-	var drifting_material := drifting.material
-	var field_marker := HollowFog.marker(true, true, 1)
-	HollowFog.apply_drift(drifting, placement, 7.5)
-	var field_time: Variant = (
-		(drifting_material as ShaderMaterial).get_shader_parameter("field_time")
-		if drifting_material is ShaderMaterial else null
-	)
-	drifting.free()
-	_restore_environment(FLAG, had_flag, previous)
-	if not drifting_material is ShaderMaterial:
-		return "%s=1 still builds a scalar FogMaterial — the player opted into spatial drift but the renderer received one density for the whole pool" % FLAG
-	var shader_material := drifting_material as ShaderMaterial
-	if shader_material.shader == null:
-		return "%s=1 builds a ShaderMaterial with no shader — the opted-in pool renders nothing" % FLAG
-	if not is_equal_approx(
-		float(shader_material.get_shader_parameter("placed_density")),
-		float(placement["density"])
-	):
-		return "%s=1 does not bind the placement's density into the fog shader" % FLAG
-	if not Vector3(shader_material.get_shader_parameter("wind_dir")).is_equal_approx(Wind.axis()):
-		return "%s=1 does not bind the Reach's shared Wind axis into the fog shader" % FLAG
-	if field_time == null or not is_equal_approx(float(field_time), 7.5):
-		return "%s=1 ignores the production drift clock — the spatial field cannot move independently of unrelated scene animation" % FLAG
-	if not field_marker.contains("spatial field"):
-		return "%s=1 builds the field but the boot marker does not name it — capture evidence cannot prove which ash path it photographed" % FLAG
-	return ""
-
-
-func _restore_environment(name: String, had_value: bool, value: String) -> void:
-	if had_value:
-		OS.set_environment(name, value)
-	else:
-		OS.unset_environment(name)
+## Samples across one complete primary field period.
+const FIELD_SAMPLES := 64
 
 
 ## The pure, headless statement of the GPU density field. The shader is judged
 ## in a real frame; these laws pin the behavior that cannot be read back without
 ## a rendering device.
 func _run_spatial_field_laws(placement: Dictionary) -> String:
-	if not HOLLOW_FOG_API.has_method("field_density"):
-		return "HollowFog has no field_density() — the custom material still has no testable spatial density field"
-
-	const FLAG := "WAR_ASH_FIELD_DRIFT"
-	var had_flag := OS.has_environment(FLAG)
-	var previous := OS.get_environment(FLAG)
-	OS.set_environment(FLAG, "1")
-	var volume := HollowFog.build_volume(placement)
-	var material := volume.material as ShaderMaterial
-	volume.free()
-	_restore_environment(FLAG, had_flag, previous)
-	if material == null:
-		return "the spatial-field laws cannot reach a ShaderMaterial through the opted-in production builder"
-
-	var field_speed := float(material.get_shader_parameter("field_speed"))
-	var field_wavelength := float(material.get_shader_parameter("field_wavelength"))
+	var field_speed := HollowFog.FIELD_SPEED
+	var field_wavelength := HollowFog.FIELD_WAVELENGTH
 	var field_rate := field_speed / maxf(field_wavelength, 0.001)
 	if field_rate <= 0.0:
 		return "field_rate is %.3f — a non-positive rate freezes the density field" % field_rate
@@ -385,7 +312,7 @@ func _run_spatial_field_laws(placement: Dictionary) -> String:
 	for x_step in range(-3, 4):
 		for z_step in range(-3, 4):
 			var sample := origin + Vector3(float(x_step) * 3.0, 0.0, float(z_step) * 3.0)
-			var density := float(HOLLOW_FOG_API.call("field_density", placed, sample, 4.0))
+			var density := HollowFog.field_density(placed, sample, 4.0)
 			minimum = minf(minimum, density)
 			maximum = maxf(maximum, density)
 	if maximum - minimum < placed * 0.12:
@@ -397,9 +324,9 @@ func _run_spatial_field_laws(placement: Dictionary) -> String:
 	# sample to the translated point at the later time. Wrong direction,
 	# missing time, or a per-pool clock breaks this equality.
 	var dt := 3.25
-	var earlier := float(HOLLOW_FOG_API.call("field_density", placed, origin, 2.0))
+	var earlier := HollowFog.field_density(placed, origin, 2.0)
 	var later_pos := origin + Wind.axis() * field_speed * dt
-	var later := float(HOLLOW_FOG_API.call("field_density", placed, later_pos, 2.0 + dt))
+	var later := HollowFog.field_density(placed, later_pos, 2.0 + dt)
 	if absf(later - earlier) > placed * 0.0001:
 		return "the density field does not translate on Wind (%.6f became %.6f after moving %.2f m downwind)" % [
 			earlier, later, field_speed * dt
@@ -409,10 +336,10 @@ func _run_spatial_field_laws(placement: Dictionary) -> String:
 	# the temporal mean at a fixed point is the placement's tuned density.
 	var period := TAU / field_rate
 	var sum_density := 0.0
-	for i in DRIFT_SAMPLES:
-		var time := period * float(i) / float(DRIFT_SAMPLES)
-		sum_density += float(HOLLOW_FOG_API.call("field_density", placed, origin, time))
-	var mean_density := sum_density / float(DRIFT_SAMPLES)
+	for i in FIELD_SAMPLES:
+		var time := period * float(i) / float(FIELD_SAMPLES)
+		sum_density += HollowFog.field_density(placed, origin, time)
+	var mean_density := sum_density / float(FIELD_SAMPLES)
 	if absf(mean_density - placed) > placed * 0.01:
 		return "spatial drift averages %.4f at a pool placed at %.4f — the field moved the resting density that #211 tuned" % [
 			mean_density, placed
@@ -420,148 +347,7 @@ func _run_spatial_field_laws(placement: Dictionary) -> String:
 	return ""
 
 
-## The drift laws (#233), or "" if they all hold.
-##
-## Everything here is a pure function of position and time, so these run with no
-## GPU and no rendering — which is the point: a FogVolume contributes no
-## readable pixels headless, so the shape of the swell is only ever verifiable
-## as arithmetic. What a frame can show (does it READ as weather) is a judgement
-## made on captures and recorded on the PR; what a test can prove is that the
-## swell exists, has the intended size and mean, varies with position, and never
-## moves the pool.
-func _run_drift_laws(pools: Array[Dictionary]) -> String:
-	# D0. NON-VACUITY FLOOR — before asserting the drift has the right SHAPE,
-	# assert there is a drift at all. Every law below is derived from the
-	# constants, so all of them would pass trivially if the constants were zero:
-	# a zero swing has a zero mean, stays in lockstep with itself, and matches
-	# its own derived amplitude exactly. This floor is what stops "the ash
-	# drifts" from being provable by a build in which it does not.
-	if HollowFog.DRIFT_SWING < 0.05:
-		return "DRIFT_SWING is %.3f — below 0.05 the density swell is not visible, and every derived law below would pass on a build with no drift" % HollowFog.DRIFT_SWING
-	if HollowFog.DRIFT_SPEED <= 0.0:
-		return "DRIFT_SPEED is %.3f — a non-positive speed freezes the phase, so nothing ever moves" % HollowFog.DRIFT_SPEED
-
-	var period := TAU / HollowFog.DRIFT_SPEED
-	var probe: Vector3 = pools[0]["pos"]
-	var placed: float = pools[0]["density"]
-
-	# D1. THE PLACEMENT IS THE RESTING STATE — drift has zero mean.
-	#
-	# Load-bearing well beyond tidiness: the world golden, the headless
-	# placement record and #211's density tuning all describe the pool AT ITS
-	# PLACEMENT. A drift with a biased mean would silently move the shipped
-	# world off the values every one of those pinned, and nothing else here
-	# would notice. Sampled over exactly one period, endpoint excluded, so a
-	# sinusoid's mean is zero to float precision.
-	var sum_density := 0.0
-	for i in DRIFT_SAMPLES:
-		var t := period * float(i) / float(DRIFT_SAMPLES)
-		sum_density += HollowFog.drift_density(placed, probe, t)
-	var mean_density := sum_density / float(DRIFT_SAMPLES)
-	if absf(mean_density - placed) > placed * 0.01:
-		return "mean drifted density is %.4f but the pool was placed at %.4f — drift must modulate around the placement, not shift it, or the tuned density is never what ships" % [mean_density, placed]
-
-	# D2. THE SWELL AND THE TRAVEL HAVE THE INTENDED SIZE.
-	#
-	# Derived from the constants rather than hard-coded, so a deliberate retune
-	# does not need this test rewritten — while D0 above keeps that derivation
-	# from collapsing to a tautology.
-	var min_density := INF
-	var max_density := -INF
-	for i in DRIFT_SAMPLES:
-		var t := period * float(i) / float(DRIFT_SAMPLES)
-		var d := HollowFog.drift_density(placed, probe, t)
-		min_density = minf(min_density, d)
-		max_density = maxf(max_density, d)
-	var want_swing := placed * HollowFog.DRIFT_SWING
-	if absf((max_density - placed) - want_swing) > want_swing * 0.05:
-		return "density peaks %.4f above the placed %.4f, but DRIFT_SWING asks for %.4f — the swell is not the size the constant claims" % [max_density - placed, placed, want_swing]
-	if absf((placed - min_density) - want_swing) > want_swing * 0.05:
-		return "density troughs %.4f below the placed %.4f, but DRIFT_SWING asks for %.4f — the swell is asymmetric" % [placed - min_density, placed, want_swing]
-	if min_density <= 0.0:
-		return "density reaches %.4f — a pool that thins to nothing blinks out instead of breathing" % min_density
-	# D3. ONE GUST CROSSING THE REACH, not every pool pulsing as one.
-	#
-	# This is the difference between weather and a global animation. Pools at
-	# different places along the wind must be at different phases, or the whole
-	# world thickens and thins in lockstep — which reads as a screen effect
-	# rather than as air.
-	#
-	# Only pools genuinely separated ALONG the wind can be staggered — two
-	# sitting side by side across it are at the same phase by definition, and
-	# reading that as lockstep would be this test failing for the wrong reason.
-	# So eligibility is tracked separately from the verdict: a terrain that
-	# offers no along-wind pair leaves this law unproven rather than failed.
-	var eligible := 0
-	var staggered := false
-	for i in pools.size():
-		for j in range(i + 1, pools.size()):
-			var a: Vector3 = pools[i]["pos"]
-			var b: Vector3 = pools[j]["pos"]
-			if absf((a - b).dot(Wind.axis())) < 1.0:
-				continue
-			eligible += 1
-			# Compared as a FRACTION of each pool's own placed density: two
-			# hollows of different depth carry different densities, so an
-			# absolute difference would report a stagger that is really just
-			# the depth gradient of law 10.
-			for s in DRIFT_SAMPLES:
-				var t := period * float(s) / float(DRIFT_SAMPLES)
-				var fa := HollowFog.drift_density(1.0, a, t)
-				var fb := HollowFog.drift_density(1.0, b, t)
-				if absf(fa - fb) > HollowFog.DRIFT_SWING * 0.05:
-					staggered = true
-					break
-			if staggered:
-				break
-		if staggered:
-			break
-	if eligible > 0 and not staggered:
-		return "%d pool pairs are separated along the wind, yet every pool swells in lockstep — the phase does not vary with position, so this reads as one global pulse rather than a gust crossing the Reach" % eligible
-
-	# D4. THE POOL DOES NOT MOVE.
-	#
-	# Asserted as a LAW rather than left implicit, because the first build of
-	# #233 did translate the volume and the translation measured as invisible
-	# (mean |dRGB| 0.0012 against a noise floor of 0.0115). Removing it is only
-	# durable if something notices when it comes back: a reintroduced offset
-	# would silently put the pool somewhere the world golden and the headless
-	# placement record both say it is not.
-	var still := HollowFog.build_volume(pools[0])
-	var placed_pos: Vector3 = pools[0]["pos"]
-	for i in DRIFT_SAMPLES:
-		var t := period * float(i) / float(DRIFT_SAMPLES)
-		HollowFog.apply_drift(still, pools[0], t)
-		if still.position.distance_to(placed_pos) > 1e-6:
-			var slipped := still.position.distance_to(placed_pos)
-			still.free()
-			return "apply_drift moved the volume %.4f m off its placement — drift is density only, and a moving pool no longer sits where the golden and the placement record say it does" % slipped
-
-	# D5. THE SWELL REACHES THE NODE.
-	#
-	# The mirror of law 9, and for the same reason: every law above reasons
-	# about pure functions, and all of them stay green if apply_drift() computes
-	# the right number and assigns it nowhere. That is a silent no-op — the
-	# exact failure mode #211 shipped when build_volume() configured a
-	# FogMaterial it never attached, leaving the whole feature invisible while
-	# its tests passed.
-	var at_rest_density: float = pools[0]["density"]
-	# A quarter period past the placement's own phase zero is where sin() is
-	# furthest from zero, so this is the sample most likely to differ. Picking
-	# it deliberately rather than trusting an arbitrary t is the #243 lesson:
-	# a periodic signal sampled at its zero-crossings proves nothing.
-	var peak_t := (probe.dot(Wind.axis()) / HollowFog.DRIFT_WAVELENGTH + PI / 2.0) / HollowFog.DRIFT_SPEED
-	HollowFog.apply_drift(still, pools[0], peak_t)
-	var redensified := absf((still.material as FogMaterial).density - at_rest_density)
-	var want_density_delta: float = placed * HollowFog.DRIFT_SWING
-	still.free()
-	if redensified < want_density_delta * 0.95:
-		return "apply_drift changed the built volume's density by %.4f at its phase peak, short of the %.4f DRIFT_SWING asks for — the computed density is not reaching the material" % [redensified, want_density_delta]
-	return ""
-
-
-## Synthetic terrains with a known right answer. Each isolates ONE claim, so a
-## failure names which discrimination the placer lost.
+## Test the placement logic on terrains with known relief.
 func _run_controls() -> String:
 	# FLAT — nothing is below its surroundings anywhere, so nothing is a
 	# hollow. A placer that simply seeds pools on a lattice fails here.

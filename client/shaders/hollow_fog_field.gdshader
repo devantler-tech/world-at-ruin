@@ -22,11 +22,11 @@ void fog() {
 		+ 0.12 * cos(2.0 * wind_phase + WORLD_POSITION.y / 1.4 + 0.7)
 	);
 
-	// Match the settled FogMaterial's soft ellipsoid rim and floor-heavy
-	// settling while multiplying only the travelling part around a mean of 1.
+	// Most ash travels close to the floor. Thin it below eye height so the
+	// moving pockets leave terrain and silhouettes legible from inside a pool.
 	vec3 centred = UVW * 2.0 - 1.0;
 	float rim = 1.0 - smoothstep(0.58, 1.0, length(centred));
-	float settling = mix(1.0, 0.62, smoothstep(0.0, 1.0, UVW.y));
+	float settling = mix(1.0, 0.025, smoothstep(0.04, 0.30, UVW.y));
 
 	ALBEDO = ash_albedo;
 	DENSITY = placed_density * (1.0 + field_swing * pattern) * rim * settling;

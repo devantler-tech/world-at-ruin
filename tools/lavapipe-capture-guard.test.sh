@@ -24,7 +24,7 @@ make_valid_fixture() {
 Godot Engine v4.7.2.stable.official
 Vulkan 1.4.318 - Forward+ - Using Device #0: Unknown - llvmpipe (LLVM 20.1.2, 256 bits)
 VOLUMETRICS on — R32_Uint atomic storage image supported
-HOLLOW FOG on — 3 ash pools with whole-pool density swell
+HOLLOW FOG on — 3 ash pools with spatial field drift
 BOOT_OK vdev
 CAPTURE PASS — 5 vantages written
 EOF

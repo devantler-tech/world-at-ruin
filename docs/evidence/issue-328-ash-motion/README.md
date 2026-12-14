@@ -1,5 +1,8 @@
 # Ash moves inside the hollows (#328)
 
+This page records the original preview. The [standard ash evidence](../issue-577-ash-standard/README.md)
+shows the current launch and how to reproduce it.
+
 Raw, ungraded 1600×900 evidence for the default-off spatial ash field. Every
 frame boots the shipped main scene on Godot 4.7.1, Metal Forward+, Apple M2 Pro,
 with `WAR_ASH_FIELD_DRIFT=1`, redirected player-state seams, `VOLUMETRICS on`,
@@ -48,7 +51,7 @@ layered mist preserves foreground silhouettes and terrain depth.
 
 The field motion is real and clears its same-run floor, but the remaining gap is
 plain: World at Ruin still reads as a broad warm veil rather than clear layered
-gaps and fine billows. The feature therefore stays default-off.
+gaps and fine billows. The feature stayed default-off at this stage.
 [Issue #577](https://github.com/devantler-tech/world-at-ruin/issues/577)
 owns the player judgement, performance evidence, and same-change retirement of
 the flag and settled alternate path.
@@ -62,17 +65,3 @@ advection. Its concrete expression is independent: four analytic world-space
 harmonics, the existing Reach `Wind`, and World at Ruin pool geometry, density,
 floor bias, rim and ash colour. Fatekeeper geometry, assets, palette, particle
 silhouettes, composition and timing are excluded.
-
-## Regenerate
-
-Run the windowed `ash_motion` scenario with all player-state seams redirected:
-
-```sh
-WAR_ASH_FIELD_DRIFT=1 \
-WAR_SCENARIO=ash_motion \
-WAR_SHOT_DIR=/tmp/ash-motion \
-WAR_SAVE_PATH=/tmp/ash-motion-character.json \
-WAR_VAULT_PATH=/tmp/ash-motion-vault.json \
-WAR_BOOT_RECOVERY_PATH=/tmp/ash-motion-recovery.json \
-godot --path client --resolution 1600x900 res://tools/frame_capture.tscn
-```
