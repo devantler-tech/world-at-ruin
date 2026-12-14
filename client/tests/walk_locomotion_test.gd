@@ -2,36 +2,32 @@ extends Node
 ## Regression test for the grounded locomotion slices (#402 walk, #481 run;
 ## both part of #224).
 ##
-## The player already moves through the world, but the recipe-built skeleton
-## stays in its standing pose. This test exercises the real Player ->
-## CharacterFactory wiring and holds both authored gaits:
+## This test exercises the real Player and recipe-built skeleton and holds both
+## authored gaits:
 ##
-##  1. DEFAULT-OFF — ordinary movement does not touch the shipped pose; each gait
-##     answers to its OWN opt-in, so a walk tester is never enrolled in the run.
-##  2. OPT-IN — grounded non-sprint travel drives opposing legs, counter-swung
+##  WALK — grounded non-sprint travel drives opposing legs, counter-swung
 ##     arms, and a flexed knee.
-##  3. DISTANCE-DRIVEN — equal travelled distances land on the same pose even
+##  DISTANCE-DRIVEN — equal travelled distances land on the same pose even
 ##     when speed and delta differ.
-##  4. HONEST STATES — stop restores the standing pose; an airborne tick
+##  HONEST STATES — stop restores the standing pose; an airborne tick
 ##     selects the permanent jump arc rather than reusing a grounded gait.
-##  5. SPRINT RUNS — sprinting poses the run rather than restoring rest, and the
+##  SPRINT RUNS — sprinting poses the run rather than restoring rest, and the
 ##     run is AUTHORED rather than the walk scaled up.
-##  6. GAIT CHANGES BLEND — pressing and releasing sprint while moving keeps
+##  GAIT CHANGES BLEND — pressing and releasing sprint while moving keeps
 ##     every driven channel continuous, then reaches the unchanged target gait.
-##  7. SEAMLESS + DETERMINISTIC — phase 0 and TAU agree, and identical travel
+##  AIRBORNE TRANSITIONS — takeoff and landing blend into the next motion.
+##  SEAMLESS + DETERMINISTIC — phase 0 and TAU agree, and identical travel
 ##     produces byte-equivalent bone rotations on separate player bodies.
-##  8. INVALID RIGS FAIL CLOSED — a missing driven bone disarms the whole
+##  INVALID RIGS FAIL CLOSED — a missing driven bone disarms the whole
 ##     skeleton before the permanent airborne path can pose an invalid index.
 ##
 ## Each assertion names a real break: deleting the Player hook, inverting a
 ## limb, driving from render time, leaving a gait pose stuck at rest, reaching
-## for the walk when the run is wanted, quietly redefining the run as the walk
-## times a constant, or silently enrolling players with the flag unset.
+## for the walk when the run is wanted, or redefining the run as the walk
+## times a constant.
 ##
 ## Run: godot --headless --path client res://tests/walk_locomotion_test.tscn
 
-const FLAG := "WAR_WALK_CYCLE"
-const RUN_FLAG := "WAR_RUN_CYCLE"
 const RECIPE_PATH := "res://recipes/wanderer.json"
 const DRIVEN_BONES := [
 	"thigh_l", "thigh_r",
@@ -68,25 +64,19 @@ const SETTLE_DELTA := 0.02
 ## at the tie where float dust decides.
 const MAX_RUN_PHASE_SHARE := 0.85
 
-var _flag_state: Dictionary = {}
 var _recipe: Dictionary = {}
 
 
 func _ready() -> void:
-	_flag_state = TestEnvironment.snapshot([FLAG, RUN_FLAG])
-	var fixture := LocomotionTestSupport.recipe_fixture(RECIPE_PATH)
-	if not fixture["problem"].is_empty():
-		_fail(fixture["problem"])
+	_recipe = LocomotionTestSupport.require_recipe(RECIPE_PATH, _fail)
+	if _recipe.is_empty():
 		return
-	_recipe = fixture["recipe"]
 
-	if not _check_default_off():
-		return
 	if not _check_invalid_rig_disarms_airborne():
 		return
 	if not await _check_real_player_hook():
 		return
-	if not _check_opt_in_gait():
+	if not _check_authored_walk():
 		return
 	if not _check_distance_drives_phase():
 		return
@@ -94,9 +84,9 @@ func _ready() -> void:
 		return
 	if not _check_sprint_runs():
 		return
-	if not _check_gaits_are_independently_opt_in():
-		return
 	if not _check_gait_switch_blends():
+		return
+	if not _check_airborne_edges_blend():
 		return
 	if not _check_run_is_authored_not_scaled():
 		return
@@ -105,26 +95,8 @@ func _ready() -> void:
 	if not _check_seamless_and_deterministic():
 		return
 
-	_restore_flag()
-	print("TEST PASS — grounded locomotion is default-off, distance-driven and deterministic; walk and run are authored, gait changes blend continuously, stop restores rest, and air selects the jump arc")
+	print("TEST PASS — grounded locomotion is distance-driven and deterministic; walk and run are authored, gait changes blend continuously, stop restores rest, and air selects the jump arc")
 	get_tree().quit(0)
-
-
-## 1. Removing the flag gate makes this fail: a plain shipped boot would move
-## limb poses after one walk update.
-func _check_default_off() -> bool:
-	var subject := _player_with_flag("")
-	if subject.is_empty():
-		return false
-	var player: Player = subject["player"]
-	var skeleton: Skeleton3D = subject["skeleton"]
-	var animator: Node = subject["animator"]
-	var before := _snapshot(skeleton)
-	animator.call("advance_motion", Player.WALK_SPEED, true, false, 0.25)
-	var after := _snapshot(skeleton)
-	player.free()
-	return _same_pose(before, after,
-		"flag unset: ordinary movement changed the shipped skeleton pose")
 
 
 ## The permanent jump no longer has a feature gate that happened to suppress
@@ -161,7 +133,7 @@ func _check_real_player_hook() -> bool:
 	floor.add_child(floor_shape)
 	add_child(floor)
 
-	var subject := _player_with_flag("1")
+	var subject := _player_subject()
 	if subject.is_empty():
 		floor.free()
 		return false
@@ -193,8 +165,8 @@ func _check_real_player_hook() -> bool:
 
 ## 3. Deleting any gait channel, making both sides swing together, or letting
 ## the arms follow rather than counter the legs makes this fail.
-func _check_opt_in_gait() -> bool:
-	var subject := _player_with_flag("1")
+func _check_authored_walk() -> bool:
+	var subject := _player_subject()
 	if subject.is_empty():
 		return false
 	var player: Player = subject["player"]
@@ -230,8 +202,8 @@ func _check_opt_in_gait() -> bool:
 ## 4. Changing the driver from speed * delta to elapsed/render time makes these
 ## equal-distance paths disagree.
 func _check_distance_drives_phase() -> bool:
-	var slow := _player_with_flag("1")
-	var fast := _player_with_flag("1")
+	var slow := _player_subject()
+	var fast := _player_subject()
 	if slow.is_empty() or fast.is_empty():
 		_free_subject(slow)
 		_free_subject(fast)
@@ -253,7 +225,7 @@ func _check_distance_drives_phase() -> bool:
 ##
 ## Sprint is deliberately not in this check (#481): it selects the run.
 func _check_stop_restores_and_air_selects_jump() -> bool:
-	var subject := _player_with_flag("1")
+	var subject := _player_subject()
 	if subject.is_empty():
 		return false
 	var skeleton: Skeleton3D = subject["skeleton"]
@@ -267,7 +239,12 @@ func _check_stop_restores_and_air_selects_jump() -> bool:
 		_free_subject(subject)
 		return _fail("enabled grounded walk produced no pose change")
 	var walk_pose := _snapshot(skeleton)
-	animator.call("advance_motion", 0.0, true, false, 0.1)
+	animator.call("advance_motion", 0.0, true, false, 1.0 / 60.0)
+	if _max_pose_delta_deg(walk_pose, _snapshot(skeleton)) > 16.0:
+		_free_subject(subject)
+		return _fail("stopping stepped straight from the walk pose toward rest")
+	for _tick in SETTLE_STEPS:
+		animator.call("advance_motion", 0.0, true, false, SETTLE_DELTA)
 	if not _same_pose(rest, _snapshot(skeleton), "stopping left a walk pose stuck on the body"):
 		_free_subject(subject)
 		return false
@@ -294,7 +271,7 @@ func _check_stop_restores_and_air_selects_jump() -> bool:
 ## 6. Restoring the old `or sprinting` suppression, or dropping the run gait,
 ## puts the fastest state the wanderer has back on the standing pose.
 func _check_sprint_runs() -> bool:
-	var subject := _player_with_flag("1")
+	var subject := _player_subject()
 	if subject.is_empty():
 		return false
 	var skeleton: Skeleton3D = subject["skeleton"]
@@ -326,55 +303,11 @@ func _check_sprint_runs() -> bool:
 	return true
 
 
-## 6b. Collapsing the two opt-ins back into one flag makes this fail.
-##
-## Product law 2: a player who set `WAR_WALK_CYCLE` consented to the WALK
-## experiment. If the run rode that same flag, updating would silently enrol
-## every existing walk tester into an unfinished run. So each gait is checked
-## against its own flag, in both directions — walk-only must still reset on
-## sprint exactly as it did before the run existed, and run-only must pose the
-## run while leaving ordinary walking at rest.
-func _check_gaits_are_independently_opt_in() -> bool:
-	var walk_only := _player_with_flags("1", "")
-	if walk_only.is_empty():
-		return false
-	var wsk: Skeleton3D = walk_only["skeleton"]
-	var wan: Node = walk_only["animator"]
-	var wrest := _snapshot(wsk)
-	wan.call("advance_motion", Player.SPRINT_SPEED, true, true, 0.1)
-	var sprint_posed_without_optin := not _same_pose(wrest, _snapshot(wsk), "")
-	wan.call("advance_motion", Player.WALK_SPEED, true, false, 0.1)
-	var walk_posed := not _same_pose(wrest, _snapshot(wsk), "")
-	_free_subject(walk_only)
-	if sprint_posed_without_optin:
-		return _fail("WAR_WALK_CYCLE alone drove the run — a walk tester was enrolled into it silently")
-	if not walk_posed:
-		return _fail("WAR_WALK_CYCLE alone no longer drives the walk — the existing opt-in regressed")
-
-	var run_only := _player_with_flags("", "1")
-	if run_only.is_empty():
-		return false
-	var rsk: Skeleton3D = run_only["skeleton"]
-	var ran: Node = run_only["animator"]
-	var rrest := _snapshot(rsk)
-	ran.call("advance_motion", Player.SPRINT_SPEED, true, true, 0.1)
-	var run_posed := not _same_pose(rrest, _snapshot(rsk), "")
-	ran.call("advance_motion", 0.0, true, false, 0.1)
-	ran.call("advance_motion", Player.WALK_SPEED, true, false, 0.1)
-	var walk_posed_without_optin := not _same_pose(rrest, _snapshot(rsk), "")
-	_free_subject(run_only)
-	if not run_posed:
-		return _fail("WAR_RUN_CYCLE alone did not drive the run — the run has no opt-in of its own")
-	if walk_posed_without_optin:
-		return _fail("WAR_RUN_CYCLE alone drove the walk — the flags are not independent")
-	return true
-
-
 ## 7. Restoring the direct `sprinting ? run : walk` pose selection makes this
 ## fail on both input edges. The test drives the real bound skeleton: pure-angle
 ## arithmetic cannot prove that the runtime applied the blended pose.
 func _check_gait_switch_blends() -> bool:
-	var subject := _player_with_flag("1")
+	var subject := _player_subject()
 	if subject.is_empty():
 		return false
 	var skeleton: Skeleton3D = subject["skeleton"]
@@ -416,6 +349,48 @@ func _check_gait_switch_blends() -> bool:
 	_free_subject(subject)
 	if maxf(absf(walk_offsets["lowerarm_l"]), absf(walk_offsets["lowerarm_r"])) > POSE_EPSILON:
 		return _fail("the gait blend never converged to the walk's straight elbows")
+	return true
+
+
+## The first tick on either side of the floor cannot jump straight from a
+## moving gait into the jump arc or back. Try different approach phases on
+## the real recipe skeleton, then verify the blend reaches the authored gait.
+func _check_airborne_edges_blend() -> bool:
+	var delta := 1.0 / 60.0
+	var edge_limit_deg := 16.0
+	for running: bool in [false, true]:
+		var speed := Player.SPRINT_SPEED if running else Player.WALK_SPEED
+		var peak_takeoff := 0.0
+		var peak_landing := 0.0
+		for approach_ticks: int in [12, 16, 20, 24, 28]:
+			var subject := _player_subject()
+			if subject.is_empty():
+				return false
+			var skeleton: Skeleton3D = subject["skeleton"]
+			var animator: WalkLocomotion = subject["animator"]
+			for _tick in approach_ticks:
+				animator.advance_motion(speed, true, running, delta)
+			var before_takeoff := _snapshot(skeleton)
+			animator.advance_motion(speed, false, running, delta, Player.JUMP_VELOCITY)
+			peak_takeoff = maxf(peak_takeoff, _max_pose_delta_deg(before_takeoff, _snapshot(skeleton)))
+			for tick in range(1, 49):
+				var vertical := lerpf(Player.JUMP_VELOCITY, -Player.JUMP_VELOCITY, float(tick) / 48.0)
+				animator.advance_motion(speed, false, running, delta, vertical)
+			var before_landing := _snapshot(skeleton)
+			animator.advance_motion(speed, true, running, delta)
+			peak_landing = maxf(peak_landing, _max_pose_delta_deg(before_landing, _snapshot(skeleton)))
+			for _tick in SETTLE_STEPS:
+				animator.advance_motion(speed, true, running, delta)
+			var settled := _snapshot(skeleton)
+			animator.apply_phase(animator.get("_phase"), running)
+			var converged := _same_pose(settled, _snapshot(skeleton), "landing blend did not reach the authored gait")
+			_free_subject(subject)
+			if not converged:
+				return false
+		var gait := "run" if running else "walk"
+		print("AIR EDGE %s: takeoff %.2f deg, landing %.2f deg" % [gait, peak_takeoff, peak_landing])
+		if maxf(peak_takeoff, peak_landing) > edge_limit_deg:
+			return _fail("%s stepped a driven bone by more than %.1f deg at the air edge" % [gait, edge_limit_deg])
 	return true
 
 
@@ -479,8 +454,8 @@ func _check_run_is_authored_not_scaled() -> bool:
 ## 9. Shortening the run's stride to the walk's turns sprint speed into a
 ## blur of steps rather than longer ground-covering strides.
 func _check_run_stride_is_longer() -> bool:
-	var walking := _player_with_flag("1")
-	var running := _player_with_flag("1")
+	var walking := _player_subject()
+	var running := _player_subject()
 	if walking.is_empty() or running.is_empty():
 		_free_subject(walking)
 		_free_subject(running)
@@ -510,8 +485,8 @@ func _check_run_stride_is_longer() -> bool:
 ## 10. A phase seam or non-deterministic clock/counter makes these literal
 ## comparisons disagree.
 func _check_seamless_and_deterministic() -> bool:
-	var a := _player_with_flag("1")
-	var b := _player_with_flag("1")
+	var a := _player_subject()
+	var b := _player_subject()
 	if a.is_empty() or b.is_empty():
 		_free_subject(a)
 		_free_subject(b)
@@ -537,19 +512,7 @@ func _check_seamless_and_deterministic() -> bool:
 	return deterministic
 
 
-## Both gaits opted in (or both out) — what most laws below want, since they
-## exercise one gait at a time and care only that it is enabled.
-func _player_with_flag(value: String) -> Dictionary:
-	return _player_with_flags(value, value)
-
-
-## Independent opt-in, for the laws that are ABOUT the flags.
-func _player_with_flags(walk_value: String, run_value: String) -> Dictionary:
-	for pair: Array in [[FLAG, walk_value], [RUN_FLAG, run_value]]:
-		if (pair[1] as String).is_empty():
-			OS.unset_environment(pair[0] as String)
-		else:
-			OS.set_environment(pair[0] as String, pair[1] as String)
+func _player_subject() -> Dictionary:
 	var subject := LocomotionTestSupport.build_subject(self, _recipe, DRIVEN_BONES, "walk")
 	if not String(subject["problem"]).is_empty():
 		_fail(subject["problem"])
@@ -602,12 +565,9 @@ func _free_subject(subject: Dictionary) -> void:
 		(subject["player"] as Player).free()
 
 
-func _restore_flag() -> void:
-	TestEnvironment.restore(_flag_state)
 func _fail(message: String) -> bool:
 	Input.action_release("move_forward")
 	Input.action_release("sprint")
-	_restore_flag()
 	print("TEST FAIL — " + message)
 	push_error("walk_locomotion_test: " + message)
 	get_tree().quit(1)

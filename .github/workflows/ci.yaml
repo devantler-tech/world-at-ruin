@@ -2500,7 +2500,7 @@ jobs:
           fi
         shell: bash
       - if: matrix.group == 'activity'
-        name: Capture the opt-in grounded walk
+        name: Capture the default grounded walk
         run: |
           set -o pipefail
           mkdir -p "${RUNNER_TEMP}/shots/walk"
@@ -2509,7 +2509,6 @@ jobs:
             exit 1
           fi
           WAR_SCENARIO=walk \
-          WAR_WALK_CYCLE=1 \
           WAR_SHOT_DIR="${RUNNER_TEMP}/shots/walk" \
           WAR_SAVE_PATH="${RUNNER_TEMP}/walk_save.json" \
           WAR_VAULT_PATH="${RUNNER_TEMP}/walk_save_vault.json" \
@@ -2525,7 +2524,7 @@ jobs:
           fi
         shell: bash
       - if: matrix.group == 'activity'
-        name: Capture the opt-in grounded run
+        name: Capture the default grounded run
         run: |
           set -o pipefail
           mkdir -p "${RUNNER_TEMP}/shots/run"
@@ -2534,7 +2533,6 @@ jobs:
             exit 1
           fi
           WAR_SCENARIO=run \
-          WAR_RUN_CYCLE=1 \
           WAR_SHOT_DIR="${RUNNER_TEMP}/shots/run" \
           WAR_SAVE_PATH="${RUNNER_TEMP}/run_save.json" \
           WAR_VAULT_PATH="${RUNNER_TEMP}/run_save_vault.json" \
@@ -2579,8 +2577,6 @@ jobs:
             exit 1
           fi
           WAR_SCENARIO=gait_transition \
-          WAR_WALK_CYCLE=1 \
-          WAR_RUN_CYCLE=1 \
           WAR_SHOT_DIR="${RUNNER_TEMP}/shots/gait-transition" \
           WAR_SAVE_PATH="${RUNNER_TEMP}/gait_transition_save.json" \
           WAR_VAULT_PATH="${RUNNER_TEMP}/gait_transition_vault.json" \
@@ -2619,8 +2615,6 @@ jobs:
             exit 1
           fi
           WAR_SCENARIO=gait_drive \
-          WAR_WALK_CYCLE=1 \
-          WAR_RUN_CYCLE=1 \
           WAR_SHOT_DIR="${RUNNER_TEMP}/shots/gait-drive" \
           WAR_SAVE_PATH="${RUNNER_TEMP}/gait_drive_save.json" \
           WAR_VAULT_PATH="${RUNNER_TEMP}/gait_drive_vault.json" \

@@ -1226,17 +1226,6 @@
       "reason": "Frozen version-4 save-reader reference; changing it would erase the historical compatibility oracle."
     },
     {
-      "identitySHA256": "cc6ad8b23b19c678abc105fd45dec4d5572bc3c655746b718344874c7701a306",
-      "format": "gdscript",
-      "files": [
-        "client/tests/planted_feet_test.gd",
-        "client/tests/walk_locomotion_test.gd"
-      ],
-      "fragmentSHA256": "58d400cab6e9d7d45e1cd05bb5dcc0b87cce530c266f800544a4ad979c493769",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "cda92f11f5af739b53ea7bca8aad64cff977c407b1cae0411288a9744d0d0f14",
       "format": "go",
       "files": [
