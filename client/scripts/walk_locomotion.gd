@@ -59,10 +59,10 @@ extends Node
 ## flat-plane one; mid-stride, the feet ease between the two over
 ## [constant GROUND_BLEND_SECONDS] instead of jumping.
 ##
-## Standing still under either gait opt-in plants the same way (#1638): each
+## Standing still plants the same way (#1638): each
 ## ankle rests its standing height above the ground under it and the pelvis
 ## drops by the deeper foot's offset. On flat or unsampled ground the standing
-## pose is the rest pose exactly, and with no gait opted in it is never touched.
+## pose settles into the rest pose exactly.
 ##
 ## ## Speed comes from stride length, not cadence
 ##
@@ -75,32 +75,21 @@ extends Node
 ## ## What this still does not author
 ##
 ## The airborne slice is the ordinary jump: takeoff, apex, and descent follow
-## the controller's actual vertical velocity. Landing still resets directly to
-## the grounded state, with no anticipation, impact, directional lean or turn
-## cue. Walk and run crossfade while both gait previews are opted in; stop,
-## ground/air and jump transitions remain unauthored. There is also no vertical
+## the controller's actual vertical velocity. The displayed pose eases between
+## standing, travel and air. There is no separate anticipation, impact,
+## directional lean or turn cue. There is also no vertical
 ## bob on the run's flight phase: bob is TRANSLATION, and this node poses a
 ## skeleton the controller moves. The feet follow the terrain height under them,
 ## not its tilt: a planted foot keeps its standing orientation, so on a slope its
 ## sole meets the ground at the ankle but not along its whole length.
-##
-## The class name is deliberately unchanged: the remaining opt-in flag and its
-## retirement issue (#405) both name the walk, and renaming a class is a
-## refactor that has no business riding along with a behaviour change.
-##
-## The grounded gaits remain experimental and default-off per product law:
-## `WAR_WALK_CYCLE=1` opts into the walk and `WAR_RUN_CYCLE=1` opts into the
-## run. One shared flag would silently enrol an existing gait tester into
-## motion they did not choose. The accepted airborne arc is permanent and
-## independent of both grounded previews.
-
-const FLAG_ENV := "WAR_WALK_CYCLE"
-const RUN_FLAG_ENV := "WAR_RUN_CYCLE"
 
 ## Walk↔run pose crossfade. Short enough to keep sprint input responsive, but
 ## long enough to show a dozen-plus intermediate frames at 60 Hz. Smoothstep is
 ## applied to this linear progress before the authored channels are mixed.
 const GAIT_BLEND_SECONDS := 0.24
+
+## Time for the last displayed pose to settle into the next motion state.
+const POSE_EDGE_BLEND_SECONDS := 0.18
 
 ## Metres travelled per complete left/right cycle. The amplitude stays fixed
 ## while the cadence follows speed, avoiding short-input foot sliding without
@@ -234,12 +223,15 @@ const DRIVEN_BONES := [
 	"lowerarm_l", "lowerarm_r",
 ]
 
-var _walk_enabled := false
-var _run_enabled := false
 var _phase := 0.0
 var _run_blend := 0.0
-var _has_active_gait := false
+var _travel_blend := 0.0
 var _skeleton: Skeleton3D = null
+var _has_pose := false
+var _was_grounded := true
+var _pose_edge_elapsed := 0.0
+var _pose_edge_rotations: Dictionary[int, Quaternion] = {}
+var _pose_edge_pelvis := Vector3.ZERO
 
 # The rig facts the planted legs are solved from, captured at bind.
 var _legs_ready := false
@@ -299,28 +291,22 @@ func bind(body: Node3D) -> void:
 	_root_lift = body.position.y if body != null else 0.0
 	_phase = 0.0
 	_run_blend = 0.0
-	_has_active_gait = false
+	_travel_blend = 0.0
 	_planted = false
-	_walk_enabled = OS.get_environment(FLAG_ENV) == "1"
-	_run_enabled = OS.get_environment(RUN_FLAG_ENV) == "1"
+	_has_pose = false
+	_was_grounded = true
+	_pose_edge_rotations.clear()
 	if _skeleton == null:
 		push_error("WalkLocomotion: character body has no skeleton")
-		_walk_enabled = false
-		_run_enabled = false
 		return
 	for bone_name: String in DRIVEN_BONES:
 		if _skeleton.find_bone(bone_name) < 0:
 			push_error("WalkLocomotion: rig has no bone %s" % bone_name)
-			_walk_enabled = false
-			_run_enabled = false
 			_skeleton = null
 			return
 	# The grounded gaits need the planted-leg facts; the airborne arc does not,
 	# so a rig lacking them loses only the gaits.
 	_legs_ready = _capture_legs()
-	if not _legs_ready:
-		_walk_enabled = false
-		_run_enabled = false
 
 
 ## Read the leg geometry the planted gait is solved from, all from the REST
@@ -403,22 +389,8 @@ func _reach(drop: float, limit: float) -> float:
 	return reach
 
 
-## Whether any gait is opted in — the node has nothing to do when neither is.
-func _any_gait_enabled() -> bool:
-	return _walk_enabled or _run_enabled
-
-
-## Advance from the controller's actual horizontal motion.
-##
-## `grounded` and `sprinting` are explicit inputs so neither gait can quietly
-## become a placeholder for a state it does not author. `sprinting` SELECTS the
-## run; leaving the ground suppresses both gaits and selects the permanent jump
-## treatment.
-##
-## Each gait answers to its OWN flag. A player who opted into the walk gets
-## exactly the pre-run behaviour — sprint returns to the standing pose — because
-## `WAR_WALK_CYCLE` was consent to the walk experiment and not to this one
-## (product law 2: nobody is silently enrolled into an unfinished experience).
+## Grounded travel selects the walk or sprint gait. Leaving the ground selects
+## the jump arc while keeping the last displayed pose as the blend origin.
 func advance_motion(
 		horizontal_speed: float,
 		grounded: bool,
@@ -427,49 +399,73 @@ func advance_motion(
 		vertical_speed: float = 0.0) -> void:
 	if _skeleton == null:
 		return
+	if _has_pose and grounded != _was_grounded:
+		_capture_pose_edge()
+	_has_pose = true
+	_was_grounded = grounded
+	_pose_motion(horizontal_speed, grounded, sprinting, delta, vertical_speed)
+	if not _pose_edge_rotations.is_empty():
+		_blend_pose_edge(delta)
+
+
+## Keep the pose the player actually saw, including the feet and pelvis that
+## the grounded solve adjusts. A second edge can interrupt a running blend.
+func _capture_pose_edge() -> void:
+	_pose_edge_rotations.clear()
+	_pose_edge_elapsed = 0.0
+	for bone_name: String in DRIVEN_BONES:
+		var bone := _skeleton.find_bone(bone_name)
+		_pose_edge_rotations[bone] = _skeleton.get_bone_pose_rotation(bone).normalized()
+	if _legs_ready:
+		_pose_edge_pelvis = _skeleton.get_bone_pose_position(_pelvis)
+		for leg: Dictionary in _legs:
+			var foot: int = leg["foot"]
+			_pose_edge_rotations[foot] = _skeleton.get_bone_pose_rotation(foot).normalized()
+
+
+func _blend_pose_edge(delta: float) -> void:
+	_pose_edge_elapsed += maxf(delta, 0.0)
+	if _pose_edge_elapsed >= POSE_EDGE_BLEND_SECONDS:
+		_pose_edge_rotations.clear()
+		return
+	var weight := smoothstep(0.0, POSE_EDGE_BLEND_SECONDS, _pose_edge_elapsed)
+	for bone: int in _pose_edge_rotations:
+		var target := _skeleton.get_bone_pose_rotation(bone).normalized()
+		_skeleton.set_bone_pose_rotation(bone, _pose_edge_rotations[bone].slerp(target, weight))
+	if _legs_ready:
+		var target_position := _skeleton.get_bone_pose_position(_pelvis)
+		_skeleton.set_bone_pose_position(_pelvis, _pose_edge_pelvis.lerp(target_position, weight))
+
+
+func _pose_motion(horizontal_speed: float, grounded: bool, sprinting: bool, delta: float, vertical_speed: float) -> void:
 	if not grounded:
 		_phase = 0.0
-		_has_active_gait = false
+		_travel_blend = 0.0
 		_planted = false
 		apply_jump(vertical_speed)
 		return
-	if not _any_gait_enabled():
-		_has_active_gait = false
-		_planted = false
-		_reset_pose()
-		return
-	if horizontal_speed < MIN_WALK_SPEED:
-		_phase = 0.0
-		_has_active_gait = false
-		_pose_standing(INF if not _planted else maxf(delta, 0.0) / GROUND_BLEND_SECONDS)
-		return
-	# The gait this state needs, and whether its own flag is on. An un-opted-in
-	# gait resets rather than borrowing the other one — the same honesty the
-	# airborne state gets.
-	if not (_run_enabled if sprinting else _walk_enabled):
-		_phase = 0.0
-		_has_active_gait = false
-		_planted = false
-		_reset_pose()
+	var frame_time := maxf(delta, 0.0)
+	var blend_step := frame_time / POSE_EDGE_BLEND_SECONDS
+	var ground_step := frame_time / GROUND_BLEND_SECONDS if _planted else INF
+	if not _legs_ready or horizontal_speed < MIN_WALK_SPEED:
+		_travel_blend = move_toward(_travel_blend, 0.0, blend_step)
+		if _travel_blend > 0.0:
+			_ground_step = ground_step
+			apply_blended_phase(_phase, smoothstep(0.0, 1.0, _run_blend), smoothstep(0.0, 1.0, _travel_blend))
+			_ground_step = INF
+		else:
+			_phase = 0.0
+			_pose_standing(ground_step)
 		return
 	var target_blend := 1.0 if sprinting else 0.0
-	# The terrain plant eases within a moving gait and from a planted stand
-	# (#1638); after anything else its first pose snaps, exactly as the gait
-	# itself does.
-	var ground_step := INF if not (_has_active_gait or _planted) else maxf(delta, 0.0) / GROUND_BLEND_SECONDS
-	_planted = true
-	if not _has_active_gait:
-		# There is no prior moving gait to blend from after a bind, stop, jump or
-		# un-opted state. Snap the first active gait so steady walk/run behavior
-		# stays exactly as authored; only a live gait CHANGE crossfades.
+	if _travel_blend == 0.0:
 		_run_blend = target_blend
-		_has_active_gait = true
 	else:
-		_run_blend = move_toward(
-			_run_blend,
-			target_blend,
-			maxf(delta, 0.0) / GAIT_BLEND_SECONDS)
-	var distance := maxf(horizontal_speed, 0.0) * maxf(delta, 0.0)
+		_run_blend = move_toward(_run_blend, target_blend, frame_time / GAIT_BLEND_SECONDS)
+	# There is no planted stand to ease from on a fresh bind or landing.
+	_travel_blend = move_toward(_travel_blend, 1.0, blend_step) if _planted else 1.0
+	_planted = true
+	var distance := horizontal_speed * frame_time
 	# Phase is continuous across a gait change — the stride LENGTH changes, so
 	# cadence changes without the legs jumping to a different point in the
 	# cycle. Every pose channel crossfades from that shared phase, and the stride
@@ -480,8 +476,8 @@ func advance_motion(
 	var stride_length := lerpf(STRIDE_LENGTH_M, RUN_STRIDE_LENGTH_M, weight)
 	_phase = fposmod(_phase + TAU * distance / stride_length, TAU)
 	_ground_step = ground_step
-	apply_blended_phase(_phase, weight)
-	# Every other pose is a pure one and snaps.
+	apply_blended_phase(_phase, weight, smoothstep(0.0, 1.0, _travel_blend))
+	# Pure evidence poses snap.
 	_ground_step = INF
 
 
@@ -535,7 +531,7 @@ func apply_phase(phase: float, running: bool = false) -> void:
 ## The arms follow [method angles] and [method run_angles]. The legs are solved
 ## (see [method _pose_legs]); only a rig without the bones that solve needs
 ## falls back to the swung leg channels in those same tables.
-func apply_blended_phase(phase: float, run_weight: float) -> void:
+func apply_blended_phase(phase: float, run_weight: float, travel_weight: float = 1.0) -> void:
 	if _skeleton == null:
 		push_error("WalkLocomotion: cannot pose an unbound skeleton")
 		return
@@ -546,12 +542,12 @@ func apply_blended_phase(phase: float, run_weight: float) -> void:
 	for bone_name: String in (ARM_BONES if _legs_ready else DRIVEN_BONES):
 		var bone := _skeleton.find_bone(bone_name)
 		var rest_rotation := _skeleton.get_bone_rest(bone).basis.get_rotation_quaternion()
-		var angle := lerpf(walk[bone_name], run[bone_name], weight)
+		var angle := lerpf(walk[bone_name], run[bone_name], weight) * travel_weight
 		_skeleton.set_bone_pose_rotation(
 			bone,
 			rest_rotation * Quaternion(Vector3.RIGHT, deg_to_rad(angle)))
 	if _legs_ready:
-		_pose_legs(at, weight)
+		_pose_legs(at, weight, travel_weight)
 
 
 ## Plant the feet: lower the pelvis, then turn each thigh and knee about the
@@ -565,7 +561,7 @@ func apply_blended_phase(phase: float, run_weight: float) -> void:
 ## sideways, so the leg counter-rotates it instead. The foot counter-rotates the
 ## leg's whole turn in the same way, keeping the orientation it stands in, so its
 ## toe and heel cannot sweep the ground as the knee flexes.
-func _pose_legs(phase: float, run_weight: float) -> void:
+func _pose_legs(phase: float, run_weight: float, travel_weight: float) -> void:
 	var walk_stance := stance_fraction(_walk_reach, STRIDE_LENGTH_M)
 	var run_stance := stance_fraction(_run_reach, RUN_STRIDE_LENGTH_M)
 	var walk_paths: Array[Vector2] = []
@@ -573,18 +569,24 @@ func _pose_legs(phase: float, run_weight: float) -> void:
 	var forwards: Array[float] = []
 	for i in _legs.size():
 		var right := i == 1
-		walk_paths.append(foot_path(cycle_position(phase, walk_stance, right), walk_stance,
-			_walk_reach, WALK_FOOT_CLEARANCE_M))
-		run_paths.append(foot_path(cycle_position(phase, run_stance, right), run_stance,
-			_run_reach, RUN_FOOT_CLEARANCE_M))
+		var resting := Vector2(_legs[i]["rest_forward_m"], 0.0)
+		# Ease foot targets before solving. Mixing grounded bone angles here
+		# would lift planted feet off the terrain as a step starts or stops.
+		walk_paths.append(resting.lerp(foot_path(cycle_position(phase, walk_stance, right), walk_stance,
+			_walk_reach, WALK_FOOT_CLEARANCE_M), travel_weight))
+		run_paths.append(resting.lerp(foot_path(cycle_position(phase, run_stance, right), run_stance,
+			_run_reach, RUN_FOOT_CLEARANCE_M), travel_weight))
 		forwards.append(lerpf(walk_paths[i].x, run_paths[i].x, run_weight))
-	var grounds := _ground_offsets(forwards, lerpf(_walk_reach, _run_reach, run_weight))
-	var lower := _ground_lower
-	_set_pelvis_drop(lerpf(WALK_PELVIS_DROP_M, RUN_PELVIS_DROP_M, run_weight) + lower)
+	var grounds := _ground_offsets(forwards, lerpf(_walk_reach, _run_reach, run_weight) * travel_weight)
+	var walk_drop := WALK_PELVIS_DROP_M * travel_weight + _ground_lower
+	var run_drop := RUN_PELVIS_DROP_M * travel_weight + _ground_lower
+	_set_pelvis_drop(lerpf(walk_drop, run_drop, run_weight))
+	var walk_limit := lerpf(1.0, WALK_LEG_REACH, travel_weight)
+	var run_limit := lerpf(1.0, RUN_LEG_REACH, travel_weight)
 	for i in _legs.size():
 		var leg := _legs[i]
-		var walk := _leg_turns(leg, walk_paths[i], WALK_PELVIS_DROP_M + lower, WALK_LEG_REACH, grounds[i])
-		var run := _leg_turns(leg, run_paths[i], RUN_PELVIS_DROP_M + lower, RUN_LEG_REACH, grounds[i])
+		var walk := _leg_turns(leg, walk_paths[i], walk_drop, walk_limit, grounds[i])
+		var run := _leg_turns(leg, run_paths[i], run_drop, run_limit, grounds[i])
 		var turns := walk.lerp(run, run_weight)
 		_apply_leg_turns(leg, turns)
 

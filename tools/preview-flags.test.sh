@@ -184,11 +184,9 @@ fi
 # Scenario-gated flags must NOT be here: they drive their own captures with their
 # own cameras, so forcing them on globally changes those frames instead of adding
 # evidence.
-for scenario_flag in WAR_LAYERED_OUTFIT_PICKERS WAR_WALK_CYCLE WAR_RUN_CYCLE; do
-  if grep -qx "$scenario_flag" "$SCRATCH_DIR/shipped-flags"; then
-    t_fail "$scenario_flag is scenario-gated and must not be in the global preview list"
-  fi
-done
+if grep -qx WAR_LAYERED_OUTFIT_PICKERS "$SCRATCH_DIR/shipped-flags"; then
+  t_fail "WAR_LAYERED_OUTFIT_PICKERS is scenario-gated and must not be in the global preview list"
+fi
 
 # Every listed flag must be READ by the client. A shape-valid typo like
 # WAR_GROUND_PLATE would otherwise be exported, render the DEFAULT world, and

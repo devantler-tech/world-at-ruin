@@ -3,20 +3,23 @@ extends RefCounted
 ## Real Player fixtures for directly driven motion laws. The suite selects its
 ## flags and may re-enable physics for its runtime-hook scenario.
 
-const LOCOMOTION_SCRIPT: GDScript = preload("res://scripts/walk_locomotion.gd")
-
-
-## The reviewed test suite is used both before and after the gait promotion.
-static func has_gait_previews() -> bool:
-	var constants := LOCOMOTION_SCRIPT.get_script_constant_map()
-	return constants.has("FLAG_ENV") or constants.has("RUN_FLAG_ENV")
-
 
 static func recipe_fixture(path: String) -> Dictionary:
 	var loaded = CharacterFactory.load_recipe(path)
 	if loaded is not Dictionary:
 		return {"problem": "could not load %s" % path}
 	return {"problem": "", "recipe": loaded}
+
+
+static func require_recipe(path: String, fail: Callable) -> Dictionary:
+	var fixture := recipe_fixture(path)
+	if not fixture["problem"].is_empty():
+		fail.call(fixture["problem"])
+		return {}
+	var recipe: Dictionary = fixture["recipe"]
+	if recipe.is_empty():
+		fail.call("empty recipe %s" % path)
+	return recipe
 
 
 ## Builds the recipe's character for a capture tool, or names why it could not.
