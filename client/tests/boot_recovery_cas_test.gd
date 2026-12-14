@@ -151,14 +151,14 @@ func _ready() -> void:
 	if not _foreign_write(PROBE, FOREIGN_BODY):
 		_fail("could not simulate a foreign writer")
 		return
-	var foreign_bytes := _read(PROBE)
+	var foreign_bytes := PersistenceTestSupport.read_text(PROBE)
 	var promoted := BootRecovery.fresh_state()
 	promoted["last_good"] = "1.0.0"
 	var stale := BootRecovery.save_state(PROBE, promoted, false, second)
 	if stale["ok"] as bool:
 		_fail("a write presenting a STALE identity overwrote a foreign writer's ledger — the quarantine evidence is lost")
 		return
-	if _read(PROBE) != foreign_bytes:
+	if PersistenceTestSupport.read_text(PROBE) != foreign_bytes:
 		_fail("the refused write still modified the ledger — the bytes must be left exactly as the foreign writer left them")
 		return
 
@@ -180,7 +180,7 @@ func _ready() -> void:
 	# 7. A refused write leaves no staging file. Staging names carry a per-attempt
 	# stamp and are never reclaimed by being overwritten, so a refusal branch that
 	# forgets to remove its stage leaks a file on every occurrence.
-	var leftovers := _staging_leftovers()
+	var leftovers := PersistenceTestSupport.staging_paths(PROBE, BootRecovery.WRITE_TMP_SUFFIX)
 	if not leftovers.is_empty():
 		_fail("a refused compare-and-swap left %d staging file(s) behind: %s" % [leftovers.size(), str(leftovers)])
 		return
@@ -213,20 +213,20 @@ func _ready() -> void:
 	# 4. The absent -> created direction. A shell that loaded no ledger expects
 	# absence; another writer creating one before its rename must refuse, or first
 	# boot silently discards a document that already carried a quarantine record.
-	_remove(PROBE)
+	PersistenceTestSupport.remove_file(PROBE)
 	if BootRecovery.document_identity(PROBE) != BootRecovery.IDENTITY_ABSENT:
 		_fail("a removed ledger did not report the absent identity")
 		return
 	if not _foreign_write(PROBE, FOREIGN_BODY):
 		_fail("could not simulate a writer creating the ledger after a first-boot read")
 		return
-	var appeared_bytes := _read(PROBE)
+	var appeared_bytes := PersistenceTestSupport.read_text(PROBE)
 	var first_boot := BootRecovery.save_state(
 		PROBE, BootRecovery.fresh_state(), false, BootRecovery.IDENTITY_ABSENT)
 	if first_boot["ok"] as bool:
 		_fail("a first-boot write overwrote a ledger that appeared after its read")
 		return
-	if _read(PROBE) != appeared_bytes:
+	if PersistenceTestSupport.read_text(PROBE) != appeared_bytes:
 		_fail("the refused first-boot write still modified the ledger that had appeared")
 		return
 
@@ -252,17 +252,11 @@ func _ready() -> void:
 func _fail(message: String) -> void:
 	_cleanup()
 	OS.set_environment(BootRecovery.RECOVERY_PATH_ENV, "")
-	push_error(message)
-	print("TEST FAIL — %s" % message)
-	get_tree().quit(1)
+	PersistenceTestSupport.fail(get_tree(), message)
 
 
 func _exit_tree() -> void:
 	_cleanup()
-
-
-func _abs(path: String) -> String:
-	return ProjectSettings.globalize_path(path)
 
 
 ## Replace the ledger WITHOUT taking the lock and without going through
@@ -271,52 +265,10 @@ func _abs(path: String) -> String:
 ## purpose: an unreadable one would be caught by the readability re-check, and
 ## would prove nothing about the compare-and-swap.
 func _foreign_write(path: String, body: String) -> bool:
-	var file := FileAccess.open(path, FileAccess.WRITE)
-	if file == null:
-		return false
-	file.store_string(body)
-	file.close()
-	return true
-
-
-## The ledger's bytes, or "" when absent. Byte comparison is deliberate: a
-## refused write must leave the file untouched, and comparing parsed documents
-## would hide a rewrite that happened to round-trip to the same state.
-func _read(path: String) -> String:
-	if not FileAccess.file_exists(path):
-		return ""
-	var file := FileAccess.open(path, FileAccess.READ)
-	if file == null:
-		return ""
-	var text := file.get_as_text()
-	file.close()
-	return text
-
-
-func _remove(path: String) -> void:
-	if FileAccess.file_exists(path):
-		DirAccess.remove_absolute(_abs(path))
-
-
-## Every staging file beside the probe. Staging paths carry a per-attempt stamp,
-## so they cannot be reconstructed by name — scan the directory for the prefix.
-func _staging_leftovers() -> Array:
-	var parent := PROBE.get_base_dir()
-	var prefix := PROBE.get_file() + BootRecovery.WRITE_TMP_SUFFIX
-	var found: Array = []
-	for entry: String in DirAccess.get_files_at(parent):
-		if entry.begins_with(prefix):
-			found.append(parent.path_join(entry))
-	return found
+	return PersistenceTestSupport.write_text(path, body)
 
 
 func _cleanup() -> void:
 	FileLock.clear_for_test()
 	BootRecovery.clear_refusals_for_test()
-	var lock := FileLock.path_for(PROBE)
-	DirAccess.remove_absolute(_abs(lock + "/" + FileLock.OWNER_FILE))
-	DirAccess.remove_absolute(_abs(lock))
-	for path: String in [PROBE, PROBE + ".tmp"]:
-		_remove(path)
-	for leftover: String in _staging_leftovers():
-		_remove(leftover)
+	PersistenceTestSupport.remove_probe(PROBE, BootRecovery.WRITE_TMP_SUFFIX)
