@@ -60,17 +60,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "0547e962cb02b340a465f7d33e0c9f3d0fc0b9856a350689e41cd70eda3d7fdc",
-      "format": "go",
-      "files": [
-        "server/handoffalloc/coordinator_test.go",
-        "server/handoffalloc/coordinator_test.go"
-      ],
-      "fragmentSHA256": "2a591438abea40513e726d5c6abc20f2887de33333651c74a6ed92815f62f06f",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "07e3fd2cfeb7677fe4c3e171b48c0ad55d5bcd6d192fc15040053164e61d9c3f",
       "format": "gdscript",
       "files": [
@@ -100,17 +89,6 @@
         "client/tests/ragged_wrap_shape_test.gd"
       ],
       "fragmentSHA256": "590aab5dd01eedcd0b2b125b256df58c34be1cd6d044f2802ef5f94fd1561c12",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "0d2cf5c3ad5b64904a88eb58807e847b0f9446aabec27f8db7115428d443c40f",
-      "format": "go",
-      "files": [
-        "server/handoffalloc/coordinator_test.go",
-        "server/handoffalloc/coordinator_test.go"
-      ],
-      "fragmentSHA256": "9d3887a4670364a880a7f196455c5e9fa5f9885f573d9396dd1c7932456d19c7",
       "occurrences": 1,
       "cleanupIssue": 276
     },
@@ -146,17 +124,6 @@
       "fragmentSHA256": "6ac44ecc46bd5e8dd1e19e53e54cafef89091840d0d43926ee327a58c0900cb0",
       "occurrences": 1,
       "reason": "Frozen version-4 save-reader reference; changing it would erase the historical compatibility oracle."
-    },
-    {
-      "identitySHA256": "0fdab41d88f07d0f5e3d983150244d322c202a787fc6c07b1a5b6db5c67a1f2e",
-      "format": "go",
-      "files": [
-        "server/internal/gameservercommit/publication_test.go",
-        "server/internal/gameservercommit/publication_test.go"
-      ],
-      "fragmentSHA256": "155103e8886be0b4a87f4352a237483b9d7fa7e45401788b5bee17af149820a4",
-      "occurrences": 1,
-      "cleanupIssue": 276
     },
     {
       "identitySHA256": "10780addc4d891277a083f47bdb454d64fac3bfa747287ecfc35f46e556e5807",
@@ -357,17 +324,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "38792ad8db830b875a54f224146356bca4ce9fa8d1594640bfa34d52be89bad3",
-      "format": "go",
-      "files": [
-        "server/internal/gameservercommit/publication_test.go",
-        "server/internal/gameservercommit/publication_test.go"
-      ],
-      "fragmentSHA256": "6008734df8001b12976ea472d7183d5c39c019a15f3c31a0cbaeea35c0a5be31",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "3a5a2f398374f2e8ff023f744a0d246bbad431c1101afce5997e2f72581cc937",
       "format": "gdscript",
       "files": [
@@ -562,17 +518,6 @@
         "server/zonesock/shutdown_test.go"
       ],
       "fragmentSHA256": "914e0e844e20bf34d9a52369afae0553d6706413da39c5a6527206c43f53ce52",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "6c76afb74f7836fa83dbe0f2dfb873a2ebd19ea4dbce8f4b910c5309637c4d2a",
-      "format": "go",
-      "files": [
-        "server/internal/gameservercommit/publication_test.go",
-        "server/internal/gameservercommit/publication_test.go"
-      ],
-      "fragmentSHA256": "d4d240a06308b60d2298e5cbef6a90703fd1854427d7dd5ed752af05716303dc",
       "occurrences": 1,
       "cleanupIssue": 276
     },
@@ -819,17 +764,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "969ddbf66fb317b2268fca7c43baf63b89fdd897ecd77c8e52d24761527d6dc7",
-      "format": "go",
-      "files": [
-        "server/internal/gameservercommit/publication_test.go",
-        "server/internal/gameservercommit/publication_test.go"
-      ],
-      "fragmentSHA256": "a7015fb5a6da060715cfcf9df8665adcb3f14fa4f053cc75faa0c4b592c3c717",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "97f187eb9ad0e80a9255bad93e321350558165c86f50bdcd5b0948fad0451a70",
       "format": "gdscript",
       "files": [
@@ -958,17 +892,6 @@
         "server/internal/nakamatrial/recovery_owner_test.go"
       ],
       "fragmentSHA256": "8bd90f48c3903e922f9d375e5b81bf23d595cf71171e888f32e6b5ce8cc3f572",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "aa79c1619435b4ddab4fedf3dc40b3d4236591e2d5b4b5e6f7e7bfe33a0edca5",
-      "format": "go",
-      "files": [
-        "server/handoffalloc/coordinator_test.go",
-        "server/handoffalloc/coordinator_test.go"
-      ],
-      "fragmentSHA256": "27d5f9bb195b51b1c589c74b97336797c8f0ea093d699385f1d9b79860557440",
       "occurrences": 1,
       "cleanupIssue": 276
     },
@@ -1479,17 +1402,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "ebf994a8a1f23e30af60079d91c4c61599e2cffabc1deabe93a7d0e9b568b406",
-      "format": "go",
-      "files": [
-        "server/internal/gameservercommit/publication_test.go",
-        "server/internal/gameservercommit/publication_test.go"
-      ],
-      "fragmentSHA256": "0366ca547fe967fc38b0a15dcf236421f7969c060eb442b08a9e4a613b51384d",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "ec92bcae16c0fc9a864aa07e7c1447aa3ae98e287853c2516bcb95324e1ba256",
       "format": "go",
       "files": [
@@ -1574,17 +1486,6 @@
         "client/tools/frame_capture.gd"
       ],
       "fragmentSHA256": "865760cfee59f2d3e2ffa9249a09528248a5dd4fb8ecb2ffd79a10ec4e4b44e8",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "fc7283b3d8c1dc91c13329385b02ad8b33d95691c670d3ce3257356f665e9925",
-      "format": "go",
-      "files": [
-        "server/internal/gameservercommit/publication_test.go",
-        "server/internal/gameservercommit/publication_test.go"
-      ],
-      "fragmentSHA256": "1865879ede49b14e0a456d04ad1bbf9ffbd6812766e9196068ae3969d782ec61",
       "occurrences": 1,
       "cleanupIssue": 276
     },
