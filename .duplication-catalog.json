@@ -16,17 +16,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "02624c6fccd34984b647e14b036aff117426122399958d938eac537def511925",
-      "format": "go",
-      "files": [
-        "server/handoffalloc/coordinator_test.go",
-        "server/handoffalloc/coordinator_test.go"
-      ],
-      "fragmentSHA256": "73f71fab01dcb7af8eaee895b92de8e2fbb65a77d60cfbb51cfd2802ddd0690d",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "0481900c25010c9fd4c208f751bbf8c284d2e69564dabf5ea642d565f7518a7b",
       "format": "gdscript",
       "files": [
@@ -247,17 +236,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "30586dd95979770934a89a3703f1b3e53a89b92a13ccc1a9defd45932b4beeeb",
-      "format": "gdscript",
-      "files": [
-        "client/tests/boot_recovery_staging_test.gd",
-        "client/tests/character_staging_test.gd"
-      ],
-      "fragmentSHA256": "b58653e5f3f6305fcae8c05f18d011596e9dbbe0a9095a9f3ef689b23042de2c",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "30f07251d11591326079d2444d06b323916249cf8c8bc2ad95d2098c7f8fb91e",
       "format": "gdscript",
       "files": [
@@ -331,17 +309,6 @@
         "client/tests/save_vault_guard_test.gd"
       ],
       "fragmentSHA256": "d48b86e1530fde82710af91bae39779700290a98bd2a0ba7aac027c6a9fffc04",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "4bdd7c66c564ecd433a60d7ed5d68285f7820f625c34729ce09f582d09d6f681",
-      "format": "go",
-      "files": [
-        "server/handoffalloc/coordinator_test.go",
-        "server/handoffalloc/coordinator_test.go"
-      ],
-      "fragmentSHA256": "0020bb8305b700a2f2b1fee88722be9ff310d28735997ad1e29bb5f5d37546c8",
       "occurrences": 1,
       "cleanupIssue": 276
     },
@@ -907,17 +874,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "a2b001437b8da54d2b01476437508b92c21bf9ff3aa244310bfba9227d5df757",
-      "format": "go",
-      "files": [
-        "server/handoffalloc/coordinator_test.go",
-        "server/handoffalloc/coordinator_test.go"
-      ],
-      "fragmentSHA256": "b8d3941268124185f8625dfd0ddc929b16921d91b1c7f7d4c1507a0b085e0e8b",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "a34f3c97b2ca909b1c36066f97a403dea29b892181f3d590835aa8120699a006",
       "format": "go",
       "files": [
@@ -1039,17 +995,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "b5c212d1fc6e1ae709371c34e979acd34494376a56d5bfdb7817fb61fafc75ef",
-      "format": "go",
-      "files": [
-        "server/handoffalloc/coordinator_test.go",
-        "server/handoffalloc/coordinator_test.go"
-      ],
-      "fragmentSHA256": "4798e9ffd7e80e2e2b866a401da623f195041ca77c2298cbd8aeb298082cc34d",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "b7a948a6a7bd7caff077e37c0870e15bc60d6fb39ddf7a057c9fb1820828d68e",
       "format": "go",
       "files": [
@@ -1167,17 +1112,6 @@
         "client/tools/frame_capture.gd"
       ],
       "fragmentSHA256": "2d54443d9bdc6db57dc2a830663a25885004252755011b97d0504199ef1a4cb1",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "c919635e3c92c55e3c5755a8e66ae8edfdc5dd7dc9efbc222e10dbe86e43a342",
-      "format": "gdscript",
-      "files": [
-        "client/tests/boot_recovery_staging_test.gd",
-        "client/tests/character_lock_test.gd"
-      ],
-      "fragmentSHA256": "2976edbd8177ec013876833cd4f2ca3f8994a405d042c9d5b2e3fc32218962f0",
       "occurrences": 1,
       "cleanupIssue": 276
     },

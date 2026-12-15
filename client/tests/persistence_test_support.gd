@@ -40,8 +40,7 @@ static func remove_probe(path: String, stage_suffix: String) -> void:
 	FileLock.remove_dir(FileLock.path_for(path))
 	remove_file(path)
 	remove_file(path + ".tmp")
-	for stage: String in staging_paths(path, stage_suffix):
-		remove_file(stage)
+	remove_staging_files(path, stage_suffix)
 
 
 static func editable_wanderer_recipe() -> Variant:
@@ -67,6 +66,11 @@ static func staging_paths(path: String, suffix: String) -> Array[String]:
 	for entry in staging_names(path, suffix):
 		found.append(path.get_base_dir().path_join(entry))
 	return found
+
+
+static func remove_staging_files(path: String, suffix: String) -> void:
+	for stage: String in staging_paths(path, suffix):
+		remove_file(stage)
 
 
 static func remove_lock_copies(lock: String, suffixes: Array[String]) -> void:
