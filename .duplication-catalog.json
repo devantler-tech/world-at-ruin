@@ -27,17 +27,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "031a13682434f1c1d79c1101e6672179fa2179565d152aadf6912c34ae3ab1fb",
-      "format": "gdscript",
-      "files": [
-        "client/tests/boot_recovery_guard_test.gd",
-        "client/tests/save_vault_guard_test.gd"
-      ],
-      "fragmentSHA256": "422272e6604545ff1e0fc056f99ca75d8c81e747d26de7960182ddff533ec08d",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "0481900c25010c9fd4c208f751bbf8c284d2e69564dabf5ea642d565f7518a7b",
       "format": "gdscript",
       "files": [
@@ -188,17 +177,6 @@
         "server/internal/nakamatrial/recovery_owner_test.go"
       ],
       "fragmentSHA256": "a1a9da38d2240d75f954339085c42950f6cfea2be1d416f1b60fd0a401e12f60",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "1dc616d1b2468acbfa004553b224b2c14ec40a87f705782e70dec1fca3a6e962",
-      "format": "gdscript",
-      "files": [
-        "client/tests/creature_factory_test.gd",
-        "client/tests/save_fixture_guard_test.gd"
-      ],
-      "fragmentSHA256": "0ca2fcbd4bbf2b1cde05f3bae89993def3f4db0b138635ac46e15468cf49d757",
       "occurrences": 1,
       "cleanupIssue": 276
     },

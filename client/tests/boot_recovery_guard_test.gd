@@ -25,7 +25,7 @@ func _ready() -> void:
 		_fail(discovered)
 		return
 	var fixtures: Dictionary = discovered
-	var shipped := _shipped_versions()
+	var shipped := LedgerTestSupport.integer_versions(SHIPPED_VERSIONS)
 	if shipped.is_empty():
 		_fail("shipped_boot_recovery_versions.txt is missing, empty, or malformed")
 		return
@@ -223,23 +223,6 @@ func _discover_fixtures() -> Variant:
 			return "fixture '%s' does not carry an integer version" % name
 		fixtures[int(digits)] = DATA_DIR + stem
 	return fixtures
-
-
-func _shipped_versions() -> Array:
-	var file := FileAccess.open(SHIPPED_VERSIONS, FileAccess.READ)
-	if file == null:
-		return []
-	var versions := []
-	while not file.eof_reached():
-		var line := file.get_line().strip_edges()
-		if line.is_empty() or line.begins_with("#"):
-			continue
-		if not line.is_valid_int():
-			return []
-		versions.append(int(line))
-	file.close()
-	versions.sort()
-	return versions
 
 
 func _diff(expected: Variant, actual: Variant, path: String) -> String:
