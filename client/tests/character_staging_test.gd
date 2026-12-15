@@ -97,7 +97,7 @@ func _check_foreign_stage_survives(recipe: Dictionary) -> void:
 	if CharacterStore.load_from(_probe) == null:
 		_fail("the character did not land while a foreign stage was present")
 
-	_remove(_probe)
+	PersistenceTestSupport.remove_file(_probe)
 
 
 ## 3. A completed save leaves no staging file — matched BY PREFIX, never by the
@@ -111,7 +111,7 @@ func _check_no_stage_left_behind(recipe: Dictionary) -> void:
 	var leftovers: Array[String] = observation["stages"]
 	if not leftovers.is_empty():
 		_fail("save left staging files behind: %s" % ", ".join(leftovers))
-	_remove(_probe)
+	PersistenceTestSupport.remove_file(_probe)
 
 
 ## 4. A stage older than the window is reclaimed.
@@ -128,8 +128,8 @@ func _check_abandoned_stage_reclaimed(recipe: Dictionary) -> void:
 	if FileAccess.file_exists(abandoned):
 		_fail("an abandoned stage past the window was not reclaimed")
 	OS.set_environment(CharacterStore.WRITE_TMP_MIN_AGE_ENV, "")
-	_remove(abandoned)
-	_remove(_probe)
+	PersistenceTestSupport.remove_file(abandoned)
+	PersistenceTestSupport.remove_file(_probe)
 
 
 ## 5. A stage inside the window is KEPT — it may be a second client's live write.
@@ -147,8 +147,8 @@ func _check_live_stage_kept(recipe: Dictionary) -> void:
 		_fail("save failed with a live stage present")
 	if not FileAccess.file_exists(live):
 		_fail("the sweep destroyed a second client's live staging file")
-	_remove(live)
-	_remove(_probe)
+	PersistenceTestSupport.remove_file(live)
+	PersistenceTestSupport.remove_file(_probe)
 
 
 ## 6. A write whose RENAME fails leaves no staging file behind.
@@ -200,10 +200,8 @@ func _stages(path: String = _probe) -> Array[String]:
 
 ## Remove the blocking directory, its occupant, and any stage left beside it.
 func _remove_blocked(blocked: String) -> void:
-	var parent := blocked.get_base_dir()
-	for entry: String in _stages(blocked):
-		_remove(parent.path_join(entry))
-	_remove(blocked.path_join("occupant"))
+	PersistenceTestSupport.remove_staging_files(blocked, CharacterStore.WRITE_TMP_SUFFIX)
+	PersistenceTestSupport.remove_file(blocked.path_join("occupant"))
 	if DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(blocked)):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(blocked))
 
@@ -213,14 +211,6 @@ func _write_text(path: String, text: String) -> void:
 		_fail("could not seed %s" % path)
 
 
-func _read_text(path: String) -> String:
-	return PersistenceTestSupport.read_text(path, false)
-
-
-func _remove(path: String) -> void:
-	PersistenceTestSupport.remove_file(path)
-
-
 func _fail(message: String) -> void:
 	push_error("character_staging_test: " + message)
 	_failures.append(message)
@@ -228,11 +218,9 @@ func _fail(message: String) -> void:
 
 func _cleanup() -> void:
 	OS.set_environment(CharacterStore.WRITE_TMP_MIN_AGE_ENV, "")
-	_remove(_probe)
-	_remove(_probe + ".tmp")
-	var parent := _probe.get_base_dir()
-	for entry: String in _stages():
-		_remove(parent.path_join(entry))
+	PersistenceTestSupport.remove_file(_probe)
+	PersistenceTestSupport.remove_file(_probe + ".tmp")
+	PersistenceTestSupport.remove_staging_files(_probe, CharacterStore.WRITE_TMP_SUFFIX)
 	_remove_blocked(_probe + ".blocked")
 
 
