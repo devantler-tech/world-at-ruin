@@ -269,17 +269,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "30586dd95979770934a89a3703f1b3e53a89b92a13ccc1a9defd45932b4beeeb",
-      "format": "gdscript",
-      "files": [
-        "client/tests/boot_recovery_staging_test.gd",
-        "client/tests/character_staging_test.gd"
-      ],
-      "fragmentSHA256": "b58653e5f3f6305fcae8c05f18d011596e9dbbe0a9095a9f3ef689b23042de2c",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "30f07251d11591326079d2444d06b323916249cf8c8bc2ad95d2098c7f8fb91e",
       "format": "gdscript",
       "files": [
@@ -1189,17 +1178,6 @@
         "client/tools/frame_capture.gd"
       ],
       "fragmentSHA256": "2d54443d9bdc6db57dc2a830663a25885004252755011b97d0504199ef1a4cb1",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "c919635e3c92c55e3c5755a8e66ae8edfdc5dd7dc9efbc222e10dbe86e43a342",
-      "format": "gdscript",
-      "files": [
-        "client/tests/boot_recovery_staging_test.gd",
-        "client/tests/character_lock_test.gd"
-      ],
-      "fragmentSHA256": "2976edbd8177ec013876833cd4f2ca3f8994a405d042c9d5b2e3fc32218962f0",
       "occurrences": 1,
       "cleanupIssue": 276
     },
