@@ -1281,17 +1281,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "d0447d87688ebda5b4c7562d37527a4d41bad3bf1d9d2f62d5c06e18e60d1da3",
-      "format": "go",
-      "files": [
-        "tools/gameserver-commit-trial/storage_test.go",
-        "tools/gameserver-commit-trial/storage_test.go"
-      ],
-      "fragmentSHA256": "67865e434c398dc0f871726c30628110a101e85c4ea7ef4e7d962379780e90ed",
-      "occurrences": 2,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "d28b54b7c6876583bbfceea7cb5c4f1bdf73ca7047c0e7ad8d1bfc763102f300",
       "format": "gdscript",
       "files": [
