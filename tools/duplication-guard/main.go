@@ -22,7 +22,7 @@ import (
 	"unicode/utf8"
 )
 
-const adoptionRevision = "f865eb68b0ecad6f86fa2a1a628d7ce84ed3b290"
+const adoptionRevision = "4aac026bd2f45e8c6af59238c8fc55bb9238850e"
 const scannerVersion = "jscpd 5.4.2"
 const cleanupOwner = 276
 
@@ -39,7 +39,7 @@ var cutToken = regexp.MustCompile(`^(?:[A-Za-z_][A-Za-z0-9_]{0,63}|[0-9]{1,64}|[
 
 // Hash of the catalog measured by jscpd 5.4.2 on the exact protected adoption
 // tree. Later bases must compare against their checked-in catalog.
-const adoptionCatalogSHA = "12264e6ba151fbce647d6541550e070c58d9a224aaa9197ac4a4e64c6152cff4"
+const adoptionCatalogSHA = "ed84e8493f2f6f70471879a8957bed5988f118e31a4efb296b93ff4f8510ae63"
 
 //go:embed formats.json
 var formatData []byte
