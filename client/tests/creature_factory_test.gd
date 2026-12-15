@@ -122,7 +122,7 @@ func _ready() -> void:
 
 
 func _recipe_ledger_problem() -> String:
-	var versions := _shipped_versions()
+	var versions := LedgerTestSupport.canonical_versions(SHIPPED_VERSIONS)
 	if versions.is_empty():
 		return "shipped_creature_recipe_versions.txt is missing, empty, or malformed — the forward-only ledger must exist"
 	var max_shipped: int = versions[versions.size() - 1]
@@ -147,22 +147,6 @@ func _recipe_ledger_problem() -> String:
 			return "golden_creature_recipe_v%d.json no longer builds" % version
 		built.free()
 	return ""
-
-
-func _shipped_versions() -> PackedInt32Array:
-	var out := PackedInt32Array()
-	var f := FileAccess.open(SHIPPED_VERSIONS, FileAccess.READ)
-	if f == null:
-		return out
-	while not f.eof_reached():
-		var line := f.get_line().strip_edges()
-		if line == "" or line.begins_with("#"):
-			continue
-		if not line.is_valid_int() or int(line) < 1 or line != str(int(line)):
-			return PackedInt32Array()
-		out.append(int(line))
-	out.sort()
-	return out
 
 
 func _shipped_tints() -> PackedStringArray:
