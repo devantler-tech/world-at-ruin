@@ -1,0 +1,12 @@
+{
+  "customCatalog": {
+    "schemas": [
+      {
+        "name": "JSCPD",
+        "description": "Pinned SchemaStore schema for the duplication scanner",
+        "fileMatch": [".jscpd.json"],
+        "location": "megalinter-reports/jscpd-schema.json"
+      }
+    ]
+  }
+}
