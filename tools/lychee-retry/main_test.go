@@ -27,7 +27,7 @@ func TestCitationRoundTripPreservesEntities(t *testing.T) {
 	verify(source)
 	for _, makeInput := range []func() (string, error){
 		func() (string, error) { return extract(nil, []string{source}) },
-		func() (string, error) { return retryInput(want) },
+		func() (string, error) { return retryInput(map[string]bool{want: true}) },
 	} {
 		path, err := makeInput()
 		if err != nil {
