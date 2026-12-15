@@ -80,7 +80,7 @@ func _ready() -> void:
 		_fail("no golden_vault_v*.json fixtures found in %s" % DATA_DIR)
 		return
 
-	var shipped := _shipped_versions()
+	var shipped := LedgerTestSupport.integer_versions(SHIPPED_VERSIONS)
 	if shipped.is_empty():
 		_fail("shipped_vault_versions.txt is missing, empty, or malformed — the forward-only ledger must exist")
 		return
@@ -453,25 +453,6 @@ func _discover_fixtures() -> Variant:
 			return "fixture '%s' does not carry an integer version in its name" % name
 		fixtures[int(digits)] = DATA_DIR + stem
 	return fixtures
-
-
-## The append-only ledger as a sorted int array; empty when unreadable or when
-## it carries no version at all (both are failures for the caller).
-func _shipped_versions() -> Array:
-	var file := FileAccess.open(SHIPPED_VERSIONS, FileAccess.READ)
-	if file == null:
-		return []
-	var versions := []
-	while not file.eof_reached():
-		var line := file.get_line().strip_edges()
-		if line.is_empty() or line.begins_with("#"):
-			continue
-		if not line.is_valid_int():
-			return []
-		versions.append(int(line))
-	file.close()
-	versions.sort()
-	return versions
 
 
 func _fail(message: String) -> void:
