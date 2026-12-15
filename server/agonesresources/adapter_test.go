@@ -182,6 +182,19 @@ func releasePinned(t *testing.T, mutate func(*fixture, *nakamalease.Lease)) (*fi
 	return f, lease, f.adapter.Release(context.Background(), lease)
 }
 
+func (f *fixture) requirePinnedGameServerDeleted(err error, remainingMessage string) {
+	f.t.Helper()
+	if err != nil {
+		f.t.Fatalf("Release returned an error: %v", err)
+	}
+	if uids := f.deletedUIDs(); len(uids) != 1 || uids[0] != "uid-1" {
+		f.t.Fatalf("deleted UIDs = %v, want [uid-1]", uids)
+	}
+	if f.exists("zone-1") {
+		f.t.Fatal(remainingMessage)
+	}
+}
+
 // newFixture composes the real allocation gRPC client, fake GameServer API and
 // keyring, with optional adapter configuration changes and test-owned cleanup.
 func newFixture(t *testing.T, mutate func(*Config)) *fixture {
@@ -1064,15 +1077,7 @@ func TestResolveRefusesAnyChangedComponent(t *testing.T) {
 func TestReleaseDeletesOnlyTheExactPinnedObject(t *testing.T) {
 	t.Run("pinned lease deletes with its UID precondition", func(t *testing.T) {
 		f, lease, err := releasePinned(t, nil)
-		if err != nil {
-			t.Fatalf("Release returned an error: %v", err)
-		}
-		if uids := f.deletedUIDs(); len(uids) != 1 || uids[0] != "uid-1" {
-			t.Fatalf("deleted UIDs = %v, want [uid-1]", uids)
-		}
-		if f.exists("zone-1") {
-			t.Fatal("Release left the object in place")
-		}
+		f.requirePinnedGameServerDeleted(err, "Release left the object in place")
 		if err := f.adapter.Release(context.Background(), lease); err != nil {
 			t.Fatalf("repeated Release returned an error: %v", err)
 		}
@@ -1441,11 +1446,8 @@ func TestAKeyTheKeyringNoLongerHoldsIsRefusedButStillReleasable(t *testing.T) {
 	}
 }
 
-// TestReleaseProvesOwnershipByUIDAlone checks that release proves ownership
-// what the lease pinned — UID digest and envelope digest — without demanding
-// the state, port, node or key that adoption needs, so an object Agones has
-// moved on from, or one sealed under a key the keyring no longer holds, is
-// still deleted; while a re-sealed object under the same UID is left alone.
+// TestReleaseProvesOwnershipByUIDAlone checks that release deletes the pinned
+// UID even after its state, ports, node, key or envelope changes.
 func TestReleaseProvesOwnershipByUIDAlone(t *testing.T) {
 	t.Run("port-less object is still deleted", func(t *testing.T) {
 		f, _, err := releasePinned(t, func(f *fixture, _ *nakamalease.Lease) {
@@ -1455,15 +1457,7 @@ func TestReleaseProvesOwnershipByUIDAlone(t *testing.T) {
 				gameServer.Status.NodeName = ""
 			})
 		})
-		if err != nil {
-			t.Fatalf("Release returned an error: %v", err)
-		}
-		if uids := f.deletedUIDs(); len(uids) != 1 || uids[0] != "uid-1" {
-			t.Fatalf("deleted UIDs = %v, want [uid-1]", uids)
-		}
-		if f.exists("zone-1") {
-			t.Fatal("Release orphaned an owned object because its port was gone")
-		}
+		f.requirePinnedGameServerDeleted(err, "Release orphaned an owned object because its port was gone")
 	})
 	t.Run("retired key object is still deleted by its lease", func(t *testing.T) {
 		f := newFixture(t, nil)
@@ -1502,15 +1496,7 @@ func TestReleaseProvesOwnershipByUIDAlone(t *testing.T) {
 				)
 			})
 		})
-		if err != nil {
-			t.Fatalf("Release returned an error: %v", err)
-		}
-		if uids := f.deletedUIDs(); len(uids) != 1 || uids[0] != "uid-1" {
-			t.Fatalf("deleted UIDs = %v, want [uid-1]", uids)
-		}
-		if f.exists("zone-1") {
-			t.Fatal("a zone that rewrote its own envelope vetoed its own cleanup")
-		}
+		f.requirePinnedGameServerDeleted(err, "a zone that rewrote its own envelope vetoed its own cleanup")
 	})
 	t.Run("object with no envelope at all is still deleted", func(t *testing.T) {
 		f, _, err := releasePinned(t, func(f *fixture, _ *nakamalease.Lease) {
@@ -1538,6 +1524,16 @@ func TestReleaseProvesOwnershipByUIDAlone(t *testing.T) {
 	})
 }
 
+func fixtureWithStaleAllocation(t *testing.T) *fixture {
+	t.Helper()
+	f := newFixture(t, nil)
+	stale := f.allocatedGameServer("zone-stale", "uid-stale", testAttemptID)
+	stale.Status.State = agonesv1.GameServerStateShutdown
+	stale.Status.Ports = nil
+	f.seed(stale, f.allocatedGameServer("zone-live", "uid-live", testAttemptID))
+	return f
+}
+
 // TestAStaleObjectNeverPoisonsTheAttempt checks that an attempt-labelled
 // GameServer Agones has moved on from — the shape a crashed zone leaves behind,
 // which keeps its labels until the object is collected — neither blocks
@@ -1546,11 +1542,7 @@ func TestReleaseProvesOwnershipByUIDAlone(t *testing.T) {
 // attempt permanently unadoptable and its lease immortal.
 func TestAStaleObjectNeverPoisonsTheAttempt(t *testing.T) {
 	t.Run("adoption ignores it", func(t *testing.T) {
-		f := newFixture(t, nil)
-		stale := f.allocatedGameServer("zone-stale", "uid-stale", testAttemptID)
-		stale.Status.State = agonesv1.GameServerStateShutdown
-		stale.Status.Ports = nil
-		f.seed(stale, f.allocatedGameServer("zone-live", "uid-live", testAttemptID))
+		f := fixtureWithStaleAllocation(t)
 
 		got, err := f.adapter.Reconcile(context.Background(), request(), testExpiry)
 		if err != nil {
@@ -1562,11 +1554,7 @@ func TestAStaleObjectNeverPoisonsTheAttempt(t *testing.T) {
 		}
 	})
 	t.Run("attempt-only release deletes it", func(t *testing.T) {
-		f := newFixture(t, nil)
-		stale := f.allocatedGameServer("zone-stale", "uid-stale", testAttemptID)
-		stale.Status.State = agonesv1.GameServerStateShutdown
-		stale.Status.Ports = nil
-		f.seed(stale, f.allocatedGameServer("zone-live", "uid-live", testAttemptID))
+		f := fixtureWithStaleAllocation(t)
 
 		err := f.adapter.Release(context.Background(), nakamalease.Lease{
 			UserID:        testUserID,
