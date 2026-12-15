@@ -489,17 +489,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "581685ac4478ab7a166c8ae5778489bfcab1fbffdcb1248edc1d88e8807afaec",
-      "format": "gdscript",
-      "files": [
-        "client/tests/plate_junction_test.gd",
-        "client/tests/plate_junction_test.gd"
-      ],
-      "fragmentSHA256": "693ccc76ad17952907632d59edb0fd074e3ff4731d8dd8b6ea48b30208455e65",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "5910a3dacf10a51505c8726e59d54b2b3c2341fd7ee74cf88cc69059f02ec147",
       "format": "gdscript",
       "files": [
@@ -508,17 +497,6 @@
       ],
       "fragmentSHA256": "06e6094d426d1f5ddcaa581416bfd3651ae8e18569a321b74bc1f120ff0c8167",
       "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "59758bd44df7566cf7e3855f3073d692b54657b28225ac8c89a7727ed89119a7",
-      "format": "gdscript",
-      "files": [
-        "client/tests/plate_junction_test.gd",
-        "client/tests/plate_junction_test.gd"
-      ],
-      "fragmentSHA256": "8055a5bde12593d4b7984d7f685ff049a41270c89dcb508a47bb9cab6a36dde9",
-      "occurrences": 2,
       "cleanupIssue": 276
     },
     {
@@ -870,17 +848,6 @@
         "client/tools/frame_capture.gd"
       ],
       "fragmentSHA256": "61f9013cdd4e1b94b4a3cc2c2cc948c0cba0a6d1dd3e58a0fd1e3ae3aab02bf1",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "9a507e53d0dfee1268ac78c64ae907988b36dd481f822c524dd7f0ae27458818",
-      "format": "gdscript",
-      "files": [
-        "client/tests/plate_junction_test.gd",
-        "client/tests/plate_junction_test.gd"
-      ],
-      "fragmentSHA256": "02b13f55c46511004067a754fd26543ae7bf8b2dff2699d52f4006d262a68e36",
       "occurrences": 1,
       "cleanupIssue": 276
     },
@@ -1476,17 +1443,6 @@
       ],
       "fragmentSHA256": "0cef85c70065d6b950651a666bdc854436de4a15b6a0dad0f1c96a5aa55c2da0",
       "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "e6ef1643aa51a1d8e9a1f7a1f3837f63d819b8b13e9599fa60f9addde58eca77",
-      "format": "gdscript",
-      "files": [
-        "client/tests/plate_junction_test.gd",
-        "client/tests/plate_junction_test.gd"
-      ],
-      "fragmentSHA256": "41e290ac576dbb02d359bb0e4576c1e9da21339ae4840aff6c0e20f309cd73e7",
-      "occurrences": 2,
       "cleanupIssue": 276
     },
     {
