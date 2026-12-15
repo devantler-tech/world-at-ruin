@@ -97,7 +97,7 @@ func _check_foreign_stage_survives() -> void:
 	if not (BootRecovery.load_state(_probe)["ok"] as bool):
 		_fail("the recovery state did not land while a foreign stage was present")
 
-	_remove(_probe)
+	PersistenceTestSupport.remove_file(_probe)
 
 
 ## 3. A completed save leaves no staging file — matched BY PREFIX, never by the
@@ -112,7 +112,7 @@ func _check_no_stage_left_behind() -> void:
 	var leftovers: Array[String] = observation["stages"]
 	if not leftovers.is_empty():
 		_fail("save left staging files behind: %s" % ", ".join(leftovers))
-	_remove(_probe)
+	PersistenceTestSupport.remove_file(_probe)
 
 
 ## 4. A stage abandoned by a crashed writer is reclaimed by the next write.
@@ -124,8 +124,8 @@ func _check_abandoned_stage_reclaimed() -> void:
 		_fail("save failed with an abandoned stage present: %s" % str(saved["reason"]))
 	if FileAccess.file_exists(abandoned):
 		_fail("an abandoned stage was not reclaimed")
-	_remove(abandoned)
-	_remove(_probe)
+	PersistenceTestSupport.remove_file(abandoned)
+	PersistenceTestSupport.remove_file(_probe)
 
 
 ## 5. The sweep never runs while the lock is held by someone else.
@@ -162,10 +162,10 @@ func _check_sweep_never_runs_unlocked() -> void:
 	if not FileAccess.file_exists(live):
 		_fail("an unlocked sweep destroyed the lock holder's live staging file")
 
-	_remove(live)
+	PersistenceTestSupport.remove_file(live)
 	FileLock.remove_dir(lock)
 	FileLock.clear_for_test()
-	_remove(_probe)
+	PersistenceTestSupport.remove_file(_probe)
 
 
 ## A minimal state every write-side predicate accepts.
@@ -175,22 +175,9 @@ func _state() -> Dictionary:
 	return state
 
 
-## Every staging file for the probe, matched by prefix.
-func _stages() -> Array[String]:
-	return PersistenceTestSupport.staging_names(_probe, BootRecovery.WRITE_TMP_SUFFIX)
-
-
 func _write_text(path: String, text: String) -> void:
 	if not PersistenceTestSupport.write_text(path, text):
 		_fail("could not seed %s" % path)
-
-
-func _read_text(path: String) -> String:
-	return PersistenceTestSupport.read_text(path, false)
-
-
-func _remove(path: String) -> void:
-	PersistenceTestSupport.remove_file(path)
 
 
 func _fail(message: String) -> void:
@@ -202,11 +189,9 @@ func _cleanup() -> void:
 	BootRecovery.clear_refusals_for_test()
 	FileLock.remove_dir(FileLock.path_for(_probe))
 	FileLock.clear_for_test()
-	_remove(_probe)
-	_remove(_probe + ".tmp")
-	var parent := _probe.get_base_dir()
-	for entry: String in _stages():
-		_remove(parent.path_join(entry))
+	PersistenceTestSupport.remove_file(_probe)
+	PersistenceTestSupport.remove_file(_probe + ".tmp")
+	PersistenceTestSupport.remove_staging_files(_probe, BootRecovery.WRITE_TMP_SUFFIX)
 
 
 func _exit_tree() -> void:
