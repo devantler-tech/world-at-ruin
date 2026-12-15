@@ -78,6 +78,32 @@ if "$tmp_dir/guard" scan "$scanner" "$tmp_dir/removed" "$tmp_dir/config.json" >"
   exit 1
 fi
 grep -q 'fresh report directory' "$tmp_dir/stale.log"
+
+# A conventional filename must be staged, tokenized and checked as Go module
+# source even though the extension alone does not identify a Go module.
+mkdir -p modules/alpha modules/beta
+module_requirements() {
+  printf 'go 1.27\n\nrequire (\n'
+  for i in $(seq 1 12); do printf '  example.com/dependency%d v1.2.%d\n' "$i" "$i"; done
+  printf ')\n'
+}
+{
+  printf 'module example.com/alpha\n\n'
+  module_requirements
+} >modules/alpha/go.mod
+{
+  printf 'module example.com/beta\n\n'
+  module_requirements
+} >modules/beta/go.mod
+git add modules/alpha/go.mod modules/beta/go.mod
+"$tmp_dir/guard" scan "$scanner" "$tmp_dir/modules" "$tmp_dir/config.json" >>"$tmp_dir/scan.log" 2>&1
+jq -e '."go-module" == 2' "$tmp_dir/modules/selected-source-counts.json" >/dev/null
+if run_check "$tmp_dir/modules" >"$tmp_dir/modules.log" 2>&1; then
+  echo 'TEST FAIL — actual new Go module duplicate passed' >&2
+  exit 1
+fi
+grep -q 'unaccepted clone:.*go\.mod:.*and .*go\.mod:' "$tmp_dir/modules.log"
+
 # A frozen-reference split through the real scanner: an edit inside the live
 # copy passes only against the base scan, and new copying still fails.
 frozen_body() {
