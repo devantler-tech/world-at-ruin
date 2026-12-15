@@ -113,7 +113,9 @@ lock authorizes the cold build. Run
 and `bash tools/trusted-runtime-transaction.test.sh`. See
 [the inventory procedure](../../docs/ci/trusted-runtime-inventory.md).
 
-The required duplication gate uses the same jscpd 5.0.16 settings as MegaLinter.
+The required duplication gate uses jscpd 5.4.2, matching MegaLinter 10.2.0.
+Its tracked source inventory includes conventional filenames, such as
+`go.mod` and `Dockerfile`, and the scanner's known extensions.
 Run `bash tools/duplication-guard.test.sh` after installing its locked scanner
 with `npm ci --prefix tools/duplication --ignore-scripts --no-audit --no-fund`.
 `bash tools/duplication-guard.sh` checks the real tree and open cleanup owner.
