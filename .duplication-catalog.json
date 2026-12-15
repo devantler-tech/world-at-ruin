@@ -412,17 +412,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "59758bd44df7566cf7e3855f3073d692b54657b28225ac8c89a7727ed89119a7",
-      "format": "gdscript",
-      "files": [
-        "client/tests/plate_junction_test.gd",
-        "client/tests/plate_junction_test.gd"
-      ],
-      "fragmentSHA256": "8055a5bde12593d4b7984d7f685ff049a41270c89dcb508a47bb9cab6a36dde9",
-      "occurrences": 2,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "6180e568cd94394b49f0dbcbf97ce181c919015af5729c04b57dfb69b752df50",
       "format": "go",
       "files": [
@@ -1149,17 +1138,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "e6ef1643aa51a1d8e9a1f7a1f3837f63d819b8b13e9599fa60f9addde58eca77",
-      "format": "gdscript",
-      "files": [
-        "client/tests/plate_junction_test.gd",
-        "client/tests/plate_junction_test.gd"
-      ],
-      "fragmentSHA256": "41e290ac576dbb02d359bb0e4576c1e9da21339ae4840aff6c0e20f309cd73e7",
-      "occurrences": 2,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "e7115ede7bb67fb6fc906dbe86fe2e2eb930076c190050ae7a8f8921a1ce8d52",
       "format": "go",
       "files": [
@@ -1224,17 +1202,6 @@
       "fragmentSHA256": "430b3b14ff9592b297f7ee06379f387d53e5f15a9690903b8e3553fd4f8721a1",
       "occurrences": 1,
       "reason": "Before/after measurement records preserve the original observations, including unchanged rows."
-    },
-    {
-      "identitySHA256": "f24c739832ad39d3b04f5c359e71f5a2594fc9d4616396ff3843a910f3d4cd11",
-      "format": "gdscript",
-      "files": [
-        "client/tests/plate_junction_test.gd",
-        "client/tests/plate_junction_test.gd"
-      ],
-      "fragmentSHA256": "1e1bfe36cb504233cf79fc9d0066bda36f2d93d9db1af2782d6034dae069d35b",
-      "occurrences": 1,
-      "cleanupIssue": 276
     },
     {
       "identitySHA256": "f27d784a225d6a23afb511e541e822eff1555c37b7b60b3dbd52238d47aaf130",

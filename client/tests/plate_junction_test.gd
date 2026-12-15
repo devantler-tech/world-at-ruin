@@ -171,6 +171,13 @@ func _hash3(p: Vector3) -> float:
 	return s - floor(s)
 
 
+func _plate_centre(cell: Vector2) -> Vector2:
+	var jitter := Vector2(
+		_hash3(Vector3(cell.x, cell.y, 0.0)),
+		_hash3(Vector3(cell.x, cell.y, 7.0)))
+	return cell + Vector2(0.15, 0.15) + 0.7 * jitter
+
+
 ## The three nearest identities plus the fourth-nearest distance, as
 ## `terrain_plates` reports them.
 func _plates(uv: Vector2, radius: int = 2) -> Dictionary:
@@ -194,10 +201,7 @@ func _plates(uv: Vector2, radius: int = 2) -> Dictionary:
 	for j in range(-radius, radius + 1):
 		for i in range(-radius, radius + 1):
 			var cell := base + Vector2(float(i), float(j))
-			var jitter := Vector2(
-				_hash3(Vector3(cell.x, cell.y, 0.0)),
-				_hash3(Vector3(cell.x, cell.y, 7.0)))
-			var centre := cell + Vector2(0.15, 0.15) + 0.7 * jitter
+			var centre := _plate_centre(cell)
 			var d := uv.distance_to(centre)
 			if d < f1:
 				f4 = f3
@@ -301,11 +305,7 @@ func _full_window_separator_footprint(
 	for j in range(-radius, radius + 1):
 		for i in range(-radius, radius + 1):
 			var cell := base + Vector2(float(i), float(j))
-			var jitter := Vector2(
-				_hash3(Vector3(cell.x, cell.y, 0.0)),
-				_hash3(Vector3(cell.x, cell.y, 7.0)))
-			var centre := cell + Vector2(0.15, 0.15) + 0.7 * jitter
-			var e := uv - centre
+			var e := uv - _plate_centre(cell)
 			var weight := _candidate_coverage(
 				e.length(), float(p["f1"]), footprint)
 			var n := e.normalized()
@@ -434,19 +434,13 @@ func _full_window_blend(
 		footprint: float = FOOTPRINT,
 		radius: int = 2) -> PackedFloat64Array:
 	var base := Vector2(floor(uv.x), floor(uv.y))
-	var w: float = maxf(footprint, 1e-6)
+	var nearest := float(p["f1"])
 	var total := 0.0
 	var out := PackedFloat64Array([0.0, 0.0, 0.0, 0.0])
 	for j in range(-radius, radius + 1):
 		for i in range(-radius, radius + 1):
 			var cell := base + Vector2(float(i), float(j))
-			var jitter := Vector2(
-				_hash3(Vector3(cell.x, cell.y, 0.0)),
-				_hash3(Vector3(cell.x, cell.y, 7.0)))
-			var centre := cell + Vector2(0.15, 0.15) + 0.7 * jitter
-			var d := uv.distance_to(centre)
-			var weight: float = 1.0 - smoothstep(
-				0.0, w, d - float(p["f1"]))
+			var weight := _candidate_coverage(uv.distance_to(_plate_centre(cell)), nearest, footprint)
 			var col := _substance(cell)
 			out[0] += col.x * weight
 			out[1] += col.y * weight
@@ -476,19 +470,13 @@ func _full_window_cavity_amps(
 		e2.normalized() - e1.normalized()
 	).length() * (AMP_GAIN / CRACK_WIDTH) * PLATE_SCALE
 	var base := Vector2(floor(uv.x), floor(uv.y))
-	var w: float = maxf(footprint, 1e-6)
+	var nearest := float(p["f1"])
 	var total := 0.0
 	var out := 0.0
 	for j in range(-radius, radius + 1):
 		for i in range(-radius, radius + 1):
 			var cell := base + Vector2(float(i), float(j))
-			var jitter := Vector2(
-				_hash3(Vector3(cell.x, cell.y, 0.0)),
-				_hash3(Vector3(cell.x, cell.y, 7.0)))
-			var centre := cell + Vector2(0.15, 0.15) + 0.7 * jitter
-			var d := uv.distance_to(centre)
-			var weight: float = 1.0 - smoothstep(
-				0.0, w, d - float(p["f1"]))
+			var weight := _candidate_coverage(uv.distance_to(_plate_centre(cell)), nearest, footprint)
 			var amp := minf(k * _is_slab(cell), AMP_CEILING)
 			out += amp * amp * weight
 			total += weight
@@ -1151,20 +1139,29 @@ func _check_footprint_coverage_authority() -> void:
 		% [high_delta, low_delta, remote_gain])
 
 
-## At an exact c2/c3 identity swap, the pair separator itself changes identity.
-## Third-cell coverage may retire the correction away from that bisector, but
-## it cannot leave any coefficient on the ordered c2 centre at the swap.
-func _check_exact_pair_swap_footprint() -> void:
-	var uv := Vector2.ZERO
-	var before := {
+func _footprint_swap_fixture(fourth_distance: float) -> Dictionary:
+	return {
 		"c1": Vector2(0.70, 0.20),
 		"c2": Vector2(-1.00, 0.10),
 		"c3": Vector2(0.15, 1.00),
 		"f1": 0.0,
 		"f2": FOOTPRINT * 0.94,
 		"f3": FOOTPRINT * 0.94,
-		"f4": FOOTPRINT * 3.0,
+		"f4": fourth_distance,
 	}
+
+
+func _footprint_swap_jump(before: Dictionary, after: Dictionary) -> float:
+	var a := _separator_footprint(before, Vector2.ZERO)
+	var b := _separator_footprint(after, Vector2.ZERO)
+	return absf(a - b)
+
+
+## At an exact c2/c3 identity swap, the pair separator itself changes identity.
+## Third-cell coverage may retire the correction away from that bisector, but
+## it cannot leave any coefficient on the ordered c2 centre at the swap.
+func _check_exact_pair_swap_footprint() -> void:
+	var before := _footprint_swap_fixture(FOOTPRINT * 3.0)
 	var after := before.duplicate()
 	after["c2"] = before["c3"]
 	after["c3"] = before["c2"]
@@ -1174,9 +1171,7 @@ func _check_exact_pair_swap_footprint() -> void:
 	if coverage_authority <= 0.0 or coverage_authority >= 1.0:
 		_fail("control: the exact pair swap probe has coverage authority "
 			+ "%.9f — it must exercise the interior of the fade" % coverage_authority)
-	var a := _separator_footprint(before, uv)
-	var b := _separator_footprint(after, uv)
-	var jump := absf(a - b)
+	var jump := _footprint_swap_jump(before, after)
 	if jump > 0.000000001:
 		_fail("the exact c2/c3 swap leaves %.9f of ordered c2 footprint inside "
 			% jump
@@ -1191,19 +1186,10 @@ func _check_exact_pair_swap_footprint() -> void:
 ## active. Its coverage-faded fallback cannot be the ordered c1/c2 separator,
 ## because c2 is precisely the identity exchanged in this probe.
 func _check_combined_pair_higher_swap_footprint() -> void:
-	var uv := Vector2.ZERO
-	var before := {
-		"c1": Vector2(0.70, 0.20),
-		"c2": Vector2(-1.00, 0.10),
-		"c3": Vector2(0.15, 1.00),
-		"f1": 0.0,
-		"f2": FOOTPRINT * 0.94,
-		"f3": FOOTPRINT * 0.94,
-		"f4": FOOTPRINT * 0.96,
-		# Algebra-only identity-free whole-window result. The real 5x5 helper
-		# is independently covered by the vertex and grid-boundary probes.
-		"window_footprint": FOOTPRINT * 0.80,
-	}
+	var before := _footprint_swap_fixture(FOOTPRINT * 0.96)
+	# Algebra-only identity-free whole-window result. The real 5x5 helper
+	# is independently covered by the vertex and grid-boundary probes.
+	before["window_footprint"] = FOOTPRINT * 0.80
 	var after := before.duplicate()
 	after["c2"] = before["c3"]
 	after["c3"] = before["c2"]
@@ -1213,9 +1199,7 @@ func _check_combined_pair_higher_swap_footprint() -> void:
 	if fourth_authority <= 0.0 or fourth_authority >= 1.0:
 		_fail("control: the combined pair/higher probe has fourth authority "
 			+ "%.9f — it must exercise the interior of the fade" % fourth_authority)
-	var a := _separator_footprint(before, uv)
-	var b := _separator_footprint(after, uv)
-	var jump := absf(a - b)
+	var jump := _footprint_swap_jump(before, after)
 	if jump > 0.000000001:
 		_fail("the c2/c3 swap leaves %.9f of ordered pair footprint while the "
 			% jump
@@ -1230,16 +1214,7 @@ func _check_combined_pair_higher_swap_footprint() -> void:
 ## sorted distance remains equal. Coverage fading may retire the correction,
 ## but it cannot leave any coefficient on that ordered centre during the fade.
 func _check_exact_higher_order_swap_footprint() -> void:
-	var uv := Vector2.ZERO
-	var before := {
-		"c1": Vector2(0.70, 0.20),
-		"c2": Vector2(-1.00, 0.10),
-		"c3": Vector2(0.15, 1.00),
-		"f1": 0.0,
-		"f2": FOOTPRINT * 0.94,
-		"f3": FOOTPRINT * 0.94,
-		"f4": FOOTPRINT * 0.94,
-	}
+	var before := _footprint_swap_fixture(FOOTPRINT * 0.94)
 	var after := before.duplicate()
 	after["c3"] = Vector2(-0.80, -0.60)
 	var fourth_coverage := _candidate_coverage(
@@ -1248,9 +1223,7 @@ func _check_exact_higher_order_swap_footprint() -> void:
 	if coverage_authority <= 0.0 or coverage_authority >= 1.0:
 		_fail("control: the exact higher-order swap probe has coverage authority "
 			+ "%.9f — it must exercise the interior of the fade" % coverage_authority)
-	var a := _separator_footprint(before, uv)
-	var b := _separator_footprint(after, uv)
-	var jump := absf(a - b)
+	var jump := _footprint_swap_jump(before, after)
 	if jump > 0.000000001:
 		_fail("the exact c3/c4 swap leaves %.9f of ordered c3 footprint inside "
 			% jump
