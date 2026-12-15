@@ -123,7 +123,7 @@ not the search.
 | Reference | Anchors | Why it is the right anchor |
 |---|---|---|
 | **[Numenera](https://numenera.com/)** — Monte Cook's Ninth World | **the world** | A far-future Earth whose people live medievally amid the incomprehensible remnants of prior civilisations, treated exactly as magic is treated in a fantasy setting. That *is* the one-line style above, already written down by someone else and illustrated. Its native tech level is medieval and its technology reads as inherited and half-understood rather than factory-made — which is the setting test above. |
-| **[Kingmakers](https://store.steampowered.com/app/2109770/Kingmakers/)** | **character look** | Its knights carry a **legible armour tier ladder** — steel, hardened steel, then a gold titanium alloy — where the tier is readable from the surface itself rather than from a stat sheet. That is precisely what #222's equipment slots need, and its futuristic-against-medieval juxtaposition on a single figure is the clash this game has to sell. |
+| **[Kingmakers](https://www.playkingmakers.com/)** | **character look** | Its knights carry a **legible armour tier ladder** — steel, hardened steel, then a gold titanium alloy — where the tier is readable from the surface itself rather than from a stat sheet. That is precisely what #222's equipment slots need, and its futuristic-against-medieval juxtaposition on a single figure is the clash this game has to sell. |
 | **[Fatekeeper](https://fatekeeper.thqnordic.com/)** (THQ Nordic, 2026) | **the visual target** | Dark-fantasy art direction carried by materials and light: damp stone, weathered wood, rusted armour, dramatic key lighting, and magic that acts as a real light source rather than an overlay. Its gear reads Viking-derived amid statuary from other cultures, so the world feels mythically layered rather than one consistent period — the same "many prior ages" read the Ninth World needs. |
 
 **Read Numenera as concept art, not as screenshots.** It is a tabletop game, so its references are
@@ -535,7 +535,7 @@ fields, or ships a versioned zero-loss migration that renders historical recipes
 changes only what the player is offered. Flagged for the maintainer's steer rather than decided
 here — but the compatibility constraint is not a matter of taste, and holds whichever way he steers.
 
-**Reference — primary: [Kingmakers](https://store.steampowered.com/app/2109770/Kingmakers/).** The
+**Reference — primary: [Kingmakers](https://www.playkingmakers.com/).** The
 named character-look anchor, and it answers the hardest half of this gap: its knights wear a **tier
 ladder you can read off the armour itself** — steel, hardened steel, gold titanium alloy — so rank
 is visible in the material rather than in a tooltip. That is what makes layered equipment slots
