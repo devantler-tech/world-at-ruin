@@ -247,7 +247,7 @@ func (entry link) retryable() bool {
 		return true
 	}
 	switch entry.Status.Code {
-	case 429, 503, 504:
+	case 429, 500, 502, 503, 504:
 		return true
 	default:
 		return false

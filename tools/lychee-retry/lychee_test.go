@@ -61,7 +61,7 @@ func TestPersistentServerErrorStillFails(t *testing.T) {
 
 func forEachServerError(t *testing.T, test func(*testing.T, int)) {
 	t.Helper()
-	for _, status := range []int{503, 504} {
+	for _, status := range []int{http.StatusInternalServerError, http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout} {
 		t.Run(fmt.Sprint(status), func(t *testing.T) {
 			t.Parallel()
 			test(t, status)
@@ -86,7 +86,7 @@ func TestTimeoutRetries(t *testing.T) {
 		{"recovered timeout", []int{timeout, http.StatusOK}, ""},
 		{"timeout then dead link", []int{timeout, http.StatusNotFound}, "[404]"},
 		{"server error then timeout", []int{http.StatusServiceUnavailable, timeout, http.StatusOK}, ""},
-		{"shared budget exhausted", []int{timeout, 429, timeout, 503, timeout, timeout}, "[timeout]"},
+		{"shared budget exhausted", []int{timeout, 429, 502, 503, 500, timeout}, "[timeout]"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
