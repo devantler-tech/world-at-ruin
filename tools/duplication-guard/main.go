@@ -22,8 +22,8 @@ import (
 	"unicode/utf8"
 )
 
-const adoptionRevision = "afd354c2987d92b89156d7bd96ddc34f7172bb8a"
-const scannerVersion = "cpd 5.0.16"
+const adoptionRevision = "4aac026bd2f45e8c6af59238c8fc55bb9238850e"
+const scannerVersion = "jscpd 5.4.2"
 const cleanupOwner = 276
 
 // A frozen reference is a historical copy kept byte-for-byte as a compatibility
@@ -37,9 +37,9 @@ const frozenReferenceReason = "Frozen version-4 save-reader reference; changing 
 // a coverage excess is copied text, not a cut.
 var cutToken = regexp.MustCompile(`^(?:[A-Za-z_][A-Za-z0-9_]{0,63}|[0-9]{1,64}|[^A-Za-z0-9_\s])$`)
 
-// Hash of the generated catalog from the independently measured adoption tree.
-// Neither an absent base file nor the adoption SHA permits an invented baseline.
-const adoptionCatalogSHA = "2acbd35b5aec09ce46e1797987dd7b32fcefe41449ef1526c0e32ccb6d4889d7"
+// Hash of the catalog measured by jscpd 5.4.2 on the exact protected adoption
+// tree. Later bases must compare against their checked-in catalog.
+const adoptionCatalogSHA = "ed84e8493f2f6f70471879a8957bed5988f118e31a4efb296b93ff4f8510ae63"
 
 //go:embed formats.json
 var formatData []byte
@@ -179,7 +179,7 @@ func settings(path string) (string, error) {
 		Arguments       []string       `json:"arguments"`
 		SourceSelection string         `json:"sourceSelection"`
 		FormatsSHA      string         `json:"formatsSHA256"`
-	}{Config: config, Arguments: []string{"--no-gitignore"}, SourceSelection: "tracked-readable-unsuppressed-v1", FormatsSHA: digest(formatData)})
+	}{Config: config, Arguments: []string{"--no-gitignore"}, SourceSelection: "tracked-readable-unsuppressed-v2", FormatsSHA: digest(formatData)})
 	return digest(data), err
 }
 
@@ -359,15 +359,15 @@ func check(reportPath, catalogPath, basePath, configPath, ownerPath, revision, b
 		return fmt.Errorf("detection settings changed")
 	}
 	var previous map[string]entry
-	if basePath == "" {
-		if revision != adoptionRevision {
-			return fmt.Errorf("catalog bootstrap requires exact adoption revision")
-		}
+	if revision == adoptionRevision {
 		data, err := json.Marshal(c)
 		if err != nil || digest(append(data, '\n')) != adoptionCatalogSHA {
 			return fmt.Errorf("catalog bootstrap requires the exact reviewed adoption catalog")
 		}
 	} else {
+		if basePath == "" {
+			return fmt.Errorf("catalog bootstrap requires exact adoption revision")
+		}
 		var base catalog
 		base, previous, err = readCatalog(basePath)
 		if err != nil {
@@ -764,7 +764,10 @@ func scan(scanner, output, configPath string) error {
 
 // stageSources copies readable tracked language sources without ignore-file suppression.
 func stageSources(ctx context.Context, configPath string) (stage string, counts map[string]int, err error) {
-	var formats map[string]string
+	var formats struct {
+		Extensions map[string]string `json:"extensions"`
+		Names      map[string]string `json:"names"`
+	}
 	if err = json.Unmarshal(formatData, &formats); err != nil {
 		return "", nil, err
 	}
@@ -829,8 +832,10 @@ func stageSources(ctx context.Context, configPath string) (stage string, counts 
 		}
 		// Known binary assets are not language inputs. For other paths, read
 		// before language detection so unreadability cannot erase shebangs.
-		ext := strings.TrimPrefix(filepath.Ext(name), ".")
-		format := formats[ext]
+		format := formats.Names[base]
+		if ext := filepath.Ext(base); format == "" && ext != base {
+			format = formats.Extensions[strings.TrimPrefix(ext, ".")]
+		}
 		if format == "" && info.Size() > 1048576 {
 			file, openErr := os.Open(name)
 			if openErr != nil {
