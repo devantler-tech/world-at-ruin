@@ -27,7 +27,7 @@ func TestCitationRoundTripPreservesEntities(t *testing.T) {
 	verify(source)
 	for _, makeInput := range []func() (string, error){
 		func() (string, error) { return extract(nil, []string{source}) },
-		func() (string, error) { return retryInput(want) },
+		func() (string, error) { return retryInput(map[string]bool{want: true}) },
 	} {
 		path, err := makeInput()
 		if err != nil {
@@ -64,6 +64,29 @@ func TestValidatorReportsFailClosed(t *testing.T) {
 			t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 			if _, err := check(nil, []string{"README.md"}); (err != nil) != test.wantError {
 				t.Fatalf("report accepted=%t, want=%t: %v", err == nil, !test.wantError, err)
+			}
+		})
+	}
+}
+
+func TestRetryableNetworkReport(t *testing.T) {
+	tests := []struct {
+		name string
+		code int
+		text string
+		want bool
+	}{
+		{"Linux reset", 0, "Network error: Network error: Connection reset by peer (os error 104)", true},
+		{"other network error", 0, "Network error: invalid peer certificate", false},
+		{"HTTP denial", 403, "Network error: Connection reset by peer (os error 104)", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var observation link
+			observation.Status.Code = tt.code
+			observation.Status.Text = tt.text
+			if got := observation.retryable(); got != tt.want {
+				t.Fatalf("retryable() = %t, want %t", got, tt.want)
 			}
 		})
 	}

@@ -33,11 +33,7 @@ var control *rest.Config
 
 func TestConcurrentCommitAndFenceCopies(t *testing.T) {
 	api, obj := resource(t)
-	cfg, h := proxy(t)
-	g := prepare(t, client(t, cfg, obj.Namespace))
-	first := make(chan error, 1)
-	go func() { first <- g.Commit(context.Background()) }()
-	reached(t, h)
+	g, h, first := startHeldCommit(t, obj.Namespace)
 	var wg sync.WaitGroup
 	results := make(chan error, 16)
 	for range 16 {
@@ -343,13 +339,19 @@ func storedStatus(t *testing.T, h *heldRequest, want int) {
 	}
 }
 
-func TestUnfencedLateWriteCommits(t *testing.T) {
-	api, obj := resource(t)
+func startHeldCommit(t *testing.T, namespace string) (gameservercommit.Grant, *heldRequest, <-chan error) {
+	t.Helper()
 	cfg, h := proxy(t)
-	g := prepare(t, client(t, cfg, obj.Namespace))
+	g := prepare(t, client(t, cfg, namespace))
 	done := make(chan error, 1)
 	go func() { done <- g.Commit(context.Background()) }()
 	reached(t, h)
+	return g, h, done
+}
+
+func TestUnfencedLateWriteCommits(t *testing.T) {
+	api, obj := resource(t)
+	_, h, done := startHeldCommit(t, obj.Namespace)
 	h.unblock()
 	storedStatus(t, h, 200)
 	if err := <-done; err != nil {
@@ -362,11 +364,7 @@ func TestUnfencedLateWriteCommits(t *testing.T) {
 
 func TestBarrierRejectsHeldMutation(t *testing.T) {
 	api, obj := resource(t)
-	cfg, h := proxy(t)
-	g := prepare(t, client(t, cfg, obj.Namespace))
-	done := make(chan error, 1)
-	go func() { done <- g.Commit(context.Background()) }()
-	reached(t, h)
+	g, h, done := startHeldCommit(t, obj.Namespace)
 	observation(t, g, gameservercommit.Uncommitted)
 	barrier := read(t, api)
 	if barrier.ResourceVersion == obj.ResourceVersion || barrier.Annotations[gameservercommit.BarrierAnnotation] == "" {
@@ -446,11 +444,7 @@ func TestCancellationAndDeadlineDoNotProveAbsence(t *testing.T) {
 
 func TestRecreatedUIDIsUntouched(t *testing.T) {
 	api, obj := resource(t)
-	cfg, h := proxy(t)
-	g := prepare(t, client(t, cfg, obj.Namespace))
-	done := make(chan error, 1)
-	go func() { done <- g.Commit(context.Background()) }()
-	reached(t, h)
+	g, h, done := startHeldCommit(t, obj.Namespace)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	if err := api.Delete(ctx, obj.Name, metav1.DeleteOptions{Preconditions: &metav1.Preconditions{UID: &obj.UID}}); err != nil {
