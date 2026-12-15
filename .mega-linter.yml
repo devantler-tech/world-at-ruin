@@ -155,6 +155,10 @@ SPELL_LYCHEE_FILTER_REGEX_EXCLUDE: (\.github/(workflows|chainguard)/.*)
 # are answered immediately, so none of them wait for this timeout or benefit from it. The cost
 # of requests is bounded by lychee.toml: at most six attempts, each with this 45-second
 # timeout, plus retry backoff. Lychee checks URLs concurrently.
-SPELL_LYCHEE_ARGUMENTS: "--timeout 45"
+# Check the lockfile's JSCPD funding link through the same collective's public
+# JSON profile because the browser-facing route rate-limits automated requests.
+SPELL_LYCHEE_ARGUMENTS: >-
+  --timeout 45
+  --remap '^https://opencollective\.com/jscpd$ https://opencollective.com/jscpd.json'
 SPELL_LYCHEE_CLI_EXECUTABLE:
   - /tmp/world-at-ruin-lychee
