@@ -151,10 +151,9 @@ SPELL_LYCHEE_FILTER_REGEX_EXCLUDE: (\.github/(workflows|chainguard)/.*)
 # only a longer timeout passed. Temporary HTTP 429 responses are a separate case: the
 # bounded retry budget in lychee.toml gives that host time to recover between requests.
 #
-# Genuine failures stay blocking and stay fast: a 404, a DNS failure and a refused connection
-# are answered immediately, so none of them wait for this timeout or benefit from it. The cost
-# of requests is bounded by lychee.toml: at most six attempts, each with this 45-second
-# timeout, plus retry backoff. Lychee checks URLs concurrently.
+# A 404 fails after one request. Timeouts and transient connection failures share the
+# six-attempt budget in lychee.toml, with a 45-second timeout per attempt plus retry backoff.
+# Lychee checks URLs concurrently.
 SPELL_LYCHEE_ARGUMENTS: "--timeout 45"
 # Six 45-second attempts and 31 seconds of backoff can exhaust the default
 # 300-second limit before lychee reports its result. Allow time for host pacing.

@@ -4,7 +4,8 @@
 
 # Brief rate limits can outlast the default three retries even with host pacing.
 # Allow five retries (six attempts total), retaining lychee's exponential backoff.
-# The MegaLinter adapter owns this budget for timeouts and HTTP 429, 500, 502, 503 and 504.
+# The MegaLinter adapter owns this budget for temporary transport failures and HTTP
+# 429, 500, 502, 503 and 504.
 # Nested native retries are disabled so mixed outcomes share six attempts.
 # Persistent errors and dead links still fail.
 # tools/lychee-retry/lychee_test.go exercises this policy with the CI binary.

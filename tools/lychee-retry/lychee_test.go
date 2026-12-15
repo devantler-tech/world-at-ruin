@@ -5,6 +5,7 @@ package lycheeretry_test
 import (
 	"context"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -75,9 +76,10 @@ func TestRateLimitThenServerErrorSharesBudget(t *testing.T) {
 	checkLink(t, "mixed-status.html", 429, 2, 503, []int{429, 429, 503, 503, 503, 503}, false)
 }
 
-func TestTimeoutRetries(t *testing.T) {
+func TestTransportRetries(t *testing.T) {
 	t.Parallel()
 	const timeout = 0 // The fixture waits for the client to give up without sending a response.
+	const reset = -1
 	for _, tc := range []struct {
 		name     string
 		outcomes []int
@@ -87,6 +89,9 @@ func TestTimeoutRetries(t *testing.T) {
 		{"timeout then dead link", []int{timeout, http.StatusNotFound}, "[404]"},
 		{"server error then timeout", []int{http.StatusServiceUnavailable, timeout, http.StatusOK}, ""},
 		{"shared budget exhausted", []int{timeout, 429, 502, 503, 500, timeout}, "[timeout]"},
+		{"recovered reset", []int{reset, http.StatusOK}, ""},
+		{"reset then dead link", []int{reset, http.StatusNotFound}, "[404]"},
+		{"reset exhausts shared budget", []int{reset, 429, 502, reset, 503, reset}, "[0]"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -98,11 +103,14 @@ func TestTimeoutRetries(t *testing.T) {
 					return
 				}
 				status := tc.outcomes[attempt-1]
-				if status == timeout {
+				switch status {
+				case timeout:
 					<-r.Context().Done()
-					return
+				case reset:
+					resetConnection(t, w)
+				default:
+					w.WriteHeader(status)
 				}
-				w.WriteHeader(status)
 			}))
 			defer server.Close()
 			target := server.URL + "/page"
@@ -125,6 +133,24 @@ func TestTimeoutRetries(t *testing.T) {
 				t.Fatalf("validator did not report %s for the link: %v\n%s", tc.failure, err, output)
 			}
 		})
+	}
+}
+
+func resetConnection(t *testing.T, w http.ResponseWriter) {
+	t.Helper()
+	conn, _, err := http.NewResponseController(w).Hijack()
+	if err != nil {
+		t.Errorf("cannot reset fixture connection: %v", err)
+		return
+	}
+	defer conn.Close()
+	tcp, ok := conn.(*net.TCPConn)
+	if !ok {
+		t.Error("connection reset fixture requires a TCP connection")
+		return
+	}
+	if err := tcp.SetLinger(0); err != nil {
+		t.Errorf("cannot force fixture connection reset: %v", err)
 	}
 }
 

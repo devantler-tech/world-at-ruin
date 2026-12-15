@@ -69,6 +69,29 @@ func TestValidatorReportsFailClosed(t *testing.T) {
 	}
 }
 
+func TestRetryableNetworkReport(t *testing.T) {
+	tests := []struct {
+		name string
+		code int
+		text string
+		want bool
+	}{
+		{"Linux reset", 0, "Network error: Network error: Connection reset by peer (os error 104)", true},
+		{"other network error", 0, "Network error: invalid peer certificate", false},
+		{"HTTP denial", 403, "Network error: Connection reset by peer (os error 104)", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var observation link
+			observation.Status.Code = tt.code
+			observation.Status.Text = tt.text
+			if got := observation.retryable(); got != tt.want {
+				t.Fatalf("retryable() = %t, want %t", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestMissingValidatorFailsClosed(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	if _, err := check(nil, []string{"README.md"}); err == nil {

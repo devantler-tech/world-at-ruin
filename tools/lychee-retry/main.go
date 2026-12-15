@@ -86,7 +86,7 @@ func run(args []string) error {
 	if err != nil {
 		return err
 	}
-	// Native retries are disabled in every pass so timeout and HTTP failures
+	// Native retries are disabled in every pass so transport and HTTP failures
 	// share one budget, including duplicate citations across files.
 	failures, recovered, err := retryLinks(options, result.failedLinks(), budget)
 	if err != nil {
@@ -249,9 +249,21 @@ func (entry link) retryable() bool {
 	switch entry.Status.Code {
 	case 429, 500, 502, 503, 504:
 		return true
-	default:
-		return false
+	case 0:
+		cause, ok := strings.CutPrefix(entry.Status.Text, "Network error: ")
+		if !ok {
+			return false
+		}
+		// Lychee can wrap its own message once more when serializing the report.
+		cause = strings.TrimPrefix(cause, "Network error: ")
+		cause, _, _ = strings.Cut(cause, " (error sending request for url (")
+		switch cause {
+		case "Connection reset by peer (os error 104)", "Connection reset by peer (os error 54)",
+			"Connection failed. Check network connectivity and firewall settings":
+			return true
+		}
 	}
+	return false
 }
 
 // A URL CLI input tells lychee to fetch that document and extract its links.
