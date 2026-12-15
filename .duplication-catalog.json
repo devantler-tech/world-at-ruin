@@ -302,17 +302,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "3edf5765c4c7613042fa22677558c5052f891f689fe7b5ba2af47b9ea5547d5f",
-      "format": "go",
-      "files": [
-        "server/internal/gameservercommit/durable_test.go",
-        "server/internal/gameservercommit/durable_test.go"
-      ],
-      "fragmentSHA256": "6eb98e506b1c01c14034b11d14874e1fa8fa583a025ca9a1101bf770381d6e32",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "4bdd7c66c564ecd433a60d7ed5d68285f7820f625c34729ce09f582d09d6f681",
       "format": "go",
       "files": [
@@ -456,17 +445,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "64c545c5f93af199e6eda37eb4e4533bb3d294cf94e29463f8376a56b992f01e",
-      "format": "go",
-      "files": [
-        "server/internal/gameservercommit/durable_test.go",
-        "server/internal/gameservercommit/durable_test.go"
-      ],
-      "fragmentSHA256": "d2ca9c1721b991ef9a15978a34328c17fff5c45752cd14f2fe2de4f6256e7e70",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "64ccd9794fbc750148dfeadf9dbc8bea8ed2b56d6fac7c01ae88953fccfd8bb0",
       "format": "go",
       "files": [
@@ -562,17 +540,6 @@
         "server/internal/nakamatrial/movement_test.go"
       ],
       "fragmentSHA256": "4f57ed040245f6ff85649062c2b2892da3ae8e4761ec93c524525d515f85a550",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "8341f5845f279f7161c2a87f505560fdf463fdf5853079fd52bd80388181a1e9",
-      "format": "go",
-      "files": [
-        "server/internal/gameservercommit/durable_test.go",
-        "server/internal/gameservercommit/handoff_test.go"
-      ],
-      "fragmentSHA256": "96663d3d12a766815e3939bf01c53065b113b56ab10a10242aac438885e3e711",
       "occurrences": 1,
       "cleanupIssue": 276
     },
@@ -1015,17 +982,6 @@
       "fragmentSHA256": "e2b10663ebfaebf06709038b2c6f00b31d7130c314dcbf63c97d50d630d175ca",
       "occurrences": 1,
       "reason": "Frozen version-4 save-reader reference; changing it would erase the historical compatibility oracle."
-    },
-    {
-      "identitySHA256": "cda92f11f5af739b53ea7bca8aad64cff977c407b1cae0411288a9744d0d0f14",
-      "format": "go",
-      "files": [
-        "server/internal/gameservercommit/durable_test.go",
-        "server/internal/gameservercommit/handoff_test.go"
-      ],
-      "fragmentSHA256": "d2ca9c1721b991ef9a15978a34328c17fff5c45752cd14f2fe2de4f6256e7e70",
-      "occurrences": 1,
-      "cleanupIssue": 276
     },
     {
       "identitySHA256": "ceace96fc925c047ae943078fae8c0738dadbf4c0e813a97c4514d445fe2fc36",

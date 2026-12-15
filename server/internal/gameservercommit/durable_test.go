@@ -41,6 +41,41 @@ func (s *durableStorage) StorageWrite(ctx context.Context, writes []*runtime.Sto
 	return acks, err
 }
 
+func heldDurableStorage(t *testing.T, version string) *durableStorage {
+	t.Helper()
+	storage := &durableStorage{
+		Fake:        nakamastoragetest.New(),
+		holdVersion: version,
+		entered:     make(chan struct{}),
+		release:     make(chan struct{}),
+	}
+	t.Cleanup(func() {
+		select {
+		case <-storage.release:
+		default:
+			close(storage.release)
+		}
+	})
+	return storage
+}
+
+func waitForDurableClosure(t *testing.T, generation *Generation, timeoutMessage string) {
+	t.Helper()
+	deadline := time.Now().Add(time.Second)
+	for {
+		generation.state.mu.Lock()
+		closed := generation.state.closed
+		generation.state.mu.Unlock()
+		if closed {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal(timeoutMessage)
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
 func durableFixture(t *testing.T, storage allocatoradmission.Storage, handler http.HandlerFunc) *Generation {
 	t.Helper()
 	_, cfg := generationFixture(t, handler)
@@ -76,14 +111,7 @@ func durableRow(t *testing.T, storage *nakamastoragetest.Fake) struct {
 // Removing durable registration, using a second GET, or returning the wrapper
 // before its acknowledgment must break this storage/exposure ordering test.
 func TestDurablePreparationWaitsForCommittedRegistration(t *testing.T) {
-	s := &durableStorage{Fake: nakamastoragetest.New(), holdVersion: "v2", entered: make(chan struct{}), release: make(chan struct{})}
-	t.Cleanup(func() {
-		select {
-		case <-s.release:
-		default:
-			close(s.release)
-		}
-	})
+	s := heldDurableStorage(t, "v2")
 	var gets, puts atomic.Int32
 	handler := generationAPI(t, "")
 	g := durableFixture(t, s, func(w http.ResponseWriter, r *http.Request) {
@@ -143,14 +171,7 @@ func TestDurableGenerationDisabledBeforeDependencyInspection(t *testing.T) {
 }
 
 func TestDurableClosureAccountsLateUnexposedRegistration(t *testing.T) {
-	s := &durableStorage{Fake: nakamastoragetest.New(), holdVersion: "v3", entered: make(chan struct{}), release: make(chan struct{})}
-	t.Cleanup(func() {
-		select {
-		case <-s.release:
-		default:
-			close(s.release)
-		}
-	})
+	s := heldDurableStorage(t, "v3")
 	g := durableFixture(t, s, generationAPI(t, ""))
 	exported := generationPrepare(t, g, "pod-a", "zone-a")
 	prepared := make(chan error, 1)
@@ -173,19 +194,7 @@ func TestDurableClosureAccountsLateUnexposedRegistration(t *testing.T) {
 	}
 	done := make(chan fenced, 1)
 	go func() { r, err := g.Fence(context.Background()); done <- fenced{r, err} }()
-	deadline := time.Now().Add(time.Second)
-	for {
-		g.state.mu.Lock()
-		closed := g.state.closed
-		g.state.mu.Unlock()
-		if closed {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("local closure waited for storage")
-		}
-		time.Sleep(time.Millisecond)
-	}
+	waitForDurableClosure(t, g, "local closure waited for storage")
 	if err := exported.Commit(context.Background()); !errors.Is(err, ErrClosed) {
 		t.Fatalf("exported commit admission remained open: %v", err)
 	}
@@ -301,14 +310,7 @@ func TestDurablePreparationStillFreezingAtClosureDoesNotRegister(t *testing.T) {
 }
 
 func TestDurableRegistrationNeverRefreshesRecreatedTarget(t *testing.T) {
-	s := &durableStorage{Fake: nakamastoragetest.New(), holdVersion: "v2", entered: make(chan struct{}), release: make(chan struct{})}
-	t.Cleanup(func() {
-		select {
-		case <-s.release:
-		default:
-			close(s.release)
-		}
-	})
+	s := heldDurableStorage(t, "v2")
 	obj := ready()
 	obj.Name = "zone-a"
 	obj.UID = "uid-original"
@@ -376,14 +378,7 @@ func TestDurableRegistrationNeverRefreshesRecreatedTarget(t *testing.T) {
 }
 
 func TestDurableClosureDeadlineDoesNotWaitForRegistrationReply(t *testing.T) {
-	s := &durableStorage{Fake: nakamastoragetest.New(), holdVersion: "v3", entered: make(chan struct{}), release: make(chan struct{})}
-	t.Cleanup(func() {
-		select {
-		case <-s.release:
-		default:
-			close(s.release)
-		}
-	})
+	s := heldDurableStorage(t, "v3")
 	g := durableFixture(t, s, generationAPI(t, ""))
 	prior := generationPrepare(t, g, "pod-a", "zone-a")
 	done := make(chan error, 1)
