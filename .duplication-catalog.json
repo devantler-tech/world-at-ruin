@@ -148,17 +148,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "17e352a873457a63a162638e28b00c09aea81135917d04110d7f1866d09dcb88",
-      "format": "go",
-      "files": [
-        "server/agonesresources/adapter_test.go",
-        "server/agonesresources/adapter_test.go"
-      ],
-      "fragmentSHA256": "1074d46b2010c651b22a612a16b8e43b04cede08d07a0a0cb6f0201b3e3f7f02",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "1b25a001f36bbbf5c4f8f8d1cb9adc0ff7ec745590651893ec05887e5db2d8a8",
       "format": "go",
       "files": [
@@ -188,17 +177,6 @@
         "client/tools/plate_crossing_sweep.gd"
       ],
       "fragmentSHA256": "2abfff7b030c9e43cf564623dcba83344ec3520d53e23d40ea512d864b40d330",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "238ba3c7ebfb85daa09a3f609e733a5155356ee86c9e10ca39a81fd780ea1d1e",
-      "format": "go",
-      "files": [
-        "server/agonesresources/adapter_test.go",
-        "server/agonesresources/adapter_test.go"
-      ],
-      "fragmentSHA256": "488febc5812942eb367c7a39c698d92c9e238a7cff7ed6a3a16091851f1a88e2",
       "occurrences": 1,
       "cleanupIssue": 276
     },
@@ -1409,17 +1387,6 @@
         "client/tests/character_revert_boot_test.gd"
       ],
       "fragmentSHA256": "d77c5038fd7bfc0fd61f3b636ece77360aa4036a2459734084b07112e965ca0b",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "eb64d52035019d3c56271f7fb9b08465dd81cfb68cc89365736d9ed4a59a58b8",
-      "format": "go",
-      "files": [
-        "server/agonesresources/adapter_test.go",
-        "server/agonesresources/adapter_test.go"
-      ],
-      "fragmentSHA256": "125c28463357a1cc122bdb78b68cc27b18985ccf93f130d55992d5336712a69f",
       "occurrences": 1,
       "cleanupIssue": 276
     },

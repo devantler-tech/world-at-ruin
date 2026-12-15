@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -85,40 +86,20 @@ func run(args []string) error {
 	if err != nil {
 		return err
 	}
-	// Native retries are disabled in every pass so timeout and HTTP failures
+	// Native retries are disabled in every pass so transport and HTTP failures
 	// share one budget, including duplicate citations across files.
-	failures := result.failedLinks()
-	recovered := make(map[string]bool)
-	processed := make(map[string]link)
-	for i, entry := range failures {
-		if previous, ok := processed[entry.URL]; ok {
-			failures[i] = previous
-			continue
-		}
-		if !entry.retryable() || budget == 0 {
-			continue
-		}
-		latest, passed, err := retryLink(options, entry, budget)
-		if err != nil {
-			return err
-		}
-		failures[i] = latest
-		processed[entry.URL] = latest
-		if passed {
-			recovered[entry.URL] = true
-		}
+	failures, recovered, err := retryLinks(options, result.failedLinks(), budget)
+	if err != nil {
+		return err
 	}
-	fmt.Printf("Checked %d unique links; recovered %d temporary link failures\n", *result.Unique, len(recovered))
-	remaining := len(failures) - len(recovered) + *result.Unknown
+	fmt.Printf("Checked %d unique links; recovered %d temporary link failures\n", *result.Unique, recovered)
+	remaining := len(failures) + *result.Unknown
 	fmt.Printf("Errors............%d\n", remaining)
 	fmt.Printf("Unsupported.......%d\n", *result.Unsupported)
 	if remaining != 0 {
 		fmt.Printf("Documentation inputs: %s\n", strings.Join(inputs, ", "))
 	}
 	for _, entry := range failures {
-		if recovered[entry.URL] {
-			continue
-		}
 		if entry.timedOut {
 			fmt.Printf("[timeout] %s | %s\n", entry.URL, entry.Status.Text)
 		} else {
@@ -148,41 +129,71 @@ func (r report) failedLinks() []link {
 	return failures
 }
 
-func retryLink(options []string, entry link, budget int) (link, bool, error) {
-	input, err := retryInput(entry.URL)
-	if err != nil {
-		return entry, false, err
+func retryLinks(options []string, failures []link, budget int) ([]link, int, error) {
+	unresolved := make(map[string]link, len(failures))
+	for _, entry := range failures {
+		unresolved[entry.URL] = entry
 	}
-	defer os.Remove(input)
+	initial := len(unresolved)
 	for attempt := 0; attempt < budget; attempt++ {
-		time.Sleep(time.Second << attempt)
-		next, err := check(options, []string{input})
-		if err != nil {
-			return entry, false, err
-		}
-		if *next.Total != 1 || *next.Unique != 1 || *next.Unknown != 0 || *next.Unsupported != 0 || *next.Excludes != 0 {
-			return entry, false, fmt.Errorf("incomplete retry observation for %s", entry.URL)
-		}
-		if *next.Successful == 1 {
-			for _, successes := range next.SuccessMap {
-				for _, success := range successes {
-					if success.URL != entry.URL {
-						return entry, false, fmt.Errorf("retry success did not name the requested URL")
-					}
-				}
+		pending := make(map[string]bool)
+		for target, entry := range unresolved {
+			if entry.retryable() {
+				pending[target] = true
 			}
-			return entry, true, nil
 		}
-		failures := next.failedLinks()
-		if len(failures) != 1 || failures[0].URL != entry.URL {
-			return entry, false, fmt.Errorf("incomplete retry failure for %s", entry.URL)
-		}
-		entry = failures[0]
-		if !entry.retryable() {
+		if len(pending) == 0 {
 			break
 		}
+		// One native pass shares lychee's per-host pacing for this round.
+		time.Sleep(time.Second << attempt)
+		if err := retryRound(options, pending, unresolved); err != nil {
+			return nil, 0, err
+		}
 	}
-	return entry, false, nil
+	remaining := make([]link, 0, len(unresolved))
+	for _, entry := range failures {
+		if latest, ok := unresolved[entry.URL]; ok {
+			remaining = append(remaining, latest)
+			delete(unresolved, entry.URL)
+		}
+	}
+	return remaining, initial - len(remaining), nil
+}
+
+func retryRound(options []string, pending map[string]bool, unresolved map[string]link) error {
+	input, err := retryInput(pending)
+	if err != nil {
+		return err
+	}
+	defer os.Remove(input)
+	next, err := check(options, []string{input})
+	if err != nil {
+		return err
+	}
+	if *next.Total != len(pending) || *next.Unique != len(pending) || *next.Unknown != 0 || *next.Unsupported != 0 || *next.Excludes != 0 {
+		return fmt.Errorf("incomplete retry observation")
+	}
+	for _, failure := range next.failedLinks() {
+		if !pending[failure.URL] {
+			return fmt.Errorf("unexpected or repeated failed URL in retry report")
+		}
+		delete(pending, failure.URL)
+		unresolved[failure.URL] = failure
+	}
+	for _, successes := range next.SuccessMap {
+		for _, success := range successes {
+			if !pending[success.URL] {
+				return fmt.Errorf("unexpected or repeated successful URL in retry report")
+			}
+			delete(pending, success.URL)
+			delete(unresolved, success.URL)
+		}
+	}
+	if len(pending) != 0 {
+		return fmt.Errorf("retry report omitted requested URLs")
+	}
+	return nil
 }
 
 // Native extraction sees every original input and applies the production
@@ -198,7 +209,7 @@ func extract(options, inputs []string) (string, error) {
 		return "", fmt.Errorf("documentation extraction was not clean: %v\n%s", err, diagnostics.String())
 	}
 	seen := make(map[string]bool)
-	var content strings.Builder
+	var targets []string
 	for _, target := range strings.Split(strings.TrimSpace(string(output)), "\n") {
 		if target == "" || seen[target] {
 			continue
@@ -208,6 +219,14 @@ func extract(options, inputs []string) (string, error) {
 			return "", fmt.Errorf("invalid extracted URL")
 		}
 		seen[target] = true
+		targets = append(targets, target)
+	}
+	return writeLinkInput(targets)
+}
+
+func writeLinkInput(targets []string) (string, error) {
+	var content strings.Builder
+	for _, target := range targets {
 		fmt.Fprintf(&content, "[Documentation link](<%s>)\n", html.EscapeString(target))
 	}
 	file, err := os.CreateTemp("", "war-lychee-inputs-*.md")
@@ -218,7 +237,7 @@ func extract(options, inputs []string) (string, error) {
 	closeErr := file.Close()
 	if writeErr != nil || closeErr != nil {
 		os.Remove(file.Name())
-		return "", fmt.Errorf("cannot write extracted inputs: %v %v", writeErr, closeErr)
+		return "", fmt.Errorf("cannot write link inputs: %v %v", writeErr, closeErr)
 	}
 	return file.Name(), nil
 }
@@ -228,39 +247,38 @@ func (entry link) retryable() bool {
 		return true
 	}
 	switch entry.Status.Code {
-	case 429, 503, 504:
+	case 429, 500, 502, 503, 504:
 		return true
-	default:
-		return false
+	case 0:
+		cause, ok := strings.CutPrefix(entry.Status.Text, "Network error: ")
+		if !ok {
+			return false
+		}
+		// Lychee can wrap its own message once more when serializing the report.
+		cause = strings.TrimPrefix(cause, "Network error: ")
+		cause, _, _ = strings.Cut(cause, " (error sending request for url (")
+		switch cause {
+		case "Connection reset by peer (os error 104)", "Connection reset by peer (os error 54)",
+			"Connection failed. Check network connectivity and firewall settings":
+			return true
+		}
 	}
+	return false
 }
 
 // A URL CLI input tells lychee to fetch that document and extract its links.
-// A local Markdown citation instead rechecks the failed URL itself, once.
-func retryInput(target string) (string, error) {
-	u, err := url.Parse(target)
-	if err != nil {
-		return "", fmt.Errorf("invalid retry URL")
+// Local Markdown citations instead recheck the requested URLs themselves.
+func retryInput(pending map[string]bool) (string, error) {
+	targets := make([]string, 0, len(pending))
+	for target := range pending {
+		u, err := url.Parse(target)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || strings.ContainsAny(target, "\r\n<>") {
+			return "", fmt.Errorf("invalid retry URL")
+		}
+		targets = append(targets, target)
 	}
-	switch u.Scheme {
-	case "http", "https":
-	default:
-		return "", fmt.Errorf("invalid retry URL")
-	}
-	if u.Host == "" || strings.ContainsAny(target, "\r\n<>") {
-		return "", fmt.Errorf("invalid retry URL")
-	}
-	file, err := os.CreateTemp("", "war-lychee-retry-*.md")
-	if err != nil {
-		return "", err
-	}
-	_, writeErr := fmt.Fprintf(file, "[Retry](<%s>)\n", html.EscapeString(target))
-	closeErr := file.Close()
-	if writeErr != nil || closeErr != nil {
-		os.Remove(file.Name())
-		return "", fmt.Errorf("cannot write retry input: %v %v", writeErr, closeErr)
-	}
-	return file.Name(), nil
+	sort.Strings(targets)
+	return writeLinkInput(targets)
 }
 
 // MegaLinter supplies options followed by a list of files. Keep all options
