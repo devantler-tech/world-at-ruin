@@ -1087,7 +1087,7 @@ jobs:
   client-scene-proof:
     name: Complete client scene union
     needs: [client-scene-shards]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 5
     outputs:
       complete: ${{ steps.proof.outputs.complete }}
@@ -2884,7 +2884,7 @@ jobs:
   ci-required-checks:
     name: CI - Required Checks
     timeout-minutes: 5
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     permissions:
       contents: read
       # aggregate-job-checks reads Actions metadata for check-workflow-startup.
