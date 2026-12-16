@@ -1238,7 +1238,7 @@ jobs:
         id: capture-exported
         if: needs.detect-visual-changes.outputs.export_affecting == 'true'
         timeout-minutes: 15
-        uses: devantler-tech/world-at-ruin/.github/actions/capture-exported-head@abb21182e4df8bc7d1730088b0f0f5340e8830e9
+        uses: devantler-tech/world-at-ruin/.github/actions/capture-exported-head@009a71369e8e288fe94881dd3a25e1f04340177d
         with:
           archive-sha256: ${{ steps.export-client.outputs.archive-sha256 }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -2948,7 +2948,7 @@ jobs:
           CLOTH_RESULT: ${{ needs.frame-capture-cloth.result }}
           EVENT_NAME: ${{ github.event_name }}
         run: bash tools/client-proof-gate.sh
-      - uses: devantler-tech/.github/actions/aggregate-job-checks@f439be8d769eb5b89d836297c8203e2acf3ef51e # v26.12.12
+      - uses: devantler-tech/.github/actions/aggregate-job-checks@9b454cb6dd99a10961652a09a0bc7223e4b8c0b1 # v26.12.19
         with:
           check-workflow-startup: "true"
           # The capture jobs and detect-visual-changes are
