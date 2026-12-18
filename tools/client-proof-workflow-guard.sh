@@ -52,7 +52,7 @@ if ! yq -o=json '.' "$workflow" | jq -e '
   and (.jobs["ci-required-checks"] |
     keys == ["if","name","needs","permissions","runs-on","steps","timeout-minutes"]
     and .permissions == {contents:"read",actions:"read"}
-    and .name == "CI - Required Checks" and ."runs-on" == "ubuntu-latest" and ."timeout-minutes" == 5
+    and .name == "CI - Required Checks" and ."runs-on" == "ubuntu-24.04-arm" and ."timeout-minutes" == 5
     and .if == "${{ always() }}" and .needs == $required
     and (.steps | length) == 5
     and (.steps[0] | keys == ["uses","with"] and checkout)
