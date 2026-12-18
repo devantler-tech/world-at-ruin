@@ -12,7 +12,7 @@ require (
 require (
 	agones.dev/agones v1.62.0 // indirect
 	github.com/Microsoft/go-winio v0.6.4 // indirect
-	github.com/coder/websocket v1.8.15 // indirect
+	github.com/coder/websocket v1.8.16 // indirect
 	github.com/go-jose/go-jose/v4 v4.1.9 // indirect
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/gofrs/uuid/v5 v5.5.1 // indirect
