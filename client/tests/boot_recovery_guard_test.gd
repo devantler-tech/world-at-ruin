@@ -266,9 +266,7 @@ func _write_probe_at(path: String, raw: String) -> bool:
 
 func _fail(message: String) -> void:
 	_cleanup_probe()
-	push_error(message)
-	print("TEST FAIL — %s" % message)
-	get_tree().quit(1)
+	PersistenceTestSupport.fail(get_tree(), message)
 
 
 func _exit_tree() -> void:
