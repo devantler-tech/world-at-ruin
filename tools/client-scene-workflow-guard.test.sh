@@ -30,6 +30,7 @@ mutations=(
   '.jobs["client-scene-shards"].steps[7].with.name="unbound"'
   '.jobs["client-scene-shards"].steps[7].with["if-no-files-found"]="ignore"'
   '.jobs["client-scene-proof"].needs=[]'
+  '.jobs["client-scene-proof"]["runs-on"]="ubuntu-latest"'
   '.jobs["client-scene-proof"].if="always()"'
   '.jobs["client-scene-proof"].steps[0].with["persist-credentials"]=true'
   '.jobs["client-scene-proof"].steps[2].with.pattern="client-scenes-*"'
