@@ -1045,7 +1045,7 @@ jobs:
 
   client-scene-shards:
     name: Client scenes (${{ matrix.shard }})
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -1053,6 +1053,8 @@ jobs:
         shard: ["0", "1", "2"]
     env:
       SCENE_SHARD: ${{ matrix.shard }}
+      # SHA512-SUMS.txt entry for the Linux Arm64 editor of GODOT_VERSION.
+      GODOT_SHA512: dd59918da086bd49bde2f5450b5e567ff8650cbde9abbd7b8f4ca1197ff8c609baa38834666d032deafb47099078d7822279e2a0e06e5665745468f26533e7e2
     defaults:
       run:
         shell: bash --noprofile --norc tools/client-proof-step.sh {0}
