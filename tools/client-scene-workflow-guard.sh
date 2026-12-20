@@ -35,7 +35,7 @@ if ! yq -o=json . "${1:-$root/.github/workflows/ci.yaml}" | jq -e '
     path:"${{ runner.temp }}/client-scene-${{ matrix.shard }}/receipt.json","if-no-files-found":"error"}} and
   ($proof|keys)==["name","needs","outputs","runs-on","steps","timeout-minutes"] and
   $proof.name=="Complete client scene union" and $proof.needs==["client-scene-shards"] and
-  $proof["runs-on"]=="ubuntu-latest" and $proof["timeout-minutes"]==5 and
+  $proof["runs-on"]=="ubuntu-24.04-arm" and $proof["timeout-minutes"]==5 and
   $proof.outputs=={complete:"${{ steps.proof.outputs.complete }}","tested-sha":"${{ steps.proof.outputs.tested-sha }}",
     "run-id":"${{ steps.proof.outputs.run-id }}","run-attempt":"${{ steps.proof.outputs.run-attempt }}"} and
   ($proof.steps|length)==5 and
