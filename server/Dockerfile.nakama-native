@@ -72,6 +72,8 @@ RUN mkdir -p /opt/spire \
 # Export the test runtime without the source tree or the build caches.
 FROM acceptance-base AS trial
 WORKDIR /source/server
+# The historical lease and orphan supervision tests read this fixture at runtime.
+COPY --from=build /source/server/nakamalease/testdata/golden_lease_v4.json ./nakamalease/testdata/
 COPY --from=build /out/bundle/ /out/bundle/
 COPY --from=build /out/controlplane/ /out/controlplane/
 COPY --from=build /out/zone /out/zone.sha256 /out/gameserver-fixture /out/native-trial.test /out/
