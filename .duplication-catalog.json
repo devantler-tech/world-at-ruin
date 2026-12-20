@@ -236,17 +236,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "30f07251d11591326079d2444d06b323916249cf8c8bc2ad95d2098c7f8fb91e",
-      "format": "gdscript",
-      "files": [
-        "client/tests/save_vault_guard_test.gd",
-        "client/tests/vault_restore_boot_test.gd"
-      ],
-      "fragmentSHA256": "82cd34ca85529502a52ca6415d2283c5e9fc16980de0b3614d3bea7640471507",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "355f34995dd5355208489249af0da3ded9e872129b3a9a772f486fee924feaf9",
       "format": "gdscript",
       "files": [
@@ -254,17 +243,6 @@
         "client/tools/relief_read.gd"
       ],
       "fragmentSHA256": "b61b24a126f8fc0bbda6624ff23d01a81a899c6369db4cfab6716d0c8b889e45",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "3a4b24eae138f5ad65b89db80f2e096f7e57df38338983233e609ad88b1e9da5",
-      "format": "gdscript",
-      "files": [
-        "client/tests/character_persistence_test.gd",
-        "client/tests/save_vault_guard_test.gd"
-      ],
-      "fragmentSHA256": "558153b254f3e1390e023e1a21d1981271b4ee4699d860da1de89d2bdcc8b825",
       "occurrences": 1,
       "cleanupIssue": 276
     },
@@ -298,17 +276,6 @@
         "tools/gameserver-commit-trial/go.mod"
       ],
       "fragmentSHA256": "f8698af39867656868f96700991eb4e0f66e3af8d5dde4d95e9e43792f4cccdb",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "45931ce199d5ecc1bb1563782b97fd1f0002944aac18b30430d097cc0e28df24",
-      "format": "gdscript",
-      "files": [
-        "client/tests/boot_recovery_guard_test.gd",
-        "client/tests/save_vault_guard_test.gd"
-      ],
-      "fragmentSHA256": "d48b86e1530fde82710af91bae39779700290a98bd2a0ba7aac027c6a9fffc04",
       "occurrences": 1,
       "cleanupIssue": 276
     },
@@ -1156,17 +1123,6 @@
         "server/nakama-issued-runtime/go.mod"
       ],
       "fragmentSHA256": "d43a51e887621b7156655e18df38cf9bd8143fda251c7ab6cd4615b1ef425a57",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "d28b54b7c6876583bbfceea7cb5c4f1bdf73ca7047c0e7ad8d1bfc763102f300",
-      "format": "gdscript",
-      "files": [
-        "client/tests/boot_recovery_guard_test.gd",
-        "client/tests/character_persistence_test.gd"
-      ],
-      "fragmentSHA256": "d48b86e1530fde82710af91bae39779700290a98bd2a0ba7aac027c6a9fffc04",
       "occurrences": 1,
       "cleanupIssue": 276
     },

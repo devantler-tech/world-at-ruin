@@ -552,7 +552,7 @@ func _physics_process(_delta: float) -> void:
 		if not _save.real_save_untouched():
 			_fail("the control boot touched the player's real save or vault")
 			return
-		_pending = _shipped_attunements()
+		_pending = Array(LedgerTestSupport.names("res://tests/data/shipped_attunements.txt"))
 		if _pending.is_empty():
 			_fail("shipped_attunements.txt is missing or empty — nothing to exercise end-to-end")
 			return
@@ -1068,22 +1068,6 @@ func _discovery_landmark_point(landmark: String, world: WorldGen) -> Variant:
 		"shrine_interactable":
 			return world.shrine_interactable().global_position
 	return null
-
-
-## The shipped live-name ledger — the same file the guard test anchors, read
-## here so this test exercises exactly the names that have shipped.
-func _shipped_attunements() -> Array:
-	var file := FileAccess.open("res://tests/data/shipped_attunements.txt", FileAccess.READ)
-	if file == null:
-		return []
-	var names := []
-	while not file.eof_reached():
-		var line := file.get_line().strip_edges()
-		if line.is_empty() or line.begins_with("#"):
-			continue
-		names.append(line)
-	file.close()
-	return names
 
 
 func _shipped_discoveries() -> Dictionary:
