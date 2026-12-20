@@ -3,12 +3,12 @@
 set -euo pipefail
 machine="$(uname -m)"
 case "$machine" in
-  x86_64) arch=x86_64 ;;
-  aarch64) arch=arm64 ;;
-  *)
-    printf 'Unsupported Godot Linux architecture: %s\n' "$machine" >&2
-    exit 1
-    ;;
+x86_64) arch=x86_64 ;;
+aarch64) arch=arm64 ;;
+*)
+  printf 'Unsupported Godot Linux architecture: %s\n' "$machine" >&2
+  exit 1
+  ;;
 esac
 asset="Godot_v${GODOT_VERSION:?}-stable_linux.${arch}"
 curl -fsSL -o godot.zip "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/${asset}.zip"
