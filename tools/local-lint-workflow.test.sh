@@ -22,7 +22,7 @@ check() {
       (has("uses") | not) and ."runs-on" == "ubuntu-latest" and
       .permissions == {contents:"read"} and (has("secrets") | not) and
       (has("if") or has("continue-on-error") | not) and
-      .concurrency["cancel-in-progress"] == true and
+      (has("concurrency") | not) and
       ([.steps[] | select(.uses? | strings | startswith("actions/checkout@"))] |
         length == 1 and .[0].with["persist-credentials"] == false) and
       ([.steps[] | select(.uses? | strings | startswith("oxsecurity/megalinter/flavors/go@"))] |
@@ -48,8 +48,11 @@ check_queue_config() {
 check_main() {
   local lint_job
   lint_job=$(yq -o=json -I=0 '.jobs.lint' "$ci_workflow")
-  yq -o=json '.' "$1" | jq -e --argjson lint_job "$lint_job" '
-    del(.name) == {on: {push: {branches: ["main"]}}, permissions: {}, jobs: {lint: $lint_job}}
+  # shellcheck disable=SC2016 # GitHub expressions are literal configuration data.
+  yq -o=json '.' "$1" | jq -e --argjson lint_job "$lint_job" \
+    --arg group 'lint-${{ github.repository }}-${{ github.ref }}-${{ github.workflow }}-false' '
+    ($lint_job + {concurrency: {group: $group, "cancel-in-progress": true}}) as $main_lint_job |
+    del(.name) == {on: {push: {branches: ["main"]}}, permissions: {}, jobs: {lint: $main_lint_job}}
   ' >/dev/null
 }
 

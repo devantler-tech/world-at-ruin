@@ -7,6 +7,12 @@ on:
   pull_request:
   merge_group:
 
+# A newer PR run replaces the previous revision. Manual re-runs use their
+# own run ID so re-running an older revision cannot cancel the current one.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && github.run_attempt == '1' && format('war-ci-pr-{0}', github.event.pull_request.number) || format('war-ci-run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.run_attempt == '1' }}
+
 permissions:
   contents: read
 
@@ -1370,10 +1376,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    # Preserve the former reusable's per-invocation cancellation lane.
-    concurrency:
-      group: "lint-${{ github.repository }}-${{ github.ref }}-${{ github.workflow }}-false"
-      cancel-in-progress: true
     steps:
       - name: Harden runner
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
