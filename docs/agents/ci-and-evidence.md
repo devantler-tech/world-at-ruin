@@ -195,8 +195,10 @@ the permanent blocking policy.
     runs the real HTTP controls against that adapter, its own lychee binary and the production
     config. The adapter uses native extraction, refuses extraction warnings, and deduplicates
     citations. Request timeouts, resets, Lychee connection failures and responses with HTTP
-    429, 500, 502, 503 or 504 share the same bounded budget. Persistent failures exhaust six
-    attempts. Healthy pages and 404s receive one request. The adapter rejects malformed,
+    429, 500, 502, 503 or 504 share the same bounded budget. An initial HTTP 403 from the jscpd
+    funding page gets one retry of the original URL. A repeated denial remains blocking.
+    Other persistent retryable failures exhaust six attempts. Healthy pages and 404s receive
+    one request. The adapter rejects malformed,
     incomplete or inconsistent reports. Local validation: run the two Go tests named in
     `.mega-linter.yml`, build the adapter, and set `LYCHEE_VALIDATOR` to that binary for the HTTP
     tests. Go and lychee are required; requests use a local fixture. Never accept an error status
