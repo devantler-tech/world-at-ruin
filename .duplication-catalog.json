@@ -170,17 +170,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "22635c9336a4c85e88a990e2bda9b63c833ac29fae1169ced1d2054f940e558d",
-      "format": "gdscript",
-      "files": [
-        "client/tests/ground_plate_glancing_test.gd",
-        "client/tools/plate_crossing_sweep.gd"
-      ],
-      "fragmentSHA256": "2abfff7b030c9e43cf564623dcba83344ec3520d53e23d40ea512d864b40d330",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "27acfe76ba629ba4a296183f32841eece5879932eef9ab3a00291abe6fbd33b9",
       "format": "gdscript",
       "files": [
@@ -716,17 +705,6 @@
         "client/tests/exposed_slab_geometry_test.gd"
       ],
       "fragmentSHA256": "91010b27e88d47f8aad921dbf9d03040c759cf2dae0e0de869965d45412bf08e",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "97f187eb9ad0e80a9255bad93e321350558165c86f50bdcd5b0948fad0451a70",
-      "format": "gdscript",
-      "files": [
-        "client/tests/ground_plate_glancing_test.gd",
-        "client/tools/plate_crossing_sweep.gd"
-      ],
-      "fragmentSHA256": "d921ea4ed04dddc937a7537c5bce148ee65fc88e43a5f6c0de50e7ee11da9e61",
       "occurrences": 1,
       "cleanupIssue": 276
     },
