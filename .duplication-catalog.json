@@ -302,17 +302,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "5167ecdb9035653afc302093c21881e6defbe4415c520a8691a15b4cfe58308b",
-      "format": "gdscript",
-      "files": [
-        "client/tests/shipped_piece_slots_test.gd",
-        "client/tests/skin_layer_test.gd"
-      ],
-      "fragmentSHA256": "9e4169498a783097076cd50dcfbbd72cd15a1e98e90dc2ef85bbc0faade66fae",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "51c32d31f14a7837a3e1ed065a9cf17c1abadc843de90b8745cde634555c9d7a",
       "format": "go",
       "files": [
@@ -1200,17 +1189,6 @@
         "server/internal/nakamacapabilityprobe/probe.go"
       ],
       "fragmentSHA256": "2cdfd6f090c30a5818918f20f0cfab033e392f4f4a04c2d2828b0aa2d2cb8847",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "e7d570bc4e4da52b9d915ddb75c36204278b4cec7fcdbfab1f51edd552cc7dce",
-      "format": "gdscript",
-      "files": [
-        "client/tests/ability_registry_test.gd",
-        "client/tests/shipped_piece_slots_test.gd"
-      ],
-      "fragmentSHA256": "a7dcea31f63153f8af6715d8de9da11c040c959d82da00f0bbd305139d7b54e4",
       "occurrences": 1,
       "cleanupIssue": 276
     },

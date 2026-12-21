@@ -279,13 +279,7 @@ func sid_shipped(shipped: PackedStringArray, id: String) -> bool:
 ## count against the deduped Dictionary size to catch a repeated class key.
 func _ledger_keys(path: String) -> Array:
 	var out: Array = []
-	var f := FileAccess.open(path, FileAccess.READ)
-	if f == null:
-		return out
-	while not f.eof_reached():
-		var line := f.get_line().strip_edges()
-		if line == "" or line.begins_with("#"):
-			continue
+	for line: String in LedgerTestSupport.names(path):
 		var eq := line.find("=")
 		if eq >= 0:
 			out.append(line.substr(0, eq).strip_edges())
