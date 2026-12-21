@@ -753,17 +753,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "97fc7b772ee896e87982a0e07f0e54a05a12987b6c846bb91c1ed83f908b3c12",
-      "format": "gdscript",
-      "files": [
-        "client/tools/frame_capture.gd",
-        "client/tools/frame_capture.gd"
-      ],
-      "fragmentSHA256": "61f9013cdd4e1b94b4a3cc2c2cc948c0cba0a6d1dd3e58a0fd1e3ae3aab02bf1",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "9b75c1cf7891bb8b5f852238a2e39d91f1db13f0578d609e74dc91484d07ba8f",
       "format": "gdscript",
       "files": [
@@ -1420,17 +1409,6 @@
         "server/nakamainventory/store.go"
       ],
       "fragmentSHA256": "94e2dbc59ff590cc4cbd5c6df95c906297f08c50f7fa73de8f827be98f48b2e3",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "fc48b9b6f0d4a07816c42f08e76b7de8b30e99f5dc09dbf6ef21521e3458c80f",
-      "format": "gdscript",
-      "files": [
-        "client/tools/frame_capture.gd",
-        "client/tools/frame_capture.gd"
-      ],
-      "fragmentSHA256": "865760cfee59f2d3e2ffa9249a09528248a5dd4fb8ecb2ffd79a10ec4e4b44e8",
       "occurrences": 1,
       "cleanupIssue": 276
     },
