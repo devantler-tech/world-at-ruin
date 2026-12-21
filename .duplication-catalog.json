@@ -445,17 +445,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "6ef0f1e53797d34d584fcee5957a76130c0aba1dee20d4012a4a8bc9b0d9e4a1",
-      "format": "gdscript",
-      "files": [
-        "client/tests/creature_kit_test.gd",
-        "client/tests/humanoid_kit_test.gd"
-      ],
-      "fragmentSHA256": "18f0f62970b1f21ba5014024745eb96b5eec81c82483cec186fd5273018df0c7",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "70ed22859d24e17a385c9dca088d9282fc3e60cd51083797461bcba825e932f3",
       "format": "gdscript",
       "files": [
@@ -892,17 +881,6 @@
         "server/internal/gameservercommit/durable_test.go"
       ],
       "fragmentSHA256": "7217929307f014cdb4b1f01234eb2ec1e7985a58aaaed395b18cc600ab36774d",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "b2fd5255052242cd2538bd40bb7174cd82c1ff026d611e48c2733f6b4525da26",
-      "format": "gdscript",
-      "files": [
-        "client/tests/creature_kit_test.gd",
-        "client/tests/humanoid_kit_test.gd"
-      ],
-      "fragmentSHA256": "9d855a25687a23e6f3bd746765f346ab26a1cce67045e6ac2ed549729e1fd8f1",
       "occurrences": 1,
       "cleanupIssue": 276
     },

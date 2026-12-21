@@ -20,32 +20,9 @@ const WEIGHTS_B := { "torso_vshape": 0.2, "legs_heavy": 0.9, "nose_hump": 1.0 }
 
 
 func _ready() -> void:
-	var fixture := KitTestSupport.load_contract(KIT_SCENE, KIT_REPORT)
-	if not String(fixture["problem"]).is_empty():
-		_fail(fixture["problem"])
-		return
-	var report: Dictionary = fixture["report"]
-	var kit: Node = fixture["kit"]
-	var mesh: Mesh = fixture["mesh"]
-
-	var contracted: PackedStringArray = report["shapes"].split(",")
-	var shape_problem := KitTestSupport.shape_contract_problem(mesh, contracted, "blend shape")
-	if not shape_problem.is_empty():
-		_fail(shape_problem)
-		return
-
-	var mix := KitTestSupport.mix_contract(mesh, WEIGHTS_A, WEIGHTS_B)
-	if not String(mix["problem"]).is_empty():
-		_fail(mix["problem"])
-		return
-	var fp_a1: String = mix["fingerprint"]
-
-	kit.free()
-	print("TEST PASS — kit v%s, %s bones, %d shapes, mix=%s" % [report["kit_version"], report["bones"], contracted.size(), fp_a1])
-	get_tree().quit(0)
-
-
-func _fail(message: String) -> void:
-	push_error(message)
-	print("TEST FAIL — %s" % message)
-	get_tree().quit(1)
+	var result := KitTestSupport.check_contract(
+		KIT_SCENE, KIT_REPORT, "blend shape", WEIGHTS_A, WEIGHTS_B,
+	)
+	KitTestSupport.report_result(
+		get_tree(), result, "TEST PASS — kit v%s, %s bones, %d shapes, mix=%s",
+	)
