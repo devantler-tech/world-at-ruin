@@ -258,17 +258,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "3b7ccb6f12a88c009645884a89cf6ac37ca6c2ae9336b4ce270812f1ce5074d0",
-      "format": "gdscript",
-      "files": [
-        "client/tests/mastery_lock_process_test.gd",
-        "client/tests/mastery_vault_writer_test.gd"
-      ],
-      "fragmentSHA256": "030ceabcefb3e5384e487ea9ae625497b0831ca2bc680877cf1aa39fd3e5c166",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "4015eafddd3d966b072436895a6595f1aa35e8421528adff412a0df37d43555c",
       "format": "go-module",
       "files": [
@@ -309,17 +298,6 @@
         "server/nakamaruntime/private_listener_test.go"
       ],
       "fragmentSHA256": "777454ba4c3b944f8e6e6cfee3794c1c9cfc563ceb47b5b1a02e7d43441d9f69",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "4c3b79eb5217568cf1cdc29ad171b3bb911173ded8f92266a2dcaf3182fda2fc",
-      "format": "gdscript",
-      "files": [
-        "client/tests/mastery_lock_process_test.gd",
-        "client/tests/persistence_scenario.gd"
-      ],
-      "fragmentSHA256": "030ceabcefb3e5384e487ea9ae625497b0831ca2bc680877cf1aa39fd3e5c166",
       "occurrences": 1,
       "cleanupIssue": 276
     },
@@ -1006,17 +984,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "c0557205ed7a53b52cfb9738ab89e88021216eeda6e535369870788e64dfc42d",
-      "format": "gdscript",
-      "files": [
-        "client/tests/mastery_lock_process_test.gd",
-        "client/tests/mastery_snapshot_test.gd"
-      ],
-      "fragmentSHA256": "d4fa9f25671c23e15fe3602d46712b7f03c03245d18df99bb6a2b79ef81c89c6",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "c0c7e78b619dd95f866f0048863b060a352ee7fe2805f080fb0dde8c4948de7f",
       "format": "gdscript",
       "files": [
@@ -1178,17 +1145,6 @@
         "server/internal/nakamatrial/recovery_owner_test.go"
       ],
       "fragmentSHA256": "0ad78c2042afb0ae1119fa5b92bca427d3ac8c75d56beb002622b66fa0b9b562",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "dbb6641402d7c42a6bfc8b354c02b46d35b5ddc3739722d0d4f957c1cbb142fa",
-      "format": "gdscript",
-      "files": [
-        "client/tests/mastery_vault_writer_test.gd",
-        "client/tests/persistence_scenario.gd"
-      ],
-      "fragmentSHA256": "794f160e2431ee19d3f8dc9158f052018571f3b1b5c93925235309051a416199",
       "occurrences": 1,
       "cleanupIssue": 276
     },
