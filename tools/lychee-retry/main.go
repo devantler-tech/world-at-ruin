@@ -7,14 +7,22 @@ import (
 	"encoding/json"
 	"fmt"
 	"html"
+	"io"
+	"net/http"
 	"net/url"
 	"os"
 	"os/exec"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
+)
+
+const (
+	jscpdFundingPage = "https://opencollective.com/jscpd"
+	collectiveAPI    = "https://api.opencollective.com/graphql/v2"
 )
 
 type link struct {
@@ -93,6 +101,11 @@ func run(args []string) error {
 		return err
 	}
 	fmt.Printf("Checked %d unique links; recovered %d temporary link failures\n", *result.Unique, recovered)
+	beforeFundingCheck := len(failures)
+	failures = verifyFundingPage(failures, func() bool { return checkFundingCollective(collectiveAPI) })
+	if len(failures) < beforeFundingCheck {
+		fmt.Println("Verified the duplicate scanner's funding profile through the public Open Collective API.")
+	}
 	remaining := len(failures) + *result.Unknown
 	fmt.Printf("Errors............%d\n", remaining)
 	fmt.Printf("Unsupported.......%d\n", *result.Unsupported)
@@ -113,6 +126,51 @@ func run(args []string) error {
 		return fmt.Errorf("documentation links failed validation")
 	}
 	return nil
+}
+
+// The generated lockfile links to this public profile. If the web frontend
+// refuses the CI client, verify the same collective with the provider's API.
+func verifyFundingPage(failures []link, lookup func() bool) []link {
+	return slices.DeleteFunc(failures, func(entry link) bool {
+		return entry.URL == jscpdFundingPage && entry.Status.Code == http.StatusForbidden && lookup()
+	})
+}
+
+func checkFundingCollective(endpoint string) bool {
+	const maxReplyBytes = 8192
+	const query = `{"query":"{ account(slug: \"jscpd\") { slug type } }"}`
+	req, err := http.NewRequest(http.MethodPost, endpoint, strings.NewReader(query))
+	if err != nil {
+		return false
+	}
+	req.Header.Set("Content-Type", "application/json")
+	client := &http.Client{
+		Timeout:       10 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+	response, err := client.Do(req)
+	if err != nil {
+		return false
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		return false
+	}
+	body, err := io.ReadAll(io.LimitReader(response.Body, maxReplyBytes+1))
+	if err != nil || len(body) > maxReplyBytes {
+		return false
+	}
+	var result struct {
+		Data struct {
+			Account struct {
+				Slug string `json:"slug"`
+				Type string `json:"type"`
+			} `json:"account"`
+		} `json:"data"`
+		Errors []json.RawMessage `json:"errors"`
+	}
+	return json.Unmarshal(body, &result) == nil && len(result.Errors) == 0 &&
+		result.Data.Account.Slug == "jscpd" && result.Data.Account.Type == "COLLECTIVE"
 }
 
 func (r report) failedLinks() []link {

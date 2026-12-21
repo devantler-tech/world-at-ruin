@@ -1,12 +1,68 @@
 package main
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 )
+
+func TestFundingFallbackVerifiesOnlyTheForbiddenFundingPage(t *testing.T) {
+	funding := link{URL: jscpdFundingPage}
+	funding.Status.Code = http.StatusForbidden
+	missing := funding
+	missing.Status.Code = http.StatusNotFound
+	other := funding
+	other.URL = "https://opencollective.com/another-project"
+
+	calls := 0
+	remaining := verifyFundingPage([]link{funding, missing, other}, func() bool {
+		calls++
+		return true
+	})
+	if calls != 1 || len(remaining) != 2 || remaining[0] != missing || remaining[1] != other {
+		t.Fatalf("unexpected lookup count or remaining failures: %d / %v", calls, remaining)
+	}
+	if remaining := verifyFundingPage([]link{funding}, func() bool { return false }); len(remaining) != 1 {
+		t.Fatal("an unverified funding page disappeared from the failures")
+	}
+}
+
+func TestFundingCollectiveLookupRequiresTheExpectedAccount(t *testing.T) {
+	valid := `{"data":{"account":{"slug":"jscpd","type":"COLLECTIVE"}}}`
+	for _, trial := range []struct {
+		name   string
+		body   string
+		status int
+		want   bool
+	}{
+		{"verified collective", valid, http.StatusOK, true},
+		{"other collective", strings.Replace(valid, "jscpd", "other", 1), http.StatusOK, false},
+		{"GraphQL errors", `{"data":{"account":{"slug":"jscpd","type":"COLLECTIVE"}},"errors":[{}]}`, http.StatusOK, false},
+		{"HTML response", "<html>Access denied</html>", http.StatusOK, false},
+		{"forbidden API", valid, http.StatusForbidden, false},
+		{"API redirect", valid, http.StatusFound, false},
+	} {
+		t.Run(trial.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Method != http.MethodPost || r.Header.Get("Authorization") != "" {
+					t.Error("funding lookup must be a public GraphQL query")
+				}
+				w.Header().Set("Content-Type", "application/json")
+				w.Header().Set("Location", "/elsewhere")
+				w.WriteHeader(trial.status)
+				_, _ = w.Write([]byte(trial.body))
+			}))
+			defer server.Close()
+			if got := checkFundingCollective(server.URL); got != trial.want {
+				t.Fatalf("verified account = %t, want %t", got, trial.want)
+			}
+		})
+	}
+}
 
 // Rebuilding citations must preserve the URI returned by native extraction,
 // including entity-looking query values and numeric references in fragments.
