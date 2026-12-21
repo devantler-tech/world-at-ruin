@@ -1592,6 +1592,29 @@ jobs:
       - name: Exercise packaged defaults and real TLS admission
         run: bash tools/smoke-zone-container.sh world-at-ruin-zone:ci
 
+  nakama-native-contracts:
+    name: Nakama native profile contracts (${{ matrix.arch }})
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Prove native profile acceptance refuses partial observations
+        run: |
+          bash tools/nakama-native-harness.test.sh
+          bash tools/native-acceptance-workflow.test.sh
+          bash tools/issued-native-stability.test.sh
+          bash tools/issued-native-stability-workflow.test.sh
+
   nakama-native:
     name: Nakama native (${{ matrix.arch }}, ${{ matrix.profile }})
     timeout-minutes: 25
@@ -1610,12 +1633,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Prove native profile acceptance refuses partial observations
-        run: |
-          bash tools/nakama-native-harness.test.sh
-          bash tools/native-acceptance-workflow.test.sh
-          bash tools/issued-native-stability.test.sh
-          bash tools/issued-native-stability-workflow.test.sh
       - name: Build the explicitly experimental native bundle and acceptance image
         id: native-image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -2912,6 +2929,7 @@ jobs:
         server-ci,
         gameserver-commit-trial,
         zone-container,
+        nakama-native-contracts,
         nakama-native,
         spire-native,
         owned-child-native,
@@ -2976,7 +2994,8 @@ jobs:
             ${{ needs.server-ci.result }}
             ${{ needs.gameserver-commit-trial.result }}
             ${{ needs.zone-container.result }}
-            ${{ needs.nakama-native.result }}
+            ${{ needs.nakama-native-contracts.result == 'success' && 'success' || 'failure' }}
+            ${{ needs.nakama-native.result == 'success' && 'success' || 'failure' }}
             ${{ needs.spire-native.result }}
             ${{ needs.owned-child-native.result == 'success' && 'success' || 'failure' }}
             ${{ needs.detect-visual-changes.result }}
