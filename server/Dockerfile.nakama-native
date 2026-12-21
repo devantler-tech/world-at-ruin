@@ -1,5 +1,7 @@
 # Explicit disposable acceptance image; this is not a production deployment target.
-FROM golang:1.27.5@sha256:69a66737734b5ce5a8fd0d5f4a6f2cfa052d4c5771d9617947b0603680551deb AS trial
+FROM golang:1.27.5@sha256:69a66737734b5ce5a8fd0d5f4a6f2cfa052d4c5771d9617947b0603680551deb AS acceptance-base
+
+FROM acceptance-base AS build
 ARG EXPERIMENTAL=false
 ARG RUNTIME_PROFILE=native
 ARG TARGETARCH
@@ -52,7 +54,8 @@ RUN build_profile="$RUNTIME_PROFILE"; if [ "$build_profile" = issued-spire ]; th
     && mkdir /out/bundle/mismatched-modules \
     && go build -mod=readonly -modfile="$graph" -trimpath -buildvcs=false \
       -race -buildmode=plugin -o /out/bundle/mismatched-modules/world_at_ruin.so ./cmd/nakama
-RUN if [ "$RUNTIME_PROFILE" = issued-spire ]; then \
+RUN mkdir -p /opt/spire \
+    && if [ "$RUNTIME_PROFILE" = issued-spire ]; then \
       case "$TARGETARCH" in \
         amd64) digest=ca1a4d1155317bdd2afc7f36663828a10410c7c840e54725b90b4064b0a301c7 ;; \
         arm64) digest=a9982b3ca7de489def22265fd4586d8e13091ecb6fddf6adcea9291313b18886 ;; \
@@ -61,11 +64,20 @@ RUN if [ "$RUNTIME_PROFILE" = issued-spire ]; then \
       && curl --fail --silent --show-error --location --max-time 90 --retry 2 \
         "https://github.com/spiffe/spire/releases/download/v1.15.3/spire-1.15.3-linux-${TARGETARCH}-musl.tar.gz" -o /tmp/spire.tar.gz \
       && printf '%s  %s\n' "$digest" /tmp/spire.tar.gz | sha256sum --check --status \
-      && mkdir -p /opt/spire \
       && tar -xzf /tmp/spire.tar.gz --strip-components=1 -C /opt/spire \
       && /opt/spire/bin/spire-server --version \
       && /opt/spire/bin/spire-agent --version; \
     fi
+
+# Export the test runtime without the source tree or the build caches.
+FROM acceptance-base AS trial
+WORKDIR /source/server
+# The historical lease and orphan supervision tests read this fixture at runtime.
+COPY --from=build /source/server/nakamalease/testdata/golden_lease_v4.json ./nakamalease/testdata/
+COPY --from=build /out/bundle/ /out/bundle/
+COPY --from=build /out/controlplane/ /out/controlplane/
+COPY --from=build /out/zone /out/zone.sha256 /out/gameserver-fixture /out/native-trial.test /out/
+COPY --from=build /opt/spire/ /opt/spire/
 RUN mkdir -p /var/run/secrets/kubernetes.io/serviceaccount \
     && chown 10001:10001 /var/run/secrets/kubernetes.io/serviceaccount \
     && chown -R 10001:10001 /out/bundle

@@ -1045,7 +1045,7 @@ jobs:
 
   client-scene-shards:
     name: Client scenes (${{ matrix.shard }})
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -1053,6 +1053,8 @@ jobs:
         shard: ["0", "1", "2"]
     env:
       SCENE_SHARD: ${{ matrix.shard }}
+      # SHA512-SUMS.txt entry for the Linux Arm64 editor of GODOT_VERSION.
+      GODOT_SHA512: dd59918da086bd49bde2f5450b5e567ff8650cbde9abbd7b8f4ca1197ff8c609baa38834666d032deafb47099078d7822279e2a0e06e5665745468f26533e7e2
     defaults:
       run:
         shell: bash --noprofile --norc tools/client-proof-step.sh {0}
@@ -1087,7 +1089,7 @@ jobs:
   client-scene-proof:
     name: Complete client scene union
     needs: [client-scene-shards]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 5
     outputs:
       complete: ${{ steps.proof.outputs.complete }}
@@ -1238,7 +1240,7 @@ jobs:
         id: capture-exported
         if: needs.detect-visual-changes.outputs.export_affecting == 'true'
         timeout-minutes: 15
-        uses: devantler-tech/world-at-ruin/.github/actions/capture-exported-head@009a71369e8e288fe94881dd3a25e1f04340177d
+        uses: devantler-tech/world-at-ruin/.github/actions/capture-exported-head@b459299d58b1f6d53d69fe5458f92e058e0da1ed
         with:
           archive-sha256: ${{ steps.export-client.outputs.archive-sha256 }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -2760,13 +2762,13 @@ jobs:
     steps:
       - name: Capture the baked cloth comparison
         timeout-minutes: 15
-        uses: devantler-tech/world-at-ruin/.github/actions/capture-cloth-comparison@af247fdbd683c060ac00af436f98b9ca227906d7
+        uses: devantler-tech/world-at-ruin/.github/actions/capture-cloth-comparison@72f18051385247f542cd50886eba060dade91e48
         with:
           mode: "off"
       - name: Capture the woven cloth default
         if: always() && !cancelled()
         timeout-minutes: 15
-        uses: devantler-tech/world-at-ruin/.github/actions/capture-cloth-comparison@af247fdbd683c060ac00af436f98b9ca227906d7
+        uses: devantler-tech/world-at-ruin/.github/actions/capture-cloth-comparison@72f18051385247f542cd50886eba060dade91e48
         with:
           mode: "on"
 
@@ -2884,7 +2886,7 @@ jobs:
   ci-required-checks:
     name: CI - Required Checks
     timeout-minutes: 5
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     permissions:
       contents: read
       # aggregate-job-checks reads Actions metadata for check-workflow-startup.
@@ -2948,7 +2950,7 @@ jobs:
           CLOTH_RESULT: ${{ needs.frame-capture-cloth.result }}
           EVENT_NAME: ${{ github.event_name }}
         run: bash tools/client-proof-gate.sh
-      - uses: devantler-tech/.github/actions/aggregate-job-checks@b155208c9ede77fc0da9d390c30cdf8a18c9f5f6 # v26.12.20
+      - uses: devantler-tech/.github/actions/aggregate-job-checks@b871838b1420283759a5f9e925f9d640174a9240 # v26.21.4
         with:
           check-workflow-startup: "true"
           # The capture jobs and detect-visual-changes are

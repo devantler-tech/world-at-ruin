@@ -15,9 +15,12 @@ if ! yq -o=json . "${1:-$root/.github/workflows/ci.yaml}" | jq -e '
   .jobs as $jobs | $jobs["client-scene-shards"] as $worker | $jobs["client-scene-proof"] as $proof |
   ($worker|keys)==["defaults","env","name","runs-on","steps","strategy","timeout-minutes"] and
   $worker.name=="Client scenes (${{ matrix.shard }})" and
-  $worker["runs-on"]=="ubuntu-latest" and $worker["timeout-minutes"]==15 and
+  $worker["runs-on"]=="ubuntu-24.04-arm" and $worker["timeout-minutes"]==15 and
   $worker.defaults=={run:{shell:"bash --noprofile --norc tools/client-proof-step.sh {0}"}} and
-  $worker.env=={SCENE_SHARD:"${{ matrix.shard }}"} and
+  ($worker.env|keys)==["GODOT_SHA512","SCENE_SHARD"] and
+  $worker.env.SCENE_SHARD=="${{ matrix.shard }}" and
+  ($worker.env.GODOT_SHA512|test("^[0-9a-f]{128}$")) and
+  $worker.env.GODOT_SHA512!=.env.GODOT_SHA512 and
   $worker.strategy=={"fail-fast":false,matrix:{shard:["0","1","2"]}} and
   ($worker.steps|length)==8 and
   all($worker.steps[]; (has("if") or has("continue-on-error") or has("shell") or has("env") or has("working-directory"))|not) and
@@ -32,7 +35,7 @@ if ! yq -o=json . "${1:-$root/.github/workflows/ci.yaml}" | jq -e '
     path:"${{ runner.temp }}/client-scene-${{ matrix.shard }}/receipt.json","if-no-files-found":"error"}} and
   ($proof|keys)==["name","needs","outputs","runs-on","steps","timeout-minutes"] and
   $proof.name=="Complete client scene union" and $proof.needs==["client-scene-shards"] and
-  $proof["runs-on"]=="ubuntu-latest" and $proof["timeout-minutes"]==5 and
+  $proof["runs-on"]=="ubuntu-24.04-arm" and $proof["timeout-minutes"]==5 and
   $proof.outputs=={complete:"${{ steps.proof.outputs.complete }}","tested-sha":"${{ steps.proof.outputs.tested-sha }}",
     "run-id":"${{ steps.proof.outputs.run-id }}","run-attempt":"${{ steps.proof.outputs.run-attempt }}"} and
   ($proof.steps|length)==5 and
