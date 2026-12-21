@@ -1,12 +1,10 @@
-extends Node
+extends PersistenceScenario
 ## A real foreign holder excludes the WHOLE mastery transaction, not only its
 ## final rename. Recovery preserves the other process's unrelated progression.
 
 const WAIT_MSEC := 15000
 const PROOF_ENV := "WAR_MASTERY_LOCK_PROBE"
 
-var _failed := false
-var _save: SaveIsolation
 var _child_pid := -1
 
 
@@ -17,9 +15,7 @@ func _ready() -> void:
 	if not ResourceLoader.exists("res://scripts/mastery_persistence.gd"):
 		_fail("mastery has no retrying persistence owner")
 		return
-	_save = SaveIsolation.new("user://mastery_lock_process_probe.json")
-	if not _save.begin():
-		_fail("save isolation failed")
+	if not _begin("user://mastery_lock_process_probe.json"):
 		return
 	SaveVault.clear_refusals_for_test()
 	var path := SaveVault.vault_path()
@@ -132,17 +128,6 @@ func _mark(path: String) -> void:
 func _cleanup_markers(path: String) -> void:
 	for suffix: String in [".ready", ".release", ".released"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path + suffix))
-
-
-func _check(condition: bool, message: String) -> void:
-	if not condition:
-		_fail(message)
-
-
-func _fail(message: String) -> void:
-	_failed = true
-	push_error("TEST FAIL — " + message)
-	get_tree().quit(1)
 
 
 func _exit_tree() -> void:
