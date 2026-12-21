@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -140,6 +141,7 @@ func assertZoneRunsUntilSignalled(t *testing.T, rendered []byte) {
 	t.Helper()
 	decoder := yaml.NewDecoder(bytes.NewReader(rendered))
 	found := false
+	deployments := 0
 	for {
 		var resource struct {
 			Kind string `yaml:"kind"`
@@ -162,6 +164,7 @@ func assertZoneRunsUntilSignalled(t *testing.T, rendered []byte) {
 		if resource.Kind != "Deployment" {
 			continue
 		}
+		deployments++
 		for _, container := range resource.Spec.Template.Spec.Containers {
 			if container.Name != "world-at-ruin" {
 				continue
@@ -174,11 +177,18 @@ func assertZoneRunsUntilSignalled(t *testing.T, rendered []byte) {
 				if arg == "-duration" || arg == "--duration" || strings.HasPrefix(arg, "-duration=") || strings.HasPrefix(arg, "--duration=") {
 					t.Fatal("published zone still recycles a healthy listener on a duration timer")
 				}
-				if arg == "-movement-intents" {
-					t.Fatal("published zone enables experimental movement intents")
+				name, value, explicit := strings.Cut(strings.TrimPrefix(strings.TrimPrefix(arg, "-"), "-"), "=")
+				if strings.HasPrefix(arg, "-") && name == "movement-intents" {
+					enabled, err := strconv.ParseBool(value)
+					if !explicit || err != nil || enabled {
+						t.Fatalf("published zone must keep experimental movement intents disabled: %q", arg)
+					}
 				}
 			}
 		}
+	}
+	if deployments != 1 {
+		t.Fatalf("published bundle contains %d Deployments, want 1", deployments)
 	}
 	if !found {
 		t.Fatal("published zone container is missing")
