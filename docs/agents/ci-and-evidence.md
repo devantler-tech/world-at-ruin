@@ -207,6 +207,9 @@ the permanent blocking policy.
     remaps are refused until supported without replaying them.
   - `ci.yaml` (`pull_request` + `merge_group`) lints, tests and analyses. It is the gate on a
     change. Its required aggregate includes a reachable-vulnerability scan for both Go modules.
+    A new PR run cancels the previous initial CI run for that PR. Manual re-runs and
+    merge-group runs use their own run IDs, so they cannot cancel a different run.
+    `tools/local-lint-workflow.test.sh` verifies the concurrency and lint routing.
     Complete candidate sandbox and ordinary client proofs run in independent jobs with separate
     checkouts and private save seams. `CI - Required Checks` validates their evidence and then
     aggregates every required dependency within one five-minute job. Both workers must succeed

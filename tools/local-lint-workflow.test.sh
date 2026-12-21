@@ -8,6 +8,16 @@ lint_success_required="\${{ needs.lint.result == 'success' && 'success' || 'fail
 ci_workflow="$root/.github/workflows/ci.yaml"
 main_workflow="$root/.github/workflows/validate-main-megalinter.yaml"
 
+# Initial runs may replace work on the same PR. Retries and merge groups are
+# keyed by run ID, and the lint job must not create another cancellation lane.
+check_pr_concurrency() {
+  # shellcheck disable=SC2016 # GitHub expressions are literal configuration data.
+  yq -o=json '.' "$1" | jq -e \
+    --arg group '${{ github.event_name == '\''pull_request'\'' && github.run_attempt == '\''1'\'' && format('\''war-ci-pr-{0}'\'', github.event.pull_request.number) || format('\''war-ci-run-{0}'\'', github.run_id) }}' \
+    --arg cancel '${{ github.event_name == '\''pull_request'\'' && github.run_attempt == '\''1'\'' }}' \
+    '.concurrency == {group: $group, "cancel-in-progress": $cancel} and (.jobs.lint | has("concurrency") | not)' >/dev/null
+}
+
 # Admit only the complete, unconditional, read-only native lint job declared in $1.
 check() {
   # shellcheck disable=SC2016 # GitHub expressions are literal configuration data.
@@ -22,7 +32,6 @@ check() {
       (has("uses") | not) and ."runs-on" == "ubuntu-latest" and
       .permissions == {contents:"read"} and (has("secrets") | not) and
       (has("if") or has("continue-on-error") | not) and
-      (has("concurrency") | not) and
       ([.steps[] | select(.uses? | strings | startswith("actions/checkout@"))] |
         length == 1 and .[0].with["persist-credentials"] == false) and
       ([.steps[] | select(.uses? | strings | startswith("oxsecurity/megalinter/flavors/go@"))] |
@@ -61,6 +70,11 @@ check_queue_config "$root/.github/actionlint.yaml" || {
   exit 1
 }
 
+check_pr_concurrency "$ci_workflow" || {
+  echo 'FAIL: CI concurrency must isolate manual retries, merge groups and different pull requests' >&2
+  exit 1
+}
+
 check "$ci_workflow" || {
   echo 'FAIL: local lint must cover the complete repository without fixes or write credentials' >&2
   exit 1
@@ -69,6 +83,21 @@ check_main "$main_workflow" || {
   echo 'FAIL: pushes to main must run the same read-only lint job as CI' >&2
   exit 1
 }
+
+for mutation in \
+  'del(.concurrency)' \
+  '.concurrency["cancel-in-progress"] = true' \
+  '.concurrency.group |= sub("github.event.pull_request.number", "github.workflow")' \
+  '.concurrency.group |= sub(" && github.run_attempt == '\''1'\''", "")' \
+  '.concurrency.group |= sub("github.run_id", "github.ref")' \
+  '.jobs.lint.concurrency = .concurrency'; do
+  yq "$mutation" "$ci_workflow" >"$scratch/workflow.yaml"
+  if check_pr_concurrency "$scratch/workflow.yaml"; then
+    echo "FAIL: accepted CI concurrency mutation: $mutation" >&2
+    exit 1
+  fi
+done
+
 # shellcheck disable=SC2016 # GitHub expressions remain literal mutant data.
 for mutation in \
   'del(.jobs.lint)' \
