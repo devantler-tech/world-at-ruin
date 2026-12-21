@@ -16,17 +16,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "0481900c25010c9fd4c208f751bbf8c284d2e69564dabf5ea642d565f7518a7b",
-      "format": "gdscript",
-      "files": [
-        "client/tests/replica_store_test.gd",
-        "client/tests/replica_view_test.gd"
-      ],
-      "fragmentSHA256": "8201ae6bf60c33861bd379d62f83e2fc90f4f9671bfb290e76420a007fcb5057",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "07e3fd2cfeb7677fe4c3e171b48c0ad55d5bcd6d192fc15040053164e61d9c3f",
       "format": "gdscript",
       "files": [
