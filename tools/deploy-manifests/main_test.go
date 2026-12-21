@@ -7,9 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"runtime"
-	"slices"
 	"strings"
 	"testing"
 
@@ -129,84 +127,6 @@ func TestPublishedRootIsTheProdOverlay(t *testing.T) {
 	}
 }
 
-// TestDevOverlayHoldsNoProdIdentity keeps dev (#1700) to one replica with its
-// documented experimental flag, and without a prod secret path, disruption
-// budget, route, certificate, DNS record or hostname.
-func TestDevOverlayHoldsNoProdIdentity(t *testing.T) {
-	prodPaths := map[string]bool{}
-	for _, document := range decodeRendered(t, renderPublishedBundle(t, "prod")) {
-		collectSecretPaths(document, prodPaths)
-	}
-	if len(prodPaths) == 0 {
-		t.Fatal("prod render names no secret path to compare dev against")
-	}
-	dev := renderPublishedBundle(t, "dev")
-	for path := range prodPaths {
-		if strings.Contains(string(dev), path) {
-			t.Fatalf("dev references prod secret path %q", path)
-		}
-	}
-	if regexp.MustCompile(`(^|[^.a-z0-9-])zone-trial\.devantler\.tech`).Match(dev) {
-		t.Fatal("dev references the prod hostname")
-	}
-	prodOnly := []string{
-		"PodDisruptionBudget", "Ingress", "Gateway", "HTTPRoute", "GRPCRoute", "TLSRoute",
-		"Certificate", "Issuer", "ClusterIssuer", "DNSEndpoint",
-	}
-	for entry, wantFlag := range map[string]bool{"dev": true, "prod": false} {
-		zones := 0
-		for _, document := range decodeRendered(t, renderPublishedBundle(t, entry)) {
-			kind, _ := document["kind"].(string)
-			if entry == "dev" && slices.Contains(prodOnly, kind) {
-				t.Fatalf("dev renders prod-only %s", kind)
-			}
-			if kind != "Deployment" {
-				continue
-			}
-			zones++
-			spec := document["spec"].(map[string]any)
-			if entry == "dev" && spec["replicas"] != 1 {
-				t.Fatalf("dev zone runs %v replicas, want 1", spec["replicas"])
-			}
-			pod := spec["template"].(map[string]any)["spec"].(map[string]any)
-			for _, container := range pod["containers"].([]any) {
-				zone := container.(map[string]any)
-				if zone["name"] != "world-at-ruin" {
-					continue
-				}
-				args, _ := zone["args"].([]any)
-				if slices.Contains(args, any("-movement-intents")) != wantFlag {
-					t.Fatalf("%s experimental movement flag = %t, want %t", entry, !wantFlag, wantFlag)
-				}
-			}
-		}
-		if zones != 1 {
-			t.Fatalf("%s renders %d Deployments, want 1", entry, zones)
-		}
-	}
-}
-
-// collectSecretPaths records every external secret store path a rendered object names.
-func collectSecretPaths(node any, paths map[string]bool) {
-	switch value := node.(type) {
-	case map[string]any:
-		if ref, ok := value["remoteRef"].(map[string]any); ok {
-			for _, field := range []string{"key", "remoteKey"} {
-				if path, ok := ref[field].(string); ok && path != "" {
-					paths[path] = true
-				}
-			}
-		}
-		for _, child := range value {
-			collectSecretPaths(child, paths)
-		}
-	case []any:
-		for _, child := range value {
-			collectSecretPaths(child, paths)
-		}
-	}
-}
-
 // Certificate refresh belongs to new TLS handshakes, not a timer that regularly
 // terminates a healthy Deployment. Check every actual publishable render.
 func TestPublishedZoneRunsUntilSignalled(t *testing.T) {
@@ -215,7 +135,7 @@ func TestPublishedZoneRunsUntilSignalled(t *testing.T) {
 	}
 }
 
-// assertZoneRunsUntilSignalled requires listener arguments without a recycle timer.
+// assertZoneRunsUntilSignalled checks the production listener arguments.
 func assertZoneRunsUntilSignalled(t *testing.T, rendered []byte) {
 	t.Helper()
 	decoder := yaml.NewDecoder(bytes.NewReader(rendered))
@@ -253,6 +173,9 @@ func assertZoneRunsUntilSignalled(t *testing.T, rendered []byte) {
 			for _, arg := range container.Args {
 				if arg == "-duration" || arg == "--duration" || strings.HasPrefix(arg, "-duration=") || strings.HasPrefix(arg, "--duration=") {
 					t.Fatal("published zone still recycles a healthy listener on a duration timer")
+				}
+				if arg == "-movement-intents" {
+					t.Fatal("published zone enables experimental movement intents")
 				}
 			}
 		}
@@ -373,8 +296,8 @@ func publishedBundlePath(t *testing.T) string {
 }
 
 // publishedEntryPoints are the Kustomizations the platform reconciles from the
-// one artifact: the root (prod), the prod overlay itself and the dev overlay.
-var publishedEntryPoints = []string{"", "prod", "dev"}
+// one artifact: the root and the production overlay.
+var publishedEntryPoints = []string{"", "prod"}
 
 // renderPublishedBundle exercises real Kustomize transformations of one entry point.
 func renderPublishedBundle(t *testing.T, entry string) []byte {
