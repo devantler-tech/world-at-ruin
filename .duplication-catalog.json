@@ -16,17 +16,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "0481900c25010c9fd4c208f751bbf8c284d2e69564dabf5ea642d565f7518a7b",
-      "format": "gdscript",
-      "files": [
-        "client/tests/replica_store_test.gd",
-        "client/tests/replica_view_test.gd"
-      ],
-      "fragmentSHA256": "8201ae6bf60c33861bd379d62f83e2fc90f4f9671bfb290e76420a007fcb5057",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "07e3fd2cfeb7677fe4c3e171b48c0ad55d5bcd6d192fc15040053164e61d9c3f",
       "format": "gdscript",
       "files": [
@@ -170,17 +159,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "22635c9336a4c85e88a990e2bda9b63c833ac29fae1169ced1d2054f940e558d",
-      "format": "gdscript",
-      "files": [
-        "client/tests/ground_plate_glancing_test.gd",
-        "client/tools/plate_crossing_sweep.gd"
-      ],
-      "fragmentSHA256": "2abfff7b030c9e43cf564623dcba83344ec3520d53e23d40ea512d864b40d330",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "27acfe76ba629ba4a296183f32841eece5879932eef9ab3a00291abe6fbd33b9",
       "format": "gdscript",
       "files": [
@@ -258,17 +236,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "3b7ccb6f12a88c009645884a89cf6ac37ca6c2ae9336b4ce270812f1ce5074d0",
-      "format": "gdscript",
-      "files": [
-        "client/tests/mastery_lock_process_test.gd",
-        "client/tests/mastery_vault_writer_test.gd"
-      ],
-      "fragmentSHA256": "030ceabcefb3e5384e487ea9ae625497b0831ca2bc680877cf1aa39fd3e5c166",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "4015eafddd3d966b072436895a6595f1aa35e8421528adff412a0df37d43555c",
       "format": "go-module",
       "files": [
@@ -313,17 +280,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "4c3b79eb5217568cf1cdc29ad171b3bb911173ded8f92266a2dcaf3182fda2fc",
-      "format": "gdscript",
-      "files": [
-        "client/tests/mastery_lock_process_test.gd",
-        "client/tests/persistence_scenario.gd"
-      ],
-      "fragmentSHA256": "030ceabcefb3e5384e487ea9ae625497b0831ca2bc680877cf1aa39fd3e5c166",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "4da4b4a54fa4608684c91a80d470385bae79a5fceba51bf0d333b46c5c385b1d",
       "format": "go",
       "files": [
@@ -342,17 +298,6 @@
         "server/nakamainventory/store_test.go"
       ],
       "fragmentSHA256": "05e12b15463f0ceeb4d9a2e5970120fc31d56460e76d47691a388c9121d84e7e",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "5167ecdb9035653afc302093c21881e6defbe4415c520a8691a15b4cfe58308b",
-      "format": "gdscript",
-      "files": [
-        "client/tests/shipped_piece_slots_test.gd",
-        "client/tests/skin_layer_test.gd"
-      ],
-      "fragmentSHA256": "9e4169498a783097076cd50dcfbbd72cd15a1e98e90dc2ef85bbc0faade66fae",
       "occurrences": 1,
       "cleanupIssue": 276
     },
@@ -474,17 +419,6 @@
         "tools/gameserver-commit-trial/go.mod"
       ],
       "fragmentSHA256": "44c4b77ae4c7d485d5d287bae77cefa45b5215eed1227ffa5ae5448f9ea0db31",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "6ef0f1e53797d34d584fcee5957a76130c0aba1dee20d4012a4a8bc9b0d9e4a1",
-      "format": "gdscript",
-      "files": [
-        "client/tests/creature_kit_test.gd",
-        "client/tests/humanoid_kit_test.gd"
-      ],
-      "fragmentSHA256": "18f0f62970b1f21ba5014024745eb96b5eec81c82483cec186fd5273018df0c7",
       "occurrences": 1,
       "cleanupIssue": 276
     },
@@ -742,28 +676,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "97f187eb9ad0e80a9255bad93e321350558165c86f50bdcd5b0948fad0451a70",
-      "format": "gdscript",
-      "files": [
-        "client/tests/ground_plate_glancing_test.gd",
-        "client/tools/plate_crossing_sweep.gd"
-      ],
-      "fragmentSHA256": "d921ea4ed04dddc937a7537c5bce148ee65fc88e43a5f6c0de50e7ee11da9e61",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "97fc7b772ee896e87982a0e07f0e54a05a12987b6c846bb91c1ed83f908b3c12",
-      "format": "gdscript",
-      "files": [
-        "client/tools/frame_capture.gd",
-        "client/tools/frame_capture.gd"
-      ],
-      "fragmentSHA256": "61f9013cdd4e1b94b4a3cc2c2cc948c0cba0a6d1dd3e58a0fd1e3ae3aab02bf1",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "9b75c1cf7891bb8b5f852238a2e39d91f1db13f0578d609e74dc91484d07ba8f",
       "format": "gdscript",
       "files": [
@@ -951,17 +863,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "b2fd5255052242cd2538bd40bb7174cd82c1ff026d611e48c2733f6b4525da26",
-      "format": "gdscript",
-      "files": [
-        "client/tests/creature_kit_test.gd",
-        "client/tests/humanoid_kit_test.gd"
-      ],
-      "fragmentSHA256": "9d855a25687a23e6f3bd746765f346ab26a1cce67045e6ac2ed549729e1fd8f1",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "b7a948a6a7bd7caff077e37c0870e15bc60d6fb39ddf7a057c9fb1820828d68e",
       "format": "go",
       "files": [
@@ -1013,17 +914,6 @@
         "server/claimrpc/session_end_test.go"
       ],
       "fragmentSHA256": "dc306acde833f89bfaabe4c4e1c974d2417ba6961b8de072319a949d1c6f98a3",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "c0557205ed7a53b52cfb9738ab89e88021216eeda6e535369870788e64dfc42d",
-      "format": "gdscript",
-      "files": [
-        "client/tests/mastery_lock_process_test.gd",
-        "client/tests/mastery_snapshot_test.gd"
-      ],
-      "fragmentSHA256": "d4fa9f25671c23e15fe3602d46712b7f03c03245d18df99bb6a2b79ef81c89c6",
       "occurrences": 1,
       "cleanupIssue": 276
     },
@@ -1193,17 +1083,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "dbb6641402d7c42a6bfc8b354c02b46d35b5ddc3739722d0d4f957c1cbb142fa",
-      "format": "gdscript",
-      "files": [
-        "client/tests/mastery_vault_writer_test.gd",
-        "client/tests/persistence_scenario.gd"
-      ],
-      "fragmentSHA256": "794f160e2431ee19d3f8dc9158f052018571f3b1b5c93925235309051a416199",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "dcf34878266cdebc5e73298f31122aae8a38352cef8516d1b0131cad70f270ce",
       "format": "go",
       "files": [
@@ -1314,17 +1193,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "e7d570bc4e4da52b9d915ddb75c36204278b4cec7fcdbfab1f51edd552cc7dce",
-      "format": "gdscript",
-      "files": [
-        "client/tests/ability_registry_test.gd",
-        "client/tests/shipped_piece_slots_test.gd"
-      ],
-      "fragmentSHA256": "a7dcea31f63153f8af6715d8de9da11c040c959d82da00f0bbd305139d7b54e4",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "e9b74c114bc38b2644586f17bf302c52f262d0276e38c8d4bd6cb4a67372434f",
       "format": "go-module",
       "files": [
@@ -1420,17 +1288,6 @@
         "server/nakamainventory/store.go"
       ],
       "fragmentSHA256": "94e2dbc59ff590cc4cbd5c6df95c906297f08c50f7fa73de8f827be98f48b2e3",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "fc48b9b6f0d4a07816c42f08e76b7de8b30e99f5dc09dbf6ef21521e3458c80f",
-      "format": "gdscript",
-      "files": [
-        "client/tools/frame_capture.gd",
-        "client/tools/frame_capture.gd"
-      ],
-      "fragmentSHA256": "865760cfee59f2d3e2ffa9249a09528248a5dd4fb8ecb2ffd79a10ec4e4b44e8",
       "occurrences": 1,
       "cleanupIssue": 276
     },

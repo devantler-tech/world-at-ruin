@@ -85,10 +85,27 @@ func TestRetryableNetworkReport(t *testing.T) {
 			var observation link
 			observation.Status.Code = tt.code
 			observation.Status.Text = tt.text
-			if got := observation.retryable(); got != tt.want {
+			if got := observation.retryable(0); got != tt.want {
 				t.Fatalf("retryable() = %t, want %t", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestFundingPageDenialAllowsOneRetry(t *testing.T) {
+	observation := link{URL: jscpdFundingURL}
+	observation.Status.Code = 403
+	if !observation.retryable(0) || observation.retryable(1) {
+		t.Fatal("the funding page must get one retry after a denial")
+	}
+	observation.URL = "https://opencollective.com/another-collective"
+	if observation.retryable(0) {
+		t.Fatal("another funding page's denial must remain terminal")
+	}
+	observation.URL = jscpdFundingURL
+	observation.Status.Code = 404
+	if observation.retryable(0) {
+		t.Fatal("a missing funding page must remain terminal")
 	}
 }
 

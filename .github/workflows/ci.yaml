@@ -7,6 +7,12 @@ on:
   pull_request:
   merge_group:
 
+# A newer PR run replaces the previous revision. Manual re-runs use their
+# own run ID so re-running an older revision cannot cancel the current one.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && github.run_attempt == '1' && format('war-ci-pr-{0}', github.event.pull_request.number) || format('war-ci-run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.run_attempt == '1' }}
+
 permissions:
   contents: read
 
@@ -1240,7 +1246,7 @@ jobs:
         id: capture-exported
         if: needs.detect-visual-changes.outputs.export_affecting == 'true'
         timeout-minutes: 15
-        uses: devantler-tech/world-at-ruin/.github/actions/capture-exported-head@009a71369e8e288fe94881dd3a25e1f04340177d
+        uses: devantler-tech/world-at-ruin/.github/actions/capture-exported-head@b459299d58b1f6d53d69fe5458f92e058e0da1ed
         with:
           archive-sha256: ${{ steps.export-client.outputs.archive-sha256 }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -1370,10 +1376,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    # Preserve the former reusable's per-invocation cancellation lane.
-    concurrency:
-      group: "lint-${{ github.repository }}-${{ github.ref }}-${{ github.workflow }}-false"
-      cancel-in-progress: true
     steps:
       - name: Harden runner
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
@@ -2762,13 +2764,13 @@ jobs:
     steps:
       - name: Capture the baked cloth comparison
         timeout-minutes: 15
-        uses: devantler-tech/world-at-ruin/.github/actions/capture-cloth-comparison@af247fdbd683c060ac00af436f98b9ca227906d7
+        uses: devantler-tech/world-at-ruin/.github/actions/capture-cloth-comparison@72f18051385247f542cd50886eba060dade91e48
         with:
           mode: "off"
       - name: Capture the woven cloth default
         if: always() && !cancelled()
         timeout-minutes: 15
-        uses: devantler-tech/world-at-ruin/.github/actions/capture-cloth-comparison@af247fdbd683c060ac00af436f98b9ca227906d7
+        uses: devantler-tech/world-at-ruin/.github/actions/capture-cloth-comparison@72f18051385247f542cd50886eba060dade91e48
         with:
           mode: "on"
 
@@ -2950,7 +2952,7 @@ jobs:
           CLOTH_RESULT: ${{ needs.frame-capture-cloth.result }}
           EVENT_NAME: ${{ github.event_name }}
         run: bash tools/client-proof-gate.sh
-      - uses: devantler-tech/.github/actions/aggregate-job-checks@b155208c9ede77fc0da9d390c30cdf8a18c9f5f6 # v26.12.20
+      - uses: devantler-tech/.github/actions/aggregate-job-checks@b871838b1420283759a5f9e925f9d640174a9240 # v26.21.4
         with:
           check-workflow-startup: "true"
           # The capture jobs and detect-visual-changes are

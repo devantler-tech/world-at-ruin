@@ -95,7 +95,7 @@ func _ready() -> void:
 	# 3. NO DRIFT BETWEEN THE TWO LEDGERS: shipped_equipment.txt pins that a piece
 	#    still exists, this one pins where it sits. Two lists of the same pieces
 	#    that can disagree is the exact failure class this test exists to prevent.
-	var shipped := _shipped_piece_names()
+	var shipped := LedgerTestSupport.names(SHIPPED_PIECES)
 	if shipped.is_empty():
 		_fail("%s is missing or empty — the cross-ledger check would pass vacuously" % SHIPPED_PIECES)
 		return
@@ -228,13 +228,7 @@ func _ready() -> void:
 ## quietly drop a piece out of the guard.
 func _ledger(path: String, what: String) -> Dictionary:
 	var out: Dictionary = {}
-	var f := FileAccess.open(path, FileAccess.READ)
-	if f == null:
-		return out
-	while not f.eof_reached():
-		var line := f.get_line().strip_edges()
-		if line == "" or line.begins_with("#"):
-			continue
+	for line: String in LedgerTestSupport.names(path):
 		var parts := line.split(" ", false)
 		if parts.size() != 2:
 			_fail("malformed ledger line in %s: '%s' (expected '<piece> <%s>')" % [path, line, what])
@@ -251,19 +245,6 @@ func _ledger(path: String, what: String) -> Dictionary:
 				% [parts[0], path, what, out[parts[0]], parts[1], what])
 			return {}
 		out[parts[0]] = parts[1]
-	return out
-
-
-## Every piece name from the existing shipped-pieces ledger.
-func _shipped_piece_names() -> PackedStringArray:
-	var out := PackedStringArray()
-	var f := FileAccess.open(SHIPPED_PIECES, FileAccess.READ)
-	if f == null:
-		return out
-	while not f.eof_reached():
-		var line := f.get_line().strip_edges()
-		if line != "" and not line.begins_with("#"):
-			out.append(line)
 	return out
 
 
