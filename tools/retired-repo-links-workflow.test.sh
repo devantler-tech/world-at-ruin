@@ -37,14 +37,20 @@ binding_status=0
   cd "$scratch/checked-out"
   ACTION_DIRECTORY="$scratch/source" bash "$scratch/source-binding.sh"
 ) || binding_status=$?
-[[ $binding_status == 0 ]] || { echo 'TEST FAIL -- matching pinned action refused'; exit 1; }
+[[ $binding_status == 0 ]] || {
+  echo 'TEST FAIL -- matching pinned action refused'
+  exit 1
+}
 printf '\nchanged: declaration\n' >>"$scratch/checked-out/.github/actions/retired-repository-links/action.yaml"
 binding_status=0
 (
   cd "$scratch/checked-out"
   ACTION_DIRECTORY="$scratch/source" bash "$scratch/source-binding.sh"
 ) >"$scratch/mismatch.log" 2>&1 || binding_status=$?
-[[ $binding_status != 0 ]] || { echo 'TEST FAIL -- stale pinned action accepted'; exit 1; }
+[[ $binding_status != 0 ]] || {
+  echo 'TEST FAIL -- stale pinned action accepted'
+  exit 1
+}
 rm "$scratch/checked-out/.github/actions/retired-repository-links/action.yaml"
 ln -s "$scratch/source/action.yaml" "$scratch/checked-out/.github/actions/retired-repository-links/action.yaml"
 binding_status=0
@@ -52,14 +58,20 @@ binding_status=0
   cd "$scratch/checked-out"
   ACTION_DIRECTORY="$scratch/source" bash "$scratch/source-binding.sh"
 ) >"$scratch/symlink.log" 2>&1 || binding_status=$?
-[[ $binding_status != 0 ]] || { echo 'TEST FAIL -- symlinked action declaration accepted'; exit 1; }
+[[ $binding_status != 0 ]] || {
+  echo 'TEST FAIL -- symlinked action declaration accepted'
+  exit 1
+}
 rm "$scratch/checked-out/.github/actions/retired-repository-links/action.yaml"
 binding_status=0
 (
   cd "$scratch/checked-out"
   ACTION_DIRECTORY="$scratch/source" bash "$scratch/source-binding.sh"
 ) >"$scratch/missing.log" 2>&1 || binding_status=$?
-[[ $binding_status != 0 ]] || { echo 'TEST FAIL -- missing action declaration accepted'; exit 1; }
+[[ $binding_status != 0 ]] || {
+  echo 'TEST FAIL -- missing action declaration accepted'
+  exit 1
+}
 
 # admit reads parsed workflow data; it never evaluates a GitHub expression or
 # executes fixture-controlled shell. Closed key sets prevent optional filters,

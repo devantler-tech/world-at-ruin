@@ -7,6 +7,12 @@ on:
   pull_request:
   merge_group:
 
+# A newer PR run replaces the previous revision. Manual re-runs use their
+# own run ID so re-running an older revision cannot cancel the current one.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && github.run_attempt == '1' && format('war-ci-pr-{0}', github.event.pull_request.number) || format('war-ci-run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.run_attempt == '1' }}
+
 permissions:
   contents: read
 
@@ -1013,6 +1019,12 @@ jobs:
         # loop it honours ci-skip.txt, so one line of config could disable the
         # only guard that checks a player actually wakes where they attuned.
         run: ./tools/run-client-test.sh vault_restore_boot_test "an attuned respawn point no longer restores on boot"
+      - name: Vault discovery boot guard
+        run: ./tools/run-client-test.sh vault_discovery_boot_test "discovery no longer persists across boots"
+      - name: Vault reward-claim boot guard
+        run: ./tools/run-client-test.sh vault_reward_claim_boot_test "a reward claim no longer persists across boots"
+      - name: Vault quest-progress boot guard
+        run: ./tools/run-client-test.sh vault_quest_progress_boot_test "quest progress no longer persists across boots"
       - name: Ability law guard (sidegrade + no power/throughput inflation)
         # THE combat product-law surface (#70), and the ONLY place the sidegrade
         # and budget/cycle-floor matching actually run — the ledger steps above
@@ -1039,7 +1051,7 @@ jobs:
 
   client-scene-shards:
     name: Client scenes (${{ matrix.shard }})
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -1047,6 +1059,8 @@ jobs:
         shard: ["0", "1", "2"]
     env:
       SCENE_SHARD: ${{ matrix.shard }}
+      # SHA512-SUMS.txt entry for the Linux Arm64 editor of GODOT_VERSION.
+      GODOT_SHA512: dd59918da086bd49bde2f5450b5e567ff8650cbde9abbd7b8f4ca1197ff8c609baa38834666d032deafb47099078d7822279e2a0e06e5665745468f26533e7e2
     defaults:
       run:
         shell: bash --noprofile --norc tools/client-proof-step.sh {0}
@@ -1081,7 +1095,7 @@ jobs:
   client-scene-proof:
     name: Complete client scene union
     needs: [client-scene-shards]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 5
     outputs:
       complete: ${{ steps.proof.outputs.complete }}
@@ -1232,7 +1246,7 @@ jobs:
         id: capture-exported
         if: needs.detect-visual-changes.outputs.export_affecting == 'true'
         timeout-minutes: 15
-        uses: devantler-tech/world-at-ruin/.github/actions/capture-exported-head@138a0d8345502636d94e6e9b4703d79d7b66b284
+        uses: devantler-tech/world-at-ruin/.github/actions/capture-exported-head@15fa9c14ba6a949b50eb3c69f1b268817f24294c
         with:
           archive-sha256: ${{ steps.export-client.outputs.archive-sha256 }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -1362,10 +1376,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    # Preserve the former reusable's per-invocation cancellation lane.
-    concurrency:
-      group: "lint-${{ github.repository }}-${{ github.ref }}-${{ github.workflow }}-false"
-      cancel-in-progress: true
     steps:
       - name: Harden runner
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
@@ -1387,9 +1397,8 @@ jobs:
           APPLY_FIXES: none
           APPLY_FIXES_EVENT: all
           APPLY_FIXES_MODE: commit
-          # Preserve the two documented compatibility exceptions only; other
-          # unknown workflow permissions/concurrency keys remain errors.
-          ACTION_ACTIONLINT_ARGUMENTS: -ignore code-quality -ignore unexpected.key..queue..for..concurrency..section
+          # The concurrency queue exception comes from .github/actionlint.yaml.
+          ACTION_ACTIONLINT_ARGUMENTS: -ignore code-quality
 
   duplication-gate:
     name: Block new code duplication
@@ -1403,7 +1412,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
           package-manager-cache: false
@@ -2494,7 +2503,7 @@ jobs:
           fi
         shell: bash
       - if: matrix.group == 'activity'
-        name: Capture the opt-in grounded walk
+        name: Capture the default grounded walk
         run: |
           set -o pipefail
           mkdir -p "${RUNNER_TEMP}/shots/walk"
@@ -2503,7 +2512,6 @@ jobs:
             exit 1
           fi
           WAR_SCENARIO=walk \
-          WAR_WALK_CYCLE=1 \
           WAR_SHOT_DIR="${RUNNER_TEMP}/shots/walk" \
           WAR_SAVE_PATH="${RUNNER_TEMP}/walk_save.json" \
           WAR_VAULT_PATH="${RUNNER_TEMP}/walk_save_vault.json" \
@@ -2519,7 +2527,7 @@ jobs:
           fi
         shell: bash
       - if: matrix.group == 'activity'
-        name: Capture the opt-in grounded run
+        name: Capture the default grounded run
         run: |
           set -o pipefail
           mkdir -p "${RUNNER_TEMP}/shots/run"
@@ -2528,7 +2536,6 @@ jobs:
             exit 1
           fi
           WAR_SCENARIO=run \
-          WAR_RUN_CYCLE=1 \
           WAR_SHOT_DIR="${RUNNER_TEMP}/shots/run" \
           WAR_SAVE_PATH="${RUNNER_TEMP}/run_save.json" \
           WAR_VAULT_PATH="${RUNNER_TEMP}/run_save_vault.json" \
@@ -2573,8 +2580,6 @@ jobs:
             exit 1
           fi
           WAR_SCENARIO=gait_transition \
-          WAR_WALK_CYCLE=1 \
-          WAR_RUN_CYCLE=1 \
           WAR_SHOT_DIR="${RUNNER_TEMP}/shots/gait-transition" \
           WAR_SAVE_PATH="${RUNNER_TEMP}/gait_transition_save.json" \
           WAR_VAULT_PATH="${RUNNER_TEMP}/gait_transition_vault.json" \
@@ -2613,8 +2618,6 @@ jobs:
             exit 1
           fi
           WAR_SCENARIO=gait_drive \
-          WAR_WALK_CYCLE=1 \
-          WAR_RUN_CYCLE=1 \
           WAR_SHOT_DIR="${RUNNER_TEMP}/shots/gait-drive" \
           WAR_SAVE_PATH="${RUNNER_TEMP}/gait_drive_save.json" \
           WAR_VAULT_PATH="${RUNNER_TEMP}/gait_drive_vault.json" \
@@ -2761,13 +2764,13 @@ jobs:
     steps:
       - name: Capture the baked cloth comparison
         timeout-minutes: 15
-        uses: devantler-tech/world-at-ruin/.github/actions/capture-cloth-comparison@76b4c8bd36e52f27fb6d2a219ab7b41910c81e6b
+        uses: devantler-tech/world-at-ruin/.github/actions/capture-cloth-comparison@59c3369bf25047eac8144ef17315e1250f6df985
         with:
           mode: "off"
       - name: Capture the woven cloth default
         if: always() && !cancelled()
         timeout-minutes: 15
-        uses: devantler-tech/world-at-ruin/.github/actions/capture-cloth-comparison@76b4c8bd36e52f27fb6d2a219ab7b41910c81e6b
+        uses: devantler-tech/world-at-ruin/.github/actions/capture-cloth-comparison@59c3369bf25047eac8144ef17315e1250f6df985
         with:
           mode: "on"
 
@@ -2885,7 +2888,7 @@ jobs:
   ci-required-checks:
     name: CI - Required Checks
     timeout-minutes: 5
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     permissions:
       contents: read
       # aggregate-job-checks reads Actions metadata for check-workflow-startup.
@@ -2949,7 +2952,7 @@ jobs:
           CLOTH_RESULT: ${{ needs.frame-capture-cloth.result }}
           EVENT_NAME: ${{ github.event_name }}
         run: bash tools/client-proof-gate.sh
-      - uses: devantler-tech/.github/actions/aggregate-job-checks@cd8e7102307d071ca4c42852aecb21148b575e9f # v26.10.1
+      - uses: devantler-tech/.github/actions/aggregate-job-checks@c1b899d8d7169adb849e3765f2722b7f19fec533 # v26.21.23
         with:
           check-workflow-startup: "true"
           # The capture jobs and detect-visual-changes are
@@ -2968,7 +2971,7 @@ jobs:
             ${{ needs.client-scene-proof.result == 'success' && 'success' || 'failure' }}
             ${{ needs.client-export-macos.result }}
             ${{ needs.license-guard.result }}
-            ${{ needs.lint.result }}
+            ${{ needs.lint.result == 'success' && 'success' || 'failure' }}
             ${{ needs.duplication-gate.result }}
             ${{ needs.gdscript-lint.result }}
             ${{ needs.go-vulnerability-scan.result }}

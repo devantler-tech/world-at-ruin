@@ -393,8 +393,6 @@ func _check_ci() -> bool:
 		return _fail("CI never runs the gait_drive scenario")
 	var step := ci.substr(at, 2400)
 	for needle: String in [
-		"WAR_WALK_CYCLE=1",
-		"WAR_RUN_CYCLE=1",
 		"gait drive frames written",
 		"BOOT_OK",
 	]:

@@ -55,7 +55,7 @@ func _ready() -> void:
 	if not first.get("ok", false):
 		_fail("the first recovery write did not persist: %s" % first.get("reason", ""))
 		return
-	if DirAccess.dir_exists_absolute(_abs(lock)):
+	if DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(lock)):
 		_fail("the lock survived a successful write — it would wedge recovery")
 		return
 
@@ -69,7 +69,7 @@ func _ready() -> void:
 	# round-trip to the same document would still have discarded whatever the
 	# other writer put there in between, and comparing parsed states would hide
 	# exactly that.
-	if DirAccess.make_dir_absolute(_abs(lock)) != OK:
+	if DirAccess.make_dir_absolute(ProjectSettings.globalize_path(lock)) != OK:
 		_fail("could not simulate a competing writer's lock")
 		return
 	var attempt := _pending_attempt("9.9.9")
@@ -93,10 +93,10 @@ func _ready() -> void:
 
 	# 4. The refused write released nothing it did not take, and took nothing it
 	# did not release: the foreign lock is still there, and no second one appeared.
-	if not DirAccess.dir_exists_absolute(_abs(lock)):
+	if not DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(lock)):
 		_fail("a refused write DELETED the competing writer's lock")
 		return
-	DirAccess.remove_absolute(_abs(lock))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(lock))
 	FileLock.clear_for_test()
 
 	# 5. A STAMPED foreign lock refuses too. Case 2 holds a bare directory, which
@@ -119,7 +119,7 @@ func _ready() -> void:
 	# With the timeout seamed to 0 the very next attempt may break it, so a crash
 	# cannot make recovery permanently unwritable — the acceptance criterion this
 	# file's law turns on.
-	if DirAccess.make_dir_absolute(_abs(lock)) != OK:
+	if DirAccess.make_dir_absolute(ProjectSettings.globalize_path(lock)) != OK:
 		_fail("could not simulate a crashed process's abandoned lock")
 		return
 	OS.set_environment(FileLock.STALE_ENV, "0")
@@ -130,7 +130,7 @@ func _ready() -> void:
 	if FileLock.acquire(PROBE):
 		_fail("a reclaiming pass ACQUIRED the lock — reclaim and acquire must not share a pass")
 		return
-	if DirAccess.dir_exists_absolute(_abs(lock)):
+	if DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(lock)):
 		_fail("the abandoned lock was not reclaimed — a crash would wedge recovery permanently")
 		return
 	# The slot is free now, so the NEXT write acquires it cleanly. Recovery from a
@@ -139,7 +139,7 @@ func _ready() -> void:
 	if not resumed.get("ok", false):
 		_fail("the write did not resume after the abandoned lock was reclaimed: %s" % resumed.get("reason", ""))
 		return
-	if DirAccess.dir_exists_absolute(_abs(lock)):
+	if DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(lock)):
 		_fail("the resumed write left the lock behind")
 		return
 	OS.set_environment(FileLock.STALE_ENV, "")
@@ -147,16 +147,16 @@ func _ready() -> void:
 	# 7. A live lock is never stolen. The stale window is restored, so this holder
 	# is fresh: breaking it would rob a writer mid-write, which is the one loss
 	# this lock exists to prevent.
-	if DirAccess.make_dir_absolute(_abs(lock)) != OK:
+	if DirAccess.make_dir_absolute(ProjectSettings.globalize_path(lock)) != OK:
 		_fail("could not take the lock for the freshness case")
 		return
 	if BootRecovery.save_state(PROBE, BootRecovery.fresh_state()).get("ok", false):
 		_fail("a FRESH lock was broken — a live writer can be robbed mid-write")
 		return
-	if not DirAccess.dir_exists_absolute(_abs(lock)):
+	if not DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(lock)):
 		_fail("a FRESH lock was RECLAIMED — a live writer's lock must survive an attempt")
 		return
-	DirAccess.remove_absolute(_abs(lock))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(lock))
 	FileLock.clear_for_test()
 
 	# 8. The ownership guard on the write path. Acquiring is not enough on its
@@ -201,7 +201,7 @@ func _ready() -> void:
 	# quarantine record. So the caller runs its whole load → reconcile → write
 	# under `with_lock`, and the property that makes that work is that the body
 	# does not run at all when the lock is unavailable.
-	if DirAccess.make_dir_absolute(_abs(lock)) != OK:
+	if DirAccess.make_dir_absolute(ProjectSettings.globalize_path(lock)) != OK:
 		_fail("could not simulate a competing writer for the transaction case")
 		return
 	# Single-cell ARRAYS, not plain locals. A GDScript lambda captures locals by
@@ -217,7 +217,7 @@ func _ready() -> void:
 	if ran[0]:
 		_fail("with_lock ran its body under a foreign lock — a load would read state it may not write")
 		return
-	DirAccess.remove_absolute(_abs(lock))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(lock))
 	FileLock.clear_for_test()
 
 	# 10. And it releases afterwards, so a transaction cannot wedge the ledger for
@@ -225,7 +225,7 @@ func _ready() -> void:
 	# acquire inside save_state is exactly the reentrancy this depends on.
 	var observed := [false, false]
 	var ran_body := FileLock.with_lock(PROBE, func() -> void:
-		observed[0] = DirAccess.dir_exists_absolute(_abs(lock))
+		observed[0] = DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(lock))
 		observed[1] = BootRecovery.save_state(PROBE, BootRecovery.fresh_state()).get("ok", false))
 	if not ran_body:
 		_fail("with_lock could not take a free lock")
@@ -236,7 +236,7 @@ func _ready() -> void:
 	if not observed[1]:
 		_fail("a nested save_state inside with_lock self-deadlocked on its own lock")
 		return
-	if DirAccess.dir_exists_absolute(_abs(lock)):
+	if DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(lock)):
 		_fail("with_lock leaked the lock — the ledger would wedge until the timeout")
 		return
 
@@ -282,17 +282,11 @@ func _fail(message: String) -> void:
 	_cleanup()
 	OS.set_environment(BootRecovery.RECOVERY_PATH_ENV, "")
 	OS.set_environment(FileLock.STALE_ENV, "")
-	push_error(message)
-	print("TEST FAIL — %s" % message)
-	get_tree().quit(1)
+	PersistenceTestSupport.fail(get_tree(), message)
 
 
 func _exit_tree() -> void:
 	_cleanup()
-
-
-func _abs(path: String) -> String:
-	return ProjectSettings.globalize_path(path)
 
 
 ## A state carrying a PENDING boot attempt for `version`, or `{}` after failing

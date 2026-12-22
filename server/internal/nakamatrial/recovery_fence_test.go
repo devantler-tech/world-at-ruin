@@ -321,77 +321,31 @@ func runNativeRecoveryPair(t *testing.T, publication bool, scenarios []string) {
 			publications := make(chan gameservercommit.PublicationPins, 2)
 			var retainedPublication gameservercommit.PublicationPins
 			written := make(chan string, 2)
-			control := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if r.Method == http.MethodPost {
-					decoder := json.NewDecoder(io.LimitReader(r.Body, 128<<10))
-					decoder.DisallowUnknownFields()
-					switch r.URL.Path {
-					case "/pins":
-						var pins retainedHandoffPins
-						if decoder.Decode(&pins) != nil || decoder.Decode(&struct{}{}) != io.EOF {
-							w.WriteHeader(400)
-							return
-						}
-						select {
-						case pinsReceived <- pins:
-							w.WriteHeader(204)
-						default:
-							w.WriteHeader(409)
-						}
-					case "/recovery-result":
-						var result gameservercommit.RecoveryObservation
-						if decoder.Decode(&result) != nil || decoder.Decode(&struct{}{}) != io.EOF {
-							w.WriteHeader(400)
-							return
-						}
-						select {
-						case results <- result:
-							w.WriteHeader(204)
-						default:
-							w.WriteHeader(409)
-						}
-					case "/publication-pins":
-						var pins gameservercommit.PublicationPins
-						if !publication || decoder.Decode(&pins) != nil || decoder.Decode(&struct{}{}) != io.EOF {
-							w.WriteHeader(400)
-							return
-						}
-						select {
-						case publications <- pins:
-							results <- pins.Recovery
-							w.WriteHeader(204)
-						default:
-							w.WriteHeader(409)
-						}
+			control := newRecoveryControl(t, stages, 128<<10, func(w http.ResponseWriter, path string, decoder *json.Decoder) {
+				switch path {
+				case "/pins":
+					queueRecoveryReport(w, decoder, pinsReceived)
+				case "/recovery-result":
+					queueRecoveryReport(w, decoder, results)
+				case "/publication-pins":
+					var pins gameservercommit.PublicationPins
+					if !publication || !decodeRecoveryReport(decoder, &pins) {
+						w.WriteHeader(http.StatusBadRequest)
+						return
+					}
+					select {
+					case publications <- pins:
+						results <- pins.Recovery
+						w.WriteHeader(http.StatusNoContent)
 					default:
-						w.WriteHeader(404)
+						w.WriteHeader(http.StatusConflict)
 					}
-					return
+				default:
+					w.WriteHeader(http.StatusNotFound)
 				}
-				name := strings.TrimPrefix(r.URL.Path, "/")
-				stage := stages[name]
-				if r.Method != http.MethodGet || stage == nil {
-					w.WriteHeader(404)
-					return
-				}
-				stage.arrival.Do(func() {
-					close(stage.entered)
-					if name == "a-written" || name == "b-written" {
-						written <- strings.TrimSuffix(name, "-written")
-					}
-				})
-				select {
-				case <-stage.release:
-					w.WriteHeader(204)
-				case <-r.Context().Done():
-				case <-time.After(10 * time.Second):
-					w.WriteHeader(504)
-				}
-			}))
-			t.Cleanup(control.Close)
-			t.Cleanup(func() {
-				for _, stage := range stages {
-					stage.allow()
+			}, func(name string) {
+				if name == "a-written" || name == "b-written" {
+					written <- strings.TrimSuffix(name, "-written")
 				}
 			})
 			raw, err := json.Marshal(traffic.material)

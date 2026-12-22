@@ -39,7 +39,7 @@ func TestZoneManifestPublication(t *testing.T) {
 			if err := os.MkdirAll(bin, 0o700); err != nil {
 				t.Fatal(err)
 			}
-			// The whole tree is the artifact: prod and dev overlays share base.
+			// The whole deployment tree is the signed artifact.
 			if err := os.CopyFS(filepath.Join(dir, "deploy"), os.DirFS(publishedBundlePath(t))); err != nil {
 				t.Fatal(err)
 			}

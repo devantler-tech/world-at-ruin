@@ -123,7 +123,7 @@ not the search.
 | Reference | Anchors | Why it is the right anchor |
 |---|---|---|
 | **[Numenera](https://numenera.com/)** — Monte Cook's Ninth World | **the world** | A far-future Earth whose people live medievally amid the incomprehensible remnants of prior civilisations, treated exactly as magic is treated in a fantasy setting. That *is* the one-line style above, already written down by someone else and illustrated. Its native tech level is medieval and its technology reads as inherited and half-understood rather than factory-made — which is the setting test above. |
-| **[Kingmakers](https://store.steampowered.com/app/2109770/Kingmakers/)** | **character look** | Its knights carry a **legible armour tier ladder** — steel, hardened steel, then a gold titanium alloy — where the tier is readable from the surface itself rather than from a stat sheet. That is precisely what #222's equipment slots need, and its futuristic-against-medieval juxtaposition on a single figure is the clash this game has to sell. |
+| **[Kingmakers](https://www.playkingmakers.com/)** | **character look** | Its knights carry a **legible armour tier ladder** — steel, hardened steel, then a gold titanium alloy — where the tier is readable from the surface itself rather than from a stat sheet. That is precisely what #222's equipment slots need, and its futuristic-against-medieval juxtaposition on a single figure is the clash this game has to sell. |
 | **[Fatekeeper](https://fatekeeper.thqnordic.com/)** (THQ Nordic, 2026) | **the visual target** | Dark-fantasy art direction carried by materials and light: damp stone, weathered wood, rusted armour, dramatic key lighting, and magic that acts as a real light source rather than an overlay. Its gear reads Viking-derived amid statuary from other cultures, so the world feels mythically layered rather than one consistent period — the same "many prior ages" read the Ninth World needs. |
 
 **Read Numenera as concept art, not as screenshots.** It is a tabletop game, so its references are
@@ -484,19 +484,15 @@ subsurface softness and tonal variation. Right now they share one shading respon
 the wanderer reads as a mannequin wearing painted-on clothes.
 
 **Stance and motion (#224).** The standing body carries weight on one leg, hangs its arms
-asymmetrically and breathes. Two grounded gaits are code-authored, each behind its own opt-in so
-neither enrols testers of the other. With `WAR_WALK_CYCLE=1`, non-sprint travel gets opposing legs,
-a flexed swing knee and counter-swung arms following distance travelled. With `WAR_RUN_CYCLE=1`,
-sprinting gets a distinct run rather than that walk played faster: the elbows carry folded and drive
+asymmetrically and breathes. Ordinary walking has opposing legs, a flexed swing knee and
+counter-swung arms following distance travelled. Sprinting uses a distinct run: the elbows carry folded and drive
 — a channel the walk holds straight — and the knees keep a standing bias so neither ever reaches the
 walk's planted pose, with a longer stride so speed comes from ground covered per step rather than
-step rate. When both gait previews are enabled, pressing or releasing sprint crossfades every driven
-bone channel over 0.24 seconds while the shared stride phase continues, so the silhouette no longer
-snaps between the two authored poses. The controller's real airborne arc is permanent: vertical
-velocity drives push-off, a bilateral apex tuck and a landing-ready descent, then grounded play
-returns the body to rest. The ordinary game keeps the standing body during grounded travel while the
-walk and run previews remain default-off. Authored starts and stops, landing anticipation/impact,
-directional lean and turning remain unauthored. Both gaits plant their feet: a foot that is down stays
+step rate. Pressing or releasing sprint crossfades every driven bone channel over 0.24 seconds
+while the shared stride phase continues. Vertical velocity drives push-off, a bilateral apex tuck
+and a landing-ready descent. The displayed pose eases between rest, travel and air over 0.18 seconds.
+Landing anticipation and impact, directional lean and turn poses remain unauthored. Both gaits
+plant their feet: a foot that is down stays
 where it landed while the body passes over it, and in swing it is carried forward, over a pelvis
 lowered a few centimetres. At 6 and 10.5 m/s with these strides a leg can stay down for only about a
 quarter (walk) and a fifth (run) of each cycle, so both gaits have a flight phase between steps.
@@ -504,13 +500,13 @@ Driven through the real controller they hold 300 and 350 steps a minute, and a f
 moves at 6% and 5% of body speed ([planted-feet evidence](../evidence/issue-904-planted-feet/README.md)).
 A planted foot stands on the terrain under it, with the pelvis lowered further for the downhill leg,
 so on a slope it no longer sinks into the rise or hangs over the dip; it follows the ground's height,
-not its tilt ([terrain-feet evidence](../evidence/issue-909-terrain-feet/README.md)). With either gait
-preview on, the standing pose rests both feet on the terrain under them the same way
+not its tilt ([terrain-feet evidence](../evidence/issue-909-terrain-feet/README.md)).
+The standing pose rests both feet on the terrain under them the same way
 ([standing-feet evidence](../evidence/issue-1638-standing-feet/README.md)).
 
 **Motion reference.** The [Kingmakers announcement trailer from
 1:06–1:10](https://www.youtube.com/watch?v=OvezgDni8z4&t=66s) anchors a readable full-body sprint and
-stable third-person tracking. Both gait previews borrow only that readable full-body
+stable third-person tracking. Both gaits borrow only that readable full-body
 locomotion/camera relationship; they do not copy the modern protagonist or claim a reference match
 for the current rough gaits, and the camera side of that relationship is untouched. The ordinary
 airborne cue uses [Guild Wars 2 “Cubic Riddle” at
@@ -539,7 +535,7 @@ fields, or ships a versioned zero-loss migration that renders historical recipes
 changes only what the player is offered. Flagged for the maintainer's steer rather than decided
 here — but the compatibility constraint is not a matter of taste, and holds whichever way he steers.
 
-**Reference — primary: [Kingmakers](https://store.steampowered.com/app/2109770/Kingmakers/).** The
+**Reference — primary: [Kingmakers](https://www.playkingmakers.com/).** The
 named character-look anchor, and it answers the hardest half of this gap: its knights wear a **tier
 ladder you can read off the armour itself** — steel, hardened steel, gold titanium alloy — so rank
 is visible in the material rather than in a tooltip. That is what makes layered equipment slots

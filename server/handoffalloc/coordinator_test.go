@@ -392,6 +392,21 @@ func allocateTestRequest(t *testing.T, coordinator *Coordinator) {
 	}
 }
 
+func requireUnavailableAllocation(t *testing.T, coordinator *Coordinator) {
+	t.Helper()
+	if _, err := coordinator.Allocate(context.Background(), validRequest()); status.Code(err) != codes.Unavailable {
+		t.Fatalf("Allocate status = %s, want Unavailable", status.Code(err))
+	}
+}
+
+func beginTestRelease(t *testing.T, store *nakamalease.Store, failure string) {
+	t.Helper()
+	current := loadTestLease(t, store, failure)
+	if _, err := store.BeginRelease(context.Background(), current, testAttemptID); err != nil {
+		t.Fatalf("BeginRelease returned an error: %v", err)
+	}
+}
+
 func reconcileTestExpiry(t *testing.T, coordinator *Coordinator) {
 	t.Helper()
 	if err := coordinator.ReconcileExpired(context.Background()); err != nil {
@@ -612,12 +627,7 @@ func TestAllocatePersistsDispatchBarrierBeforeProvisioning(t *testing.T) {
 	}
 	coordinator := newTestCoordinator(t, resources, store)
 
-	if _, err := coordinator.Allocate(
-		context.Background(),
-		validRequest(),
-	); status.Code(err) != codes.Unavailable {
-		t.Fatalf("ambiguous dispatch status = %s, want Unavailable", status.Code(err))
-	}
+	requireUnavailableAllocation(t, coordinator)
 	if !sawDispatched || !sawDispatchID {
 		t.Fatal("external dispatch ran before its durable identified dispatch barrier")
 	}
@@ -631,28 +641,22 @@ func TestAllocatePersistsDispatchBarrierBeforeProvisioning(t *testing.T) {
 }
 
 func TestAllocateProvisionsAfterACommittedDispatchBarrierLosesItsAcknowledgement(t *testing.T) {
-	storage := nakamastoragetest.New()
-	storage.AfterWrite = func(version int) error {
+	f := newCoordinatorFixture(t)
+	f.storage.AfterWrite = func(version int) error {
 		if version == 2 {
 			return errors.New("lost dispatch acknowledgement")
 		}
 		return nil
 	}
-	store := newLeaseStore(t, storage)
-	resources := &recordingResources{
-		provisioned: validProvisioned(),
-	}
-	coordinator := newTestCoordinator(t, resources, store)
-
-	got, err := coordinator.Allocate(context.Background(), validRequest())
+	got, err := f.coordinator.Allocate(context.Background(), validRequest())
 	if err != nil {
 		t.Fatalf("Allocate after lost barrier acknowledgement returned an error: %v", err)
 	}
-	if !reflect.DeepEqual(got, retainedAllocation(validAllocation())) || len(resources.provisions) != 1 {
+	if !reflect.DeepEqual(got, retainedAllocation(validAllocation())) || len(f.resources.provisions) != 1 {
 		t.Fatalf(
 			"lost-ack allocation = %+v with %d provisions, want one exact provision",
 			got,
-			len(resources.provisions),
+			len(f.resources.provisions),
 		)
 	}
 }
@@ -884,24 +888,27 @@ func TestOverlappingTransportRetriesRetainTheSharedDurableAllocation(t *testing.
 	}
 }
 
+type testAllocationResult struct {
+	allocation handoff.Allocation
+	err        error
+}
+
+func startTestAllocation(ctx context.Context, coordinator *Coordinator) <-chan testAllocationResult {
+	result := make(chan testAllocationResult, 1)
+	go func() {
+		allocation, err := coordinator.Allocate(ctx, validRequest())
+		result <- testAllocationResult{allocation: allocation, err: err}
+	}()
+	return result
+}
+
 func TestDispatchOwnerRetainsTheWinnerWhenAnAdopterFinalizesFirst(t *testing.T) {
 	storage := nakamastoragetest.New()
 	store := newLeaseStore(t, storage)
 	resources := newAdopterWinsResources()
 	coordinator := newTestCoordinator(t, resources, store)
 
-	type result struct {
-		allocation handoff.Allocation
-		err        error
-	}
-	ownerResult := make(chan result, 1)
-	go func() {
-		allocation, allocateErr := coordinator.Allocate(
-			context.Background(),
-			validRequest(),
-		)
-		ownerResult <- result{allocation: allocation, err: allocateErr}
-	}()
+	ownerResult := startTestAllocation(context.Background(), coordinator)
 	<-resources.provisionStarted
 
 	adopterRequest := requestForAttempt("attempt-8")
@@ -932,16 +939,9 @@ func TestCanceledDispatchOwnerRetainsTheAdopterWinner(t *testing.T) {
 	resources.provisionErr = context.Canceled
 	coordinator := newTestCoordinator(t, resources, store)
 
-	type result struct {
-		allocation handoff.Allocation
-		err        error
-	}
 	ownerCtx, cancelOwner := context.WithCancel(context.Background())
-	ownerResult := make(chan result, 1)
-	go func() {
-		allocation, allocateErr := coordinator.Allocate(ownerCtx, validRequest())
-		ownerResult <- result{allocation: allocation, err: allocateErr}
-	}()
+	defer cancelOwner()
+	ownerResult := startTestAllocation(ownerCtx, coordinator)
 	<-resources.provisionStarted
 
 	adopterRequest := requestForAttempt("attempt-8")
@@ -995,12 +995,7 @@ func TestAllocateReconcilesDispatchedAttemptAfterRestartWithoutRedispatch(t *tes
 		provisionErr: status.Error(codes.Unavailable, "ambiguous allocation result"),
 	}
 	first := newTestCoordinator(t, resources, store)
-	if _, err := first.Allocate(
-		context.Background(),
-		validRequest(),
-	); status.Code(err) != codes.Unavailable {
-		t.Fatalf("first ambiguous dispatch status = %s, want Unavailable", status.Code(err))
-	}
+	requireUnavailableAllocation(t, first)
 
 	resources.provisionErr = nil
 	restarted := newTestCoordinator(t, resources, store)
@@ -1089,12 +1084,7 @@ func TestAllocateAdoptsQuarantinedDispatchWithoutRedispatch(t *testing.T) {
 		reconcileErr: ambiguous,
 	}
 	coordinator := newTestCoordinator(t, resources, store)
-	if _, err := coordinator.Allocate(
-		context.Background(),
-		validRequest(),
-	); status.Code(err) != codes.Unavailable {
-		t.Fatalf("first ambiguous dispatch status = %s, want Unavailable", status.Code(err))
-	}
+	requireUnavailableAllocation(t, coordinator)
 
 	newer := validRequest()
 	newer.AttemptID = "attempt-8"
@@ -1122,20 +1112,8 @@ func TestAllocateAdoptsQuarantinedDispatchWithoutRedispatch(t *testing.T) {
 
 func TestAllocateRetryCannotAdoptAQuarantineWhoseReleaseHasBegun(t *testing.T) {
 	f := newAmbiguousCoordinatorFixture(t)
-	if _, err := f.coordinator.Allocate(
-		context.Background(),
-		validRequest(),
-	); status.Code(err) != codes.Unavailable {
-		t.Fatalf("first ambiguous dispatch status = %s, want Unavailable", status.Code(err))
-	}
-	current := loadTestLease(t, f.store, "load quarantined dispatch: %v")
-	if _, err := f.store.BeginRelease(
-		context.Background(),
-		current,
-		testAttemptID,
-	); err != nil {
-		t.Fatalf("BeginRelease returned an error: %v", err)
-	}
+	requireUnavailableAllocation(t, f.coordinator)
+	beginTestRelease(t, f.store, "load quarantined dispatch: %v")
 	f.resources.events = nil
 	f.resources.reconciliations = nil
 	f.resources.releases = nil
@@ -1162,12 +1140,7 @@ func TestReconcileExpiredRetainsAmbiguousDispatchUntilFence(t *testing.T) {
 		provisionErr: status.Error(codes.Unavailable, "ambiguous allocation result"),
 	}
 	coordinator := newTestCoordinatorAt(t, resources, store, func() time.Time { return now })
-	if _, err := coordinator.Allocate(
-		context.Background(),
-		validRequest(),
-	); status.Code(err) != codes.Unavailable {
-		t.Fatalf("first ambiguous dispatch status = %s, want Unavailable", status.Code(err))
-	}
+	requireUnavailableAllocation(t, coordinator)
 
 	now = testNow.Add(2 * time.Minute)
 	reconcileTestExpiry(t, coordinator)
@@ -1181,26 +1154,20 @@ func TestReconcileExpiredRetainsAmbiguousDispatchUntilFence(t *testing.T) {
 }
 
 func TestAllocateRecoversAStagingIntentAfterProcessRestart(t *testing.T) {
-	storage := nakamastoragetest.New()
-	store := newLeaseStore(t, storage)
+	f := newCoordinatorFixture(t)
 	staging := stagingLease()
-	before, err := store.Create(context.Background(), staging)
+	before, err := f.store.Create(context.Background(), staging)
 	if err != nil {
 		t.Fatalf("create crash-surviving staging intent: %v", err)
 	}
-	resources := &recordingResources{
-		provisioned: validProvisioned(),
-	}
-	coordinator := newTestCoordinator(t, resources, store)
-
-	got, err := coordinator.Allocate(context.Background(), validRequest())
+	got, err := f.coordinator.Allocate(context.Background(), validRequest())
 	if err != nil {
 		t.Fatalf("recovered Allocate returned an error: %v", err)
 	}
 	if !reflect.DeepEqual(got, retainedAllocation(validAllocation())) {
 		t.Fatalf("recovered allocation = %+v, want retained %+v", got, validAllocation())
 	}
-	after := loadTestLease(t, store, "load finalized recovered intent: %v")
+	after := loadTestLease(t, f.store, "load finalized recovered intent: %v")
 	if after.Version == before.Version ||
 		after.Lease.Staging ||
 		after.Lease.AllocationID != validAllocation().ID {
@@ -1209,10 +1176,10 @@ func TestAllocateRecoversAStagingIntentAfterProcessRestart(t *testing.T) {
 			after,
 		)
 	}
-	if len(resources.provisions) != 1 {
+	if len(f.resources.provisions) != 1 {
 		t.Fatalf(
 			"recovered intent provisions = %d, want one idempotent replay",
-			len(resources.provisions),
+			len(f.resources.provisions),
 		)
 	}
 }
@@ -1256,14 +1223,7 @@ func TestAllocateReplayResolvesTheDurableAttemptWithoutProvisioningAgain(t *test
 func TestAllocateReplayCannotResolveAnAttemptWhoseReleaseHasBegun(t *testing.T) {
 	f := newCoordinatorFixture(t)
 	allocateTestRequest(t, f.coordinator)
-	current := loadTestLease(t, f.store, "load first allocation lease: %v")
-	if _, err := f.store.BeginRelease(
-		context.Background(),
-		current,
-		testAttemptID,
-	); err != nil {
-		t.Fatalf("BeginRelease returned an error: %v", err)
-	}
+	beginTestRelease(t, f.store, "load first allocation lease: %v")
 	f.resources.events = nil
 	f.resources.resolutions = nil
 
@@ -1488,28 +1448,22 @@ func TestAllocateExpiredReplacementKeepsTheReleasingLeaseWhenResourceReleaseFail
 }
 
 func TestAllocateLeaseWriteFailureReleasesOnlyTheStagedResource(t *testing.T) {
-	storage := nakamastoragetest.New()
-	storage.WriteErr = errors.New(
+	f := newCoordinatorFixture(t)
+	f.storage.WriteErr = errors.New(
 		"storage exposed " + testReservationID + " and zone-admission-gameserver-17",
 	)
-	store := newLeaseStore(t, storage)
-	resources := &recordingResources{
-		provisioned: validProvisioned(),
-	}
-	coordinator := newTestCoordinator(t, resources, store)
-
-	got, err := coordinator.Allocate(context.Background(), validRequest())
+	got, err := f.coordinator.Allocate(context.Background(), validRequest())
 	if !errors.Is(err, nakamalease.ErrStorage) {
 		t.Fatalf("Allocate storage failure = %v, want ErrStorage", err)
 	}
 	if !reflect.DeepEqual(got, handoff.Allocation{}) {
 		t.Fatalf("Allocate storage failure returned %+v, want zero allocation", got)
 	}
-	if len(resources.events) != 0 || len(resources.releases) != 0 {
+	if len(f.resources.events) != 0 || len(f.resources.releases) != 0 {
 		t.Fatalf(
 			"failed staging write touched external resources: events=%v releases=%+v",
-			resources.events,
-			resources.releases,
+			f.resources.events,
+			f.resources.releases,
 		)
 	}
 	for _, leaked := range []string{
@@ -1644,15 +1598,7 @@ func TestAllocateProvisionFailureKeepsTheDurableQuarantineExpiry(t *testing.T) {
 	}
 	coordinator := newTestCoordinator(t, resources, store)
 
-	if _, err := coordinator.Allocate(
-		context.Background(),
-		validRequest(),
-	); status.Code(err) != codes.Unavailable {
-		t.Fatalf(
-			"staged provision failure status = %s, want Unavailable",
-			status.Code(err),
-		)
-	}
+	requireUnavailableAllocation(t, coordinator)
 	record, loadErr := store.Load(context.Background(), testUserID, testReservationID)
 	if loadErr != nil {
 		t.Fatalf("load staged provision quarantine: %v", loadErr)
@@ -2378,12 +2324,7 @@ func TestServiceHandoffAfterAnEmptyPoolSucceedsOnTheNextAttempt(t *testing.T) {
 // the allocator's answer, so the same value from Reconcile is ambiguous.
 func TestReconcileCannotReportAnAttemptUnallocated(t *testing.T) {
 	f := newAmbiguousCoordinatorFixture(t)
-	if _, err := f.coordinator.Allocate(
-		context.Background(),
-		validRequest(),
-	); status.Code(err) != codes.Unavailable {
-		t.Fatalf("first ambiguous dispatch status = %s, want Unavailable", status.Code(err))
-	}
+	requireUnavailableAllocation(t, f.coordinator)
 	f.resources.reconcileErr = ErrUnallocated
 
 	for _, retry := range []handoff.AllocationRequest{

@@ -54,21 +54,26 @@ func TestRecoveryResultConsumesOnePublicationAttempt(t *testing.T) {
 // The fixture guard instruments this production decoder call. Expected fields
 // are literal and retain every complete, mixed, allocated and empty shape.
 func TestRecoveryProofKeepsEveryShippedSchemaReadable(t *testing.T) {
-	raw, err := os.ReadFile("testdata/golden_allocator_recovery_proof_v1.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var documents []json.RawMessage
-	if json.Unmarshal(raw, &documents) != nil || len(documents) != 4 {
-		t.Fatal("historical proof shapes lost")
-	}
-	for i, document := range documents {
+	for i, document := range historicalRecoveryProofDocuments(t) {
 		got, err := DecodeRecoveryProof(string(document))
 		want := historicalRecoveryProof(i)
 		if err != nil || !reflect.DeepEqual(got, want) {
 			t.Fatalf("historical proof shape %d lost complete original binding: %+v %v", i, got, err)
 		}
 	}
+}
+
+func historicalRecoveryProofDocuments(t *testing.T) []json.RawMessage {
+	t.Helper()
+	raw, err := os.ReadFile("testdata/golden_allocator_recovery_proof_v1.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var documents []json.RawMessage
+	if err := json.Unmarshal(raw, &documents); err != nil || len(documents) != 4 {
+		t.Fatalf("historical proof fixture needs four shapes, got %d: %v", len(documents), err)
+	}
+	return documents
 }
 
 // historicalRecoveryProof independently specifies every historical binding.
@@ -94,14 +99,7 @@ func historicalRecoveryProof(shape int) RecoveryObservation {
 // Unknown/repeated/aliased/missing/null fields and changed complete-set evidence
 // cannot be hidden by a plausible schema number or visible storage version.
 func TestRecoveryProofRejectsMalformedOrIncompleteDocuments(t *testing.T) {
-	raw, err := os.ReadFile("testdata/golden_allocator_recovery_proof_v1.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var documents []json.RawMessage
-	if json.Unmarshal(raw, &documents) != nil {
-		t.Fatal("fixture malformed")
-	}
+	documents := historicalRecoveryProofDocuments(t)
 	base := string(documents[1])
 	for _, value := range []string{
 		strings.Replace(base, `"schema": 1`, `"schema": 2`, 1),
@@ -164,27 +162,20 @@ func TestRecoveryPublicationDisabledInvalidAndCanceled(t *testing.T) {
 		}
 	}
 	s := &publicationStorage{Fake: nakamastoragetest.New()}
-	r, _, _ := recoveryPairWithStorage(t, generationAPI(t, ""), false, s)
-	complete, err := r.Fence(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	p, err := NewRecoveryPublisher(PublicationConfig{Enabled: true, Storage: s}, complete)
-	if err != nil {
-		t.Fatal(err)
-	}
+	cfg, complete := publicationFixture(t, s, false)
+	p := testRecoveryPublisher(t, cfg, complete)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	if got, err := p.Publish(ctx); !errors.Is(err, ErrUnknown) || !errors.Is(err, context.Canceled) || got.state != nil || s.writes.Load() != 0 {
 		t.Fatal("canceled publication exported or wrote")
 	}
-	if _, err = p.Publish(context.Background()); !errors.Is(err, ErrClosed) || s.writes.Load() != 0 {
+	if _, err := p.Publish(context.Background()); !errors.Is(err, ErrClosed) || s.writes.Load() != 0 {
 		t.Fatal("canceled attempt resumed")
 	}
-	if _, err = (*RecoveryPublisher)(nil).Publish(context.Background()); !errors.Is(err, ErrClosed) {
+	if _, err := (*RecoveryPublisher)(nil).Publish(context.Background()); !errors.Is(err, ErrClosed) {
 		t.Fatal("nil publisher accepted")
 	}
-	if _, err = p.Accept(PublicationResult{}); !errors.Is(err, ErrClosed) {
+	if _, err := p.Accept(PublicationResult{}); !errors.Is(err, ErrClosed) {
 		t.Fatal("zero result accepted")
 	}
 }
@@ -195,6 +186,25 @@ type publicationStorage struct {
 	cancel   context.CancelFunc
 	writes   atomic.Int32
 	deadline time.Time
+}
+
+func publicationFixture(t *testing.T, storage *publicationStorage, mixed bool) (PublicationConfig, RecoveryResult) {
+	t.Helper()
+	recovery, _, _ := recoveryPairWithStorage(t, generationAPI(t, ""), mixed, storage)
+	complete, err := recovery.Fence(context.Background())
+	if err != nil {
+		t.Fatalf("Fence did not produce completed recovery: %v", err)
+	}
+	return PublicationConfig{Enabled: true, Storage: storage}, complete
+}
+
+func testRecoveryPublisher(t *testing.T, cfg PublicationConfig, complete RecoveryResult) *RecoveryPublisher {
+	t.Helper()
+	publisher, err := NewRecoveryPublisher(cfg, complete)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return publisher
 }
 
 // StorageWrite faults only the new proof boundary after actual fixture commit.
@@ -287,16 +297,8 @@ func TestRecoveryPublicationRefusesUncertainAcknowledgmentAndReadback(t *testing
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 			s := &publicationStorage{Fake: nakamastoragetest.New(), fault: fault, cancel: cancel}
-			r, _, _ := recoveryPairWithStorage(t, generationAPI(t, ""), false, s)
-			complete, err := r.Fence(context.Background())
-			if err != nil {
-				t.Fatal(err)
-			}
-			cfg := PublicationConfig{Enabled: true, Storage: s}
-			p, err := NewRecoveryPublisher(cfg, complete)
-			if err != nil {
-				t.Fatal(err)
-			}
+			cfg, complete := publicationFixture(t, s, false)
+			p := testRecoveryPublisher(t, cfg, complete)
 			result, err := p.Publish(ctx)
 			if !errors.Is(err, ErrUnknown) || result.state != nil || s.writes.Load() != 1 {
 				t.Fatalf("uncertain publication escaped: %v", err)
@@ -308,10 +310,7 @@ func TestRecoveryPublicationRefusesUncertainAcknowledgmentAndReadback(t *testing
 				t.Fatal("uncertain publication accepted")
 			}
 			s.fault = ""
-			other, err := NewRecoveryPublisher(cfg, complete)
-			if err != nil {
-				t.Fatal(err)
-			}
+			other := testRecoveryPublisher(t, cfg, complete)
 			if _, err = other.Publish(context.Background()); !errors.Is(err, ErrClosed) || s.writes.Load() != 1 {
 				t.Fatal("visible row restored publishing attempt")
 			}
@@ -325,19 +324,9 @@ func TestRecoveryPublicationReaderRequiresExactIndependentPinsAndOriginalRows(t 
 	for _, fault := range []string{"none", "proof-version", "owner-version", "handoff-version", "root-version", "generation", "member", "issued", "outcome", "owner-row-version", "owner-row-public", "owner-row-content", "handoff-row-version", "root-row-version", "proof-row-version"} {
 		t.Run(fault, func(t *testing.T) {
 			s := &publicationStorage{Fake: nakamastoragetest.New()}
-			r, _, _ := recoveryPairWithStorage(t, generationAPI(t, ""), false, s)
-			complete, err := r.Fence(context.Background())
-			if err != nil {
-				t.Fatal(err)
-			}
-			p, err := NewRecoveryPublisher(PublicationConfig{Enabled: true, Storage: s}, complete)
-			if err != nil {
-				t.Fatal(err)
-			}
-			other, err := NewRecoveryPublisher(PublicationConfig{Enabled: true, Storage: s}, complete)
-			if err != nil {
-				t.Fatal(err)
-			}
+			cfg, complete := publicationFixture(t, s, false)
+			p := testRecoveryPublisher(t, cfg, complete)
+			other := testRecoveryPublisher(t, cfg, complete)
 			result, err := p.Publish(context.Background())
 			if err != nil {
 				t.Fatal(err)
@@ -416,16 +405,9 @@ func TestRecoveryPublicationReaderRequiresExactIndependentPinsAndOriginalRows(t 
 // its version cannot be used as a CAS replacement or a restart token.
 func TestRecoveryPublicationRejectsPreexistingGenerationProof(t *testing.T) {
 	s := &publicationStorage{Fake: nakamastoragetest.New()}
-	r, _, _ := recoveryPairWithStorage(t, generationAPI(t, ""), false, s)
-	complete, err := r.Fence(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
+	cfg, complete := publicationFixture(t, s, false)
 	s.Seed(nakamastoragetest.Object{Collection: RecoveryProofCollection, Key: RecoveryProofKey("generation-1"), Value: `{"diagnostic":"visible"}`, Version: "preexisting"})
-	p, err := NewRecoveryPublisher(PublicationConfig{Enabled: true, Storage: s}, complete)
-	if err != nil {
-		t.Fatal(err)
-	}
+	p := testRecoveryPublisher(t, cfg, complete)
 	if got, err := p.Publish(context.Background()); !errors.Is(err, ErrUnknown) || got.state != nil {
 		t.Fatal("preexisting proof restored publication")
 	}
@@ -433,7 +415,7 @@ func TestRecoveryPublicationRejectsPreexistingGenerationProof(t *testing.T) {
 	if !ok || row.Version != "preexisting" || row.Value != `{"diagnostic":"visible"}` || s.writes.Load() != 1 {
 		t.Fatal("publication replaced existing proof")
 	}
-	if _, err = p.Publish(context.Background()); !errors.Is(err, ErrClosed) || s.writes.Load() != 1 {
+	if _, err := p.Publish(context.Background()); !errors.Is(err, ErrClosed) || s.writes.Load() != 1 {
 		t.Fatal("duplicate create was retried")
 	}
 }
@@ -441,20 +423,9 @@ func TestRecoveryPublicationRejectsPreexistingGenerationProof(t *testing.T) {
 // Independent wrappers and copies must race one result, not one bit per wrapper.
 func TestRecoveryPublicationIndependentPublishersRaceOneCompleteResult(t *testing.T) {
 	s := &publicationStorage{Fake: nakamastoragetest.New()}
-	r, _, _ := recoveryPairWithStorage(t, generationAPI(t, ""), true, s)
-	complete, err := r.Fence(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	cfg := PublicationConfig{Enabled: true, Storage: s}
-	p, err := NewRecoveryPublisher(cfg, complete)
-	if err != nil {
-		t.Fatal(err)
-	}
-	other, err := NewRecoveryPublisher(cfg, complete)
-	if err != nil {
-		t.Fatal(err)
-	}
+	cfg, complete := publicationFixture(t, s, true)
+	p := testRecoveryPublisher(t, cfg, complete)
+	other := testRecoveryPublisher(t, cfg, complete)
 	copy := *p
 	var wg sync.WaitGroup
 	var wins atomic.Int32

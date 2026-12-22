@@ -70,14 +70,7 @@ func TestRecoveryHandoffRejectsProcessLocalGeneration(t *testing.T) {
 }
 
 func TestRecoveryClosureAccountsForLateRegistrationWithoutBarriers(t *testing.T) {
-	s := &durableStorage{Fake: nakamastoragetest.New(), holdVersion: "v3", entered: make(chan struct{}), release: make(chan struct{})}
-	t.Cleanup(func() {
-		select {
-		case <-s.release:
-		default:
-			close(s.release)
-		}
-	})
+	s := heldDurableStorage(t, "v3")
 	var puts atomic.Int32
 	handler := generationAPI(t, "")
 	g := durableFixture(t, s, func(w http.ResponseWriter, r *http.Request) {
@@ -112,19 +105,7 @@ func TestRecoveryClosureAccountsForLateRegistrationWithoutBarriers(t *testing.T)
 	}
 	done := make(chan result, 1)
 	go func() { b, v, e := closer.CloseForRecovery(context.Background()); done <- result{b, v, e} }()
-	deadline := time.Now().Add(time.Second)
-	for {
-		g.state.mu.Lock()
-		closed := g.state.closed
-		g.state.mu.Unlock()
-		if closed {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("handoff closure waited for registration")
-		}
-		time.Sleep(time.Millisecond)
-	}
+	waitForDurableClosure(t, g, "handoff closure waited for registration")
 	if e := exported.Commit(context.Background()); !errors.Is(e, ErrClosed) {
 		t.Fatal("commit admission left open")
 	}

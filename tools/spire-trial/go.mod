@@ -6,13 +6,13 @@ require (
 	github.com/devantler-tech/world-at-ruin/server v0.0.0
 	github.com/spiffe/go-spiffe/v2 v2.10.0
 	golang.org/x/sys v0.51.0
-	google.golang.org/grpc v1.85.0
+	google.golang.org/grpc v1.86.0
 )
 
 require (
 	agones.dev/agones v1.62.0 // indirect
 	github.com/Microsoft/go-winio v0.6.4 // indirect
-	github.com/coder/websocket v1.8.15 // indirect
+	github.com/coder/websocket v1.8.16 // indirect
 	github.com/go-jose/go-jose/v4 v4.1.9 // indirect
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/gofrs/uuid/v5 v5.5.1 // indirect

@@ -35,7 +35,8 @@ func sceneFixture(t *testing.T, skip string) (string, string) {
 		t.Fatal(err)
 	}
 	guards := []string{"save_fixture_guard_test", "creature_factory_test", "save_vault_guard_test",
-		"boot_recovery_guard_test", "vault_restore_boot_test", "ability_registry_test"}
+		"boot_recovery_guard_test", "vault_restore_boot_test", "vault_discovery_boot_test",
+		"vault_reward_claim_boot_test", "vault_quest_progress_boot_test", "ability_registry_test"}
 	for i := 0; i < 12; i++ {
 		guards = append(guards, fmt.Sprintf("case%02d_test", i))
 	}

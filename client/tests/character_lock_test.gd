@@ -106,7 +106,7 @@ func _check_lock_sits_beside_and_does_not_leak(recipe: Dictionary) -> void:
 		return
 	if DirAccess.dir_exists_absolute(_abs(lock)):
 		_fail("the lock survived a successful write — it would wedge saving")
-	_remove(_probe)
+	PersistenceTestSupport.remove_file(_probe)
 
 
 ## 2. A competing writer holds the lock: the write must refuse rather than
@@ -171,7 +171,7 @@ func _check_write_resumes_after_release(recipe: Dictionary) -> void:
 ## pre-rename guard deep inside the locked section, which is exactly the kind of
 ## early return that leaks a lock when release is not on a single path.
 func _check_refused_write_releases_lock(recipe: Dictionary) -> void:
-	_remove(_probe)
+	PersistenceTestSupport.remove_file(_probe)
 	CharacterStore.clear_refusals_for_test()
 	# A recipe this build cannot accept makes can_write() refuse INSIDE the lock.
 	_write_text(_probe, "{ not a readable recipe")
@@ -180,7 +180,7 @@ func _check_refused_write_releases_lock(recipe: Dictionary) -> void:
 	if DirAccess.dir_exists_absolute(_abs(FileLock.path_for(_probe))):
 		_fail("the lock LEAKED after a refused write — saving would wedge until the timeout")
 	CharacterStore.clear_refusals_for_test()
-	_remove(_probe)
+	PersistenceTestSupport.remove_file(_probe)
 
 
 ## 6. Stale recovery: a killed process leaves a lock nobody will ever release.
@@ -201,7 +201,7 @@ func _check_abandoned_lock_reclaimed(recipe: Dictionary) -> void:
 	OS.set_environment(FileLock.STALE_ENV, "")
 	if not CharacterStore.save_to(_probe, recipe):
 		_fail("the save did not resume after the abandoned lock was reclaimed")
-	_remove(_probe)
+	PersistenceTestSupport.remove_file(_probe)
 
 
 ## 7. The refusal latch outranks the lock and does not depend on it. A refused
@@ -213,13 +213,13 @@ func _check_refusal_latch_independent_of_lock(recipe: Dictionary) -> void:
 	CharacterStore.load_from(_probe)
 	if not CharacterStore.is_refused(_probe):
 		_fail("reading an unacceptable recipe did not latch a refusal")
-	_remove(_probe)
+	PersistenceTestSupport.remove_file(_probe)
 	if CharacterStore.save_to(_probe, recipe):
 		_fail("a refused path became writable once the file was gone")
 	if DirAccess.dir_exists_absolute(_abs(FileLock.path_for(_probe))):
 		_fail("a refused save left a lock behind")
 	CharacterStore.clear_refusals_for_test()
-	_remove(_probe)
+	PersistenceTestSupport.remove_file(_probe)
 
 
 ## 8. A write that lost its lock refuses rather than replacing the recipe.
@@ -256,7 +256,7 @@ func _check_lost_lock_refuses_write(recipe: Dictionary) -> void:
 	FileLock.release(_probe)
 	# That lock is owned by the hijacked stamp now, so release left it in place.
 	FileLock.remove_dir(FileLock.path_for(_probe))
-	_remove(_probe)
+	PersistenceTestSupport.remove_file(_probe)
 
 
 ## 9. Contention must NOT latch a refusal — a refused write and a contended one
@@ -285,14 +285,14 @@ func _check_contention_does_not_latch_a_refusal(recipe: Dictionary) -> void:
 
 	# The other direction: a genuine refusal DOES latch, so the caller still has a
 	# signal to latch the creator on.
-	_remove(_probe)
+	PersistenceTestSupport.remove_file(_probe)
 	_write_text(_probe, "{ not a readable recipe")
 	if CharacterStore.save_to(_probe, recipe):
 		_fail("a save replaced a recipe this build cannot read")
 	if not CharacterStore.is_refused(_probe):
 		_fail("a genuine refusal did NOT latch — the creator would never lock shut")
 	CharacterStore.clear_refusals_for_test()
-	_remove(_probe)
+	PersistenceTestSupport.remove_file(_probe)
 
 
 ## 10. `clear()` re-derives acceptance INSIDE the lock, so a recipe installed
@@ -326,7 +326,7 @@ func _check_delete_revalidates_under_the_lock(recipe: Dictionary) -> void:
 
 	# The other direction: an acceptable recipe still deletes.
 	CharacterStore.clear_refusals_for_test()
-	_remove(_probe)
+	PersistenceTestSupport.remove_file(_probe)
 	if not CharacterStore.save_to(_probe, recipe):
 		_fail("could not seed a deletable recipe")
 	else:
@@ -335,7 +335,7 @@ func _check_delete_revalidates_under_the_lock(recipe: Dictionary) -> void:
 			_fail("clear() refused an acceptable recipe — the guard rejects everything")
 	CharacterStore.clear_refusals_for_test()
 	OS.set_environment(CharacterStore.SAVE_PATH_ENV, previous)
-	_remove(_probe)
+	PersistenceTestSupport.remove_file(_probe)
 
 
 ## Every staging file for the probe, matched by prefix — never by a fixed name
@@ -345,9 +345,7 @@ func _stages() -> Array[String]:
 
 
 func _remove_stages() -> void:
-	var parent := _probe.get_base_dir()
-	for entry: String in _stages():
-		_remove(parent.path_join(entry))
+	PersistenceTestSupport.remove_staging_files(_probe, CharacterStore.WRITE_TMP_SUFFIX)
 
 
 func _abs(path: String) -> String:
@@ -361,10 +359,6 @@ func _write_text(path: String, text: String) -> void:
 
 func _read_text(path: String) -> String:
 	return PersistenceTestSupport.read_text(path)
-
-
-func _remove(path: String) -> void:
-	PersistenceTestSupport.remove_file(path)
 
 
 func _fail(message: String) -> void:
@@ -382,7 +376,7 @@ func _cleanup() -> void:
 	# by name — scan the directory for the prefix instead.
 	PersistenceTestSupport.remove_lock_copies(lock, [FileLock.RECLAIM_SUFFIX])
 	_remove_stages()
-	_remove(_probe)
+	PersistenceTestSupport.remove_file(_probe)
 
 
 func _exit_tree() -> void:

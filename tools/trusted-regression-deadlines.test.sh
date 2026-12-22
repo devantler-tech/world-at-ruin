@@ -80,7 +80,7 @@ export GODOT_SANDBOX_IMAGE
 export GODOT_SANDBOX_CACHE_GUARD="$tmp/bin/cache-guard" GODOT_SANDBOX_METADATA="$tmp/metadata" GODOT_SANDBOX_FRAME="$tmp/frame"
 # Warm the real metadata checkers before measuring one-second held phases.
 GOTOOLCHAIN=local GOWORK=off go run "$root/tools/trusted-runtime-bases/main.go" --check "$root" >/dev/null
-GOTOOLCHAIN=local GOWORK=off go run "$root/tools/trusted-runtime-packages/main.go" --emit "$root" > "$tmp/expected-packages.tsv"
+GOTOOLCHAIN=local GOWORK=off go run "$root/tools/trusted-runtime-packages/main.go" --emit "$root" >"$tmp/expected-packages.tsv"
 export WAR_TRUSTED_BUILD_SECONDS=1 WAR_TRUSTED_INSPECT_SECONDS=1 WAR_TRUSTED_IMPORT_SECONDS=1 WAR_TRUSTED_PROBE_SECONDS=1 WAR_TRUSTED_TERMINATION_SECONDS=1
 failures=0
 printf unrelated >"$tmp/containers/unrelated"
@@ -104,19 +104,26 @@ for phase in build inspect import probe; do
   fi
   start=$SECONDS
   status=0
-  (cd "$tmp/work"; timeout --kill-after=1s 6s "${command[@]}") >"$tmp/$phase.log" 2>&1 || status=$?
-  elapsed=$((SECONDS-start))
+  (
+    cd "$tmp/work"
+    timeout --kill-after=1s 6s "${command[@]}"
+  ) >"$tmp/$phase.log" 2>&1 || status=$?
+  elapsed=$((SECONDS - start))
   if [ "$status" -eq 0 ] || [ "$elapsed" -gt 4 ] || ! grep -Fq "$expected timed out" "$tmp/$phase.log"; then
     echo "TEST FAIL -- held $phase did not report a bounded phase failure (status=$status elapsed=$elapsed)" >&2
-    failures=$((failures+1))
+    failures=$((failures + 1))
   fi
   if grep -Eq 'TEST PASS|Ran .*trusted regression' "$tmp/$phase.log"; then
     echo 'TEST FAIL -- setup failure fabricated a scene verdict' >&2
-    failures=$((failures+1))
+    failures=$((failures + 1))
   fi
   if [ -f "$tmp/child" ] && kill -0 "$(cat "$tmp/child")" 2>/dev/null; then
     state="$(ps -o stat= -p "$(cat "$tmp/child")" || true)"
-    case "$state" in Z*) ;; *) echo 'TEST FAIL -- setup descendant survived' >&2; failures=$((failures+1));; esac
+    case "$state" in Z*) ;; *)
+      echo 'TEST FAIL -- setup descendant survived' >&2
+      failures=$((failures + 1))
+      ;;
+    esac
   fi
 done
 [ "$failures" -eq 0 ] || exit 1
@@ -137,7 +144,7 @@ trusted_active_pid=$!
 sleep 0.2
 start=$SECONDS
 trusted_stop_child
-test "$((SECONDS-start))" -le 2
+test "$((SECONDS - start))" -le 2
 # A supervisor needs the full five-second grace plus a small scheduling margin.
 cat >"$tmp/slow-child" <<'SLOW'
 #!/bin/bash
@@ -159,7 +166,7 @@ test "$(cat "$tmp/image")" = "$GODOT_SANDBOX_IMAGE"
 for cooperative in 1 2 3; do
   FAKE_READY="$tmp/phase-ready.$cooperative" FAKE_ACK="$tmp/phase-ack.$cooperative" WAR_TRUSTED_TERMINATION_SECONDS=5 WAR_TRUSTED_PROBE_SECONDS=60 bash "$root/tools/trusted-regression-phase.sh" 'sandbox execution' "$tmp/cooperative" >"$tmp/phase-fast.log" 2>&1 &
   phase_pid=$!
-  for ((tries=0;tries<50;tries++)); do
+  for ((tries = 0; tries < 50; tries++)); do
     [ ! -f "$tmp/phase-ready.$cooperative" ] || break
     sleep 0.1
   done
@@ -168,9 +175,13 @@ for cooperative in 1 2 3; do
   kill -TERM "$phase_pid"
   status=0
   wait "$phase_pid" || status=$?
-  if [ "$status" -ne 130 ]; then cat "$tmp/phase-fast.log"; echo "TEST FAIL -- acknowledged phase returned $status" >&2; exit 1; fi
+  if [ "$status" -ne 130 ]; then
+    cat "$tmp/phase-fast.log"
+    echo "TEST FAIL -- acknowledged phase returned $status" >&2
+    exit 1
+  fi
   test "$(cat "$tmp/phase-ack.$cooperative")" = acknowledged
-  elapsed=$((SECONDS-start))
+  elapsed=$((SECONDS - start))
   if [ "$elapsed" -gt 2 ]; then
     echo "TEST FAIL -- acknowledged phase group took ${elapsed}s to cancel" >&2
     exit 1
@@ -185,7 +196,7 @@ wait
 GROUP
 FAKE_READY="$tmp/group-ready" WAR_TRUSTED_TERMINATION_SECONDS=5 WAR_TRUSTED_PROBE_SECONDS=60 bash "$root/tools/trusted-regression-phase.sh" 'sandbox execution' bash "$tmp/resistant-group" >"$tmp/phase-resistant.log" 2>&1 &
 phase_pid=$!
-for ((tries=0;tries<50;tries++)); do
+for ((tries = 0; tries < 50; tries++)); do
   [ ! -f "$tmp/group-ready" ] || break
   sleep 0.1
 done
@@ -197,12 +208,16 @@ wait "$phase_pid" || status=$?
 test "$status" -eq 2
 grep -Fq 'private state retained' "$tmp/phase-resistant.log"
 compgen -G "$TMPDIR/trusted-regression-phase.*" >/dev/null
-elapsed=$((SECONDS-start))
+elapsed=$((SECONDS - start))
 test "$elapsed" -ge 4
 test "$elapsed" -le 7
 if kill -0 "$(cat "$tmp/child")" 2>/dev/null; then
   state="$(ps -o stat= -p "$(cat "$tmp/child")" || true)"
-  case "$state" in Z*) ;; *) echo 'TEST FAIL -- cancelled resistant group descendant survived' >&2; exit 1;; esac
+  case "$state" in Z*) ;; *)
+    echo 'TEST FAIL -- cancelled resistant group descendant survived' >&2
+    exit 1
+    ;;
+  esac
 fi
 echo 'TEST PASS -- phase cancellation returns after group acknowledgment and preserves resistant descendant grace'
 
@@ -221,7 +236,11 @@ grep -Fq 'private state retained' "$tmp/cancel.log"
 kill -0 "$unrelated"
 if kill -0 "$(cat "$tmp/child")" 2>/dev/null; then
   state="$(ps -o stat= -p "$(cat "$tmp/child")" || true)"
-  case "$state" in Z*) ;; *) echo 'TEST FAIL -- cancelled descendant survived' >&2; exit 1;; esac
+  case "$state" in Z*) ;; *)
+    echo 'TEST FAIL -- cancelled descendant survived' >&2
+    exit 1
+    ;;
+  esac
 fi
 # Invalid or widened budgets cannot execute the supplied command.
 for budget in 0 invalid 901; do
@@ -233,7 +252,10 @@ status=0
 bash "$root/tools/trusted-regression-phase.sh" 'runtime image inspection' bash -c 'exit 17' || status=$?
 test "$status" -eq 17
 # Signal the actual sandbox launcher, not only its phase supervisor.
-(cd "$tmp/work"; WAR_TRUSTED_PROBE_SECONDS=60 exec bash "$root/tools/sandbox-godot.sh" --headless --path client) >"$tmp/sandbox-cancel.log" 2>&1 &
+(
+  cd "$tmp/work"
+  WAR_TRUSTED_PROBE_SECONDS=60 exec bash "$root/tools/sandbox-godot.sh" --headless --path client
+) >"$tmp/sandbox-cancel.log" 2>&1 &
 launcher=$!
 sleep 1
 start=$SECONDS
@@ -242,7 +264,7 @@ status=0
 wait "$launcher" || status=$?
 test "$status" -eq 2
 grep -Fq 'private state retained' "$tmp/sandbox-cancel.log"
-test "$((SECONDS-start))" -le 12
+test "$((SECONDS - start))" -le 12
 test "$(ls -A "$tmp/containers")" = unrelated
 kill -0 "$unrelated"
 # Cleanup must retain its owned record when Docker absence is unknown.

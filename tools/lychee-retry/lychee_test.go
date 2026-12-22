@@ -5,6 +5,7 @@ package lycheeretry_test
 import (
 	"context"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -61,7 +62,7 @@ func TestPersistentServerErrorStillFails(t *testing.T) {
 
 func forEachServerError(t *testing.T, test func(*testing.T, int)) {
 	t.Helper()
-	for _, status := range []int{503, 504} {
+	for _, status := range []int{http.StatusInternalServerError, http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout} {
 		t.Run(fmt.Sprint(status), func(t *testing.T) {
 			t.Parallel()
 			test(t, status)
@@ -75,9 +76,10 @@ func TestRateLimitThenServerErrorSharesBudget(t *testing.T) {
 	checkLink(t, "mixed-status.html", 429, 2, 503, []int{429, 429, 503, 503, 503, 503}, false)
 }
 
-func TestTimeoutRetries(t *testing.T) {
+func TestTransportRetries(t *testing.T) {
 	t.Parallel()
 	const timeout = 0 // The fixture waits for the client to give up without sending a response.
+	const reset = -1
 	for _, tc := range []struct {
 		name     string
 		outcomes []int
@@ -86,7 +88,10 @@ func TestTimeoutRetries(t *testing.T) {
 		{"recovered timeout", []int{timeout, http.StatusOK}, ""},
 		{"timeout then dead link", []int{timeout, http.StatusNotFound}, "[404]"},
 		{"server error then timeout", []int{http.StatusServiceUnavailable, timeout, http.StatusOK}, ""},
-		{"shared budget exhausted", []int{timeout, 429, timeout, 503, timeout, timeout}, "[timeout]"},
+		{"shared budget exhausted", []int{timeout, 429, 502, 503, 500, timeout}, "[timeout]"},
+		{"recovered reset", []int{reset, http.StatusOK}, ""},
+		{"reset then dead link", []int{reset, http.StatusNotFound}, "[404]"},
+		{"reset exhausts shared budget", []int{reset, 429, 502, reset, 503, reset}, "[0]"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -98,11 +103,14 @@ func TestTimeoutRetries(t *testing.T) {
 					return
 				}
 				status := tc.outcomes[attempt-1]
-				if status == timeout {
+				switch status {
+				case timeout:
 					<-r.Context().Done()
-					return
+				case reset:
+					resetConnection(t, w)
+				default:
+					w.WriteHeader(status)
 				}
-				w.WriteHeader(status)
 			}))
 			defer server.Close()
 			target := server.URL + "/page"
@@ -125,6 +133,24 @@ func TestTimeoutRetries(t *testing.T) {
 				t.Fatalf("validator did not report %s for the link: %v\n%s", tc.failure, err, output)
 			}
 		})
+	}
+}
+
+func resetConnection(t *testing.T, w http.ResponseWriter) {
+	t.Helper()
+	conn, _, err := http.NewResponseController(w).Hijack()
+	if err != nil {
+		t.Errorf("cannot reset fixture connection: %v", err)
+		return
+	}
+	defer conn.Close()
+	tcp, ok := conn.(*net.TCPConn)
+	if !ok {
+		t.Error("connection reset fixture requires a TCP connection")
+		return
+	}
+	if err := tcp.SetLinger(0); err != nil {
+		t.Errorf("cannot force fixture connection reset: %v", err)
 	}
 }
 
@@ -194,11 +220,13 @@ func TestEntitiesInURLAreNotDecodedTwice(t *testing.T) {
 	}
 }
 
-// Duplicate citations share one budget; healthy and dead links are never rechecked.
+// Duplicate citations share one budget. Both retryable links advance in each
+// round while healthy and dead links are never rechecked.
 func TestMixedDocumentsRetryOnlyAffectedLinks(t *testing.T) {
 	t.Parallel()
 	var mu sync.Mutex
 	counts := map[string]int{}
+	var ranSerially bool
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
 		defer mu.Unlock()
@@ -207,6 +235,10 @@ func TestMixedDocumentsRetryOnlyAffectedLinks(t *testing.T) {
 		switch r.URL.Path {
 		case "/persistent":
 			status = 503
+			ranSerially = ranSerially || (counts[r.URL.Path] > 2 && counts["/slow"] < 2)
+		case "/slow":
+			status = 504
+			ranSerially = ranSerially || (counts[r.URL.Path] > 2 && counts["/persistent"] < 2)
 		case "/missing":
 			status = 404
 		}
@@ -218,10 +250,10 @@ func TestMixedDocumentsRetryOnlyAffectedLinks(t *testing.T) {
 	if err := os.WriteFile(first, []byte(fmt.Sprintf("[Persistent](%s/persistent)\n[Healthy](%s/healthy)\n[Missing](%s/missing)\n", server.URL, server.URL, server.URL)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(second, []byte(fmt.Sprintf("[Same persistent page](%s/persistent)\n", server.URL)), 0o600); err != nil {
+	if err := os.WriteFile(second, []byte(fmt.Sprintf("[Same persistent page](%s/persistent)\n[Slow](%s/slow)\n", server.URL, server.URL)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 55*time.Second)
 	defer cancel()
 	cmd := lycheeCommand(t, ctx, "--format", "detailed", "--no-progress", "--", first, second)
 	output, commandErr := cmd.CombinedOutput()
@@ -230,8 +262,11 @@ func TestMixedDocumentsRetryOnlyAffectedLinks(t *testing.T) {
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	if !reflect.DeepEqual(counts, map[string]int{"/persistent": 6, "/healthy": 1, "/missing": 1}) {
+	if !reflect.DeepEqual(counts, map[string]int{"/persistent": 6, "/slow": 6, "/healthy": 1, "/missing": 1}) {
 		t.Errorf("requests = %v, want one shared six-request budget and one request per other URL\n%s", counts, output)
+	}
+	if ranSerially {
+		t.Errorf("one URL retried twice before the other entered the first retry round: %v", counts)
 	}
 	t.Logf("mixed document requests: %v", counts)
 }

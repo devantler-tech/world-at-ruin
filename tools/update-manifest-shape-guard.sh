@@ -30,12 +30,12 @@ DEFERRED_LEDGER='tools/update-manifest-deferred-fields.tsv'
 SCRATCH_DIR=''
 
 fail() {
-	printf 'update-manifest shape guard: FAIL — %s\n' "$1" >&2
-	exit 1
+  printf 'update-manifest shape guard: FAIL — %s\n' "$1" >&2
+  exit 1
 }
 
 cleanup() {
-	[ -n "$SCRATCH_DIR" ] && [ -d "$SCRATCH_DIR" ] && rm -rf "$SCRATCH_DIR"
+  [ -n "$SCRATCH_DIR" ] && [ -d "$SCRATCH_DIR" ] && rm -rf "$SCRATCH_DIR"
 }
 
 # The dotted field paths of the manifest dictionary literal in `build()`, each
@@ -54,8 +54,8 @@ cleanup() {
 # element's fields at the manifest root, and the guard would reject a valid
 # multi-element `rollback_targets` catalogue as undocumented.
 emitted_paths() {
-	local source="$1"
-	awk '
+  local source="$1"
+  awk '
 		BEGIN { started = 0; depth = 0; np = 0; pending = ""; nout = 0; SQ = sprintf("%c", 39) }
 		!started && /"manifest"[[:space:]]*:[[:space:]]*\{[[:space:]]*$/ {
 			started = 1; depth = 1; next
@@ -252,8 +252,8 @@ emitted_paths() {
 # The dotted field paths of the shape reference, with array indices dropped so a
 # repeated element contributes its field names once.
 reference_paths() {
-	local source="$1"
-	jq -er '
+  local source="$1"
+  jq -er '
 		[paths | map(select(type == "string")) | join(".")]
 		| unique | .[] | select(length > 0)
 	' "$source" | LC_ALL=C sort -u
@@ -270,8 +270,8 @@ reference_paths() {
 # rows and can match two unrelated existing paths — `"key\nsignature"` becomes
 # the deferred `key` and `signature` and disappears.
 reference_unrepresentable_keys() {
-	local source="$1"
-	jq -er '
+  local source="$1"
+  jq -er '
 		[paths | map(select(type == "string")) | .[]]
 		| unique | .[]
 		| select(
@@ -289,12 +289,12 @@ reference_unrepresentable_keys() {
 # row explains a whole withheld block (`key`, `pack.full`) instead of a line per
 # leaf.
 covers() {
-	local path="$1" entry="$2"
-	[ "$path" = "$entry" ] && return 0
-	case "$path" in
-	"$entry".*) return 0 ;;
-	esac
-	return 1
+  local path="$1" entry="$2"
+  [ "$path" = "$entry" ] && return 0
+  case "$path" in
+  "$entry".*) return 0 ;;
+  esac
+  return 1
 }
 
 # A row is `<path><TAB><reason>`. The reason must carry non-whitespace text: a
@@ -302,9 +302,9 @@ covers() {
 # omission be silenced by an empty explanation, which is the one thing the ledger
 # exists to prevent.
 ledger_rows_without_reason() {
-	local source="$1"
-	sed -e 's/^[[:space:]]*#.*$//' "$source" |
-		awk '
+  local source="$1"
+  sed -e 's/^[[:space:]]*#.*$//' "$source" |
+    awk '
 			/^[[:space:]]*$/ { next }
 			{
 				rest = $0
@@ -318,237 +318,237 @@ ledger_rows_without_reason() {
 }
 
 ledger_paths() {
-	local source="$1"
-	sed -e 's/^[[:space:]]*#.*$//' "$source" |
-		awk -F '\t' 'NF >= 2 && $1 != "" && $2 ~ /[^[:space:]]/ { print $1 }' |
-		LC_ALL=C sort -u
+  local source="$1"
+  sed -e 's/^[[:space:]]*#.*$//' "$source" |
+    awk -F '\t' 'NF >= 2 && $1 != "" && $2 ~ /[^[:space:]]/ { print $1 }' |
+    LC_ALL=C sort -u
 }
 
 main() {
-	[ -f "$MANIFEST_SOURCE" ] || fail "$MANIFEST_SOURCE is missing"
-	[ -f "$SHAPE_REFERENCE" ] || fail "$SHAPE_REFERENCE is missing"
-	[ -f "$DEFERRED_LEDGER" ] || fail "$DEFERRED_LEDGER is missing"
+  [ -f "$MANIFEST_SOURCE" ] || fail "$MANIFEST_SOURCE is missing"
+  [ -f "$SHAPE_REFERENCE" ] || fail "$SHAPE_REFERENCE is missing"
+  [ -f "$DEFERRED_LEDGER" ] || fail "$DEFERRED_LEDGER is missing"
 
-	local anchors
-	anchors="$(grep -c '"manifest"[[:space:]]*:[[:space:]]*{[[:space:]]*$' "$MANIFEST_SOURCE" || true)"
-	[ "$anchors" -eq 1 ] ||
-		fail "expected exactly one multi-line \"manifest\": { literal in $MANIFEST_SOURCE, found $anchors — the emitted field set cannot be read unambiguously"
+  local anchors
+  anchors="$(grep -c '"manifest"[[:space:]]*:[[:space:]]*{[[:space:]]*$' "$MANIFEST_SOURCE" || true)"
+  [ "$anchors" -eq 1 ] ||
+    fail "expected exactly one multi-line \"manifest\": { literal in $MANIFEST_SOURCE, found $anchors — the emitted field set cannot be read unambiguously"
 
-	# The literal must be RETURNED DIRECTLY. Bound to a local first, it can be
-	# mutated before it is returned — `built["manifest"]["x"] = 1` — and this scan
-	# would still see only the original literal and report agreement. The emitter
-	# test cannot catch that either: a builder-side addition changes the canonical
-	# bytes it compares against, so both sides move together and it passes.
-	local opener
-	opener="$(awk '
+  # The literal must be RETURNED DIRECTLY. Bound to a local first, it can be
+  # mutated before it is returned — `built["manifest"]["x"] = 1` — and this scan
+  # would still see only the original literal and report agreement. The emitter
+  # test cannot catch that either: a builder-side addition changes the canonical
+  # bytes it compares against, so both sides move together and it passes.
+  local opener
+  opener="$(awk '
 		/"manifest"[[:space:]]*:[[:space:]]*\{[[:space:]]*$/ { print last; exit }
 		/\{[[:space:]]*$/ { last = $0 }
 	' "$MANIFEST_SOURCE")"
-	# Matched as a STATEMENT, not a substring: `var returned_manifest := {`
-	# contains "return" and is exactly the construct this refuses.
-	if ! printf '%s' "$opener" | grep -qE '^[[:space:]]*return[[:space:]]*\{[[:space:]]*$'; then
-		fail "the manifest literal in $MANIFEST_SOURCE is not returned directly — it opens under '$(printf '%s' "$opener" | sed 's/^[[:space:]]*//')'. A literal bound to a local can be mutated before it is returned, and neither this guard nor the emitter's canonical-form test would see the addition. Return the literal directly."
-	fi
+  # Matched as a STATEMENT, not a substring: `var returned_manifest := {`
+  # contains "return" and is exactly the construct this refuses.
+  if ! printf '%s' "$opener" | grep -qE '^[[:space:]]*return[[:space:]]*\{[[:space:]]*$'; then
+    fail "the manifest literal in $MANIFEST_SOURCE is not returned directly — it opens under '$(printf '%s' "$opener" | sed 's/^[[:space:]]*//')'. A literal bound to a local can be mutated before it is returned, and neither this guard nor the emitter's canonical-form test would see the addition. Return the literal directly."
+  fi
 
-	# Every OTHER `"manifest":` in the file must carry an empty dictionary. The
-	# scan reads one literal; an additional success branch returning a populated
-	# manifest inline — the same shape `build()` already uses for its refusals —
-	# would publish fields this guard never looks at.
-	#
-	# Stated as a WHITELIST over every dictionary-returning statement rather than
-	# a search for other `"manifest"` keys. A blacklist has to anticipate each
-	# spelling the key could take — single quotes, `StringName("manifest")`, any
-	# other expression — and each one missed is a branch publishing an unchecked
-	# manifest. A return is acceptable only if it is the scanned literal itself or
-	# the exact empty-manifest refusal shape; anything else refuses by line.
-	local unexpected_returns
-	unexpected_returns="$(grep -nE '^[[:space:]]*return[[:space:]]*[({]' "$MANIFEST_SOURCE" |
-		grep -vE '^[0-9]+:[[:space:]]*return[[:space:]]*\{[[:space:]]*$' |
-		grep -vE '^[0-9]+:[[:space:]]*return[[:space:]]*\{"manifest":[[:space:]]*\{\},[[:space:]]*"error":' || true)"
-	if [ -n "$unexpected_returns" ]; then
-		fail "$MANIFEST_SOURCE returns a dictionary this guard does not read, at line(s) $(printf '%s' "$unexpected_returns" | cut -d: -f1 | tr '\n' ' '). Only the multi-line literal is scanned, so any other branch returning a populated manifest would publish fields unchecked. A return must be either that literal or the empty-manifest refusal form \`return {\"manifest\": {}, \"error\": …}\`."
-	fi
+  # Every OTHER `"manifest":` in the file must carry an empty dictionary. The
+  # scan reads one literal; an additional success branch returning a populated
+  # manifest inline — the same shape `build()` already uses for its refusals —
+  # would publish fields this guard never looks at.
+  #
+  # Stated as a WHITELIST over every dictionary-returning statement rather than
+  # a search for other `"manifest"` keys. A blacklist has to anticipate each
+  # spelling the key could take — single quotes, `StringName("manifest")`, any
+  # other expression — and each one missed is a branch publishing an unchecked
+  # manifest. A return is acceptable only if it is the scanned literal itself or
+  # the exact empty-manifest refusal shape; anything else refuses by line.
+  local unexpected_returns
+  unexpected_returns="$(grep -nE '^[[:space:]]*return[[:space:]]*[({]' "$MANIFEST_SOURCE" |
+    grep -vE '^[0-9]+:[[:space:]]*return[[:space:]]*\{[[:space:]]*$' |
+    grep -vE '^[0-9]+:[[:space:]]*return[[:space:]]*\{"manifest":[[:space:]]*\{\},[[:space:]]*"error":' || true)"
+  if [ -n "$unexpected_returns" ]; then
+    fail "$MANIFEST_SOURCE returns a dictionary this guard does not read, at line(s) $(printf '%s' "$unexpected_returns" | cut -d: -f1 | tr '\n' ' '). Only the multi-line literal is scanned, so any other branch returning a populated manifest would publish fields unchecked. A return must be either that literal or the empty-manifest refusal form \`return {\"manifest\": {}, \"error\": …}\`."
+  fi
 
-	# …and exactly ONE of those returns may be the multi-line form. The exemption
-	# above admits any `return {` at end of line, which would whitelist a SECOND
-	# multi-line dictionary — one keyed by an expression, carrying a populated
-	# manifest, and never visited by the scan because it has no literal anchor.
-	local multiline_returns
-	multiline_returns="$(grep -cE '^[[:space:]]*return[[:space:]]*\{[[:space:]]*$' "$MANIFEST_SOURCE" || true)"
-	[ "$multiline_returns" -eq 1 ] ||
-		fail "$MANIFEST_SOURCE has $multiline_returns multi-line dictionary returns; exactly one is readable here. A second would be exempted from the refusal-shape check above while the scan never visits it, so it could carry a populated manifest unchecked."
+  # …and exactly ONE of those returns may be the multi-line form. The exemption
+  # above admits any `return {` at end of line, which would whitelist a SECOND
+  # multi-line dictionary — one keyed by an expression, carrying a populated
+  # manifest, and never visited by the scan because it has no literal anchor.
+  local multiline_returns
+  multiline_returns="$(grep -cE '^[[:space:]]*return[[:space:]]*\{[[:space:]]*$' "$MANIFEST_SOURCE" || true)"
+  [ "$multiline_returns" -eq 1 ] ||
+    fail "$MANIFEST_SOURCE has $multiline_returns multi-line dictionary returns; exactly one is readable here. A second would be exempted from the refusal-shape check above while the scan never visits it, so it could carry a populated manifest unchecked."
 
-	SCRATCH_DIR="$(mktemp -d)"
-	trap cleanup EXIT
+  SCRATCH_DIR="$(mktemp -d)"
+  trap cleanup EXIT
 
-	# Rows are TYPED — `D` for a parser diagnostic, `P` for a field path — rather
-	# than distinguished by a reserved prefix on the path itself. A field legitimately
-	# named `"!x"` would otherwise be indistinguishable from a diagnostic and get
-	# filtered away as one.
-	emitted_paths "$MANIFEST_SOURCE" >"$SCRATCH_DIR/raw-kinds"
-	diagnosed() { awk -F '\t' -v want="$1" '$1 == "D" && $2 == want { printf "%s ", $3 }' "$SCRATCH_DIR/raw-kinds"; }
+  # Rows are TYPED — `D` for a parser diagnostic, `P` for a field path — rather
+  # than distinguished by a reserved prefix on the path itself. A field legitimately
+  # named `"!x"` would otherwise be indistinguishable from a diagnostic and get
+  # filtered away as one.
+  emitted_paths "$MANIFEST_SOURCE" >"$SCRATCH_DIR/raw-kinds"
+  diagnosed() { awk -F '\t' -v want="$1" '$1 == "D" && $2 == want { printf "%s ", $3 }' "$SCRATCH_DIR/raw-kinds"; }
 
-	local computed escaped_keys dotted empty_key key_expr
-	computed="$(diagnosed nonliteral-key)"
-	[ -z "$computed" ] ||
-		fail "the manifest literal in $MANIFEST_SOURCE keys a field on the identifier(s) ${computed}rather than a quoted name. This guard cannot resolve what field that publishes, so it would ship unchecked against $SHAPE_REFERENCE. Use a quoted key."
-	key_expr="$(diagnosed key-expression)"
-	[ -z "$key_expr" ] ||
-		fail "the manifest literal in $MANIFEST_SOURCE keys a field on the call(s) ${key_expr}(...). Only a direct quoted literal is readable here, so whatever the call returns would be published unchecked against $SHAPE_REFERENCE. Use a quoted key."
-	escaped_keys="$(diagnosed escaped-key)"
-	[ -z "$escaped_keys" ] ||
-		fail "the manifest literal in $MANIFEST_SOURCE names a field with an escape sequence (read here as ${escaped_keys}with the escape dropped). Two keys differing only by an escape would collapse into one here while the published JSON carries both, so the extra field would never be checked against $SHAPE_REFERENCE. Use a key with no escapes."
-	dotted="$(diagnosed dotted-key)"
-	[ -z "$dotted" ] ||
-		fail "the manifest literal in $MANIFEST_SOURCE names the field(s) ${dotted}with a '.' in the member name. Paths are compared flattened, so such a name is indistinguishable from a nested path and would collapse onto it — leaving an undeclared field unchecked against $SHAPE_REFERENCE. Use a name without a dot."
-	empty_key="$(diagnosed empty-key)"
-	[ -z "$empty_key" ] ||
-		fail "the manifest literal in $MANIFEST_SOURCE names a field with an EMPTY member name. It is publishable, but it is also the value this scanner uses to mean 'no key pending', so the field would never be emitted or checked. Give it a name."
-	[ -z "$(diagnosed raw-delimiter-key)" ] ||
-		fail "the manifest literal in $MANIFEST_SOURCE names a field containing a RAW tab. The rows this guard emits are tab-separated, so such a name splits into extra columns and is read as a different field entirely. Use a name without one."
-	[ -z "$(diagnosed root-expression)" ] ||
-		fail "the manifest literal in $MANIFEST_SOURCE is only the first operand of a larger expression. The scan validates the literal, but the build would publish whatever the expression evaluates to. Make the literal the whole value."
-	[ -z "$(diagnosed single-quoted)" ] ||
-		fail "the manifest literal in $MANIFEST_SOURCE contains a single-quoted string. GDScript accepts them as member names, and this guard reads only double-quoted keys, so such a field would ship entirely unseen. Use double quotes."
-	[ -z "$(diagnosed unterminated-string)" ] ||
-		fail "a quoted value in the manifest literal of $MANIFEST_SOURCE does not close on its own line. This guard reads the literal line by line, so it cannot tell where such a value ends — everything after it would be scanned as structure and attributed to the wrong field. Keep manifest values on one line."
+  local computed escaped_keys dotted empty_key key_expr
+  computed="$(diagnosed nonliteral-key)"
+  [ -z "$computed" ] ||
+    fail "the manifest literal in $MANIFEST_SOURCE keys a field on the identifier(s) ${computed}rather than a quoted name. This guard cannot resolve what field that publishes, so it would ship unchecked against $SHAPE_REFERENCE. Use a quoted key."
+  key_expr="$(diagnosed key-expression)"
+  [ -z "$key_expr" ] ||
+    fail "the manifest literal in $MANIFEST_SOURCE keys a field on the call(s) ${key_expr}(...). Only a direct quoted literal is readable here, so whatever the call returns would be published unchecked against $SHAPE_REFERENCE. Use a quoted key."
+  escaped_keys="$(diagnosed escaped-key)"
+  [ -z "$escaped_keys" ] ||
+    fail "the manifest literal in $MANIFEST_SOURCE names a field with an escape sequence (read here as ${escaped_keys}with the escape dropped). Two keys differing only by an escape would collapse into one here while the published JSON carries both, so the extra field would never be checked against $SHAPE_REFERENCE. Use a key with no escapes."
+  dotted="$(diagnosed dotted-key)"
+  [ -z "$dotted" ] ||
+    fail "the manifest literal in $MANIFEST_SOURCE names the field(s) ${dotted}with a '.' in the member name. Paths are compared flattened, so such a name is indistinguishable from a nested path and would collapse onto it — leaving an undeclared field unchecked against $SHAPE_REFERENCE. Use a name without a dot."
+  empty_key="$(diagnosed empty-key)"
+  [ -z "$empty_key" ] ||
+    fail "the manifest literal in $MANIFEST_SOURCE names a field with an EMPTY member name. It is publishable, but it is also the value this scanner uses to mean 'no key pending', so the field would never be emitted or checked. Give it a name."
+  [ -z "$(diagnosed raw-delimiter-key)" ] ||
+    fail "the manifest literal in $MANIFEST_SOURCE names a field containing a RAW tab. The rows this guard emits are tab-separated, so such a name splits into extra columns and is read as a different field entirely. Use a name without one."
+  [ -z "$(diagnosed root-expression)" ] ||
+    fail "the manifest literal in $MANIFEST_SOURCE is only the first operand of a larger expression. The scan validates the literal, but the build would publish whatever the expression evaluates to. Make the literal the whole value."
+  [ -z "$(diagnosed single-quoted)" ] ||
+    fail "the manifest literal in $MANIFEST_SOURCE contains a single-quoted string. GDScript accepts them as member names, and this guard reads only double-quoted keys, so such a field would ship entirely unseen. Use double quotes."
+  [ -z "$(diagnosed unterminated-string)" ] ||
+    fail "a quoted value in the manifest literal of $MANIFEST_SOURCE does not close on its own line. This guard reads the literal line by line, so it cannot tell where such a value ends — everything after it would be scanned as structure and attributed to the wrong field. Keep manifest values on one line."
 
-	awk -F '\t' '$1 == "P" { print $2 "\t" $3 }' "$SCRATCH_DIR/raw-kinds" >"$SCRATCH_DIR/emitted-kinds"
-	cut -f1 <"$SCRATCH_DIR/emitted-kinds" | LC_ALL=C sort -u >"$SCRATCH_DIR/emitted"
+  awk -F '\t' '$1 == "P" { print $2 "\t" $3 }' "$SCRATCH_DIR/raw-kinds" >"$SCRATCH_DIR/emitted-kinds"
+  cut -f1 <"$SCRATCH_DIR/emitted-kinds" | LC_ALL=C sort -u >"$SCRATCH_DIR/emitted"
 
-	local bad_ref_keys
-	bad_ref_keys="$(reference_unrepresentable_keys "$SHAPE_REFERENCE" | tr '\n' ' ')"
-	if [ -n "${bad_ref_keys// /}" ]; then
-		fail "$SHAPE_REFERENCE declares the member name(s) ${bad_ref_keys}which this comparison cannot represent — a name carrying the path separator collapses onto the nested path of the same spelling, and an empty name disappears. The reference could then promise a field that is never checked. Rename it."
-	fi
-	reference_paths "$SHAPE_REFERENCE" >"$SCRATCH_DIR/reference" ||
-		fail "$SHAPE_REFERENCE is not readable JSON"
+  local bad_ref_keys
+  bad_ref_keys="$(reference_unrepresentable_keys "$SHAPE_REFERENCE" | tr '\n' ' ')"
+  if [ -n "${bad_ref_keys// /}" ]; then
+    fail "$SHAPE_REFERENCE declares the member name(s) ${bad_ref_keys}which this comparison cannot represent — a name carrying the path separator collapses onto the nested path of the same spelling, and an empty name disappears. The reference could then promise a field that is never checked. Rename it."
+  fi
+  reference_paths "$SHAPE_REFERENCE" >"$SCRATCH_DIR/reference" ||
+    fail "$SHAPE_REFERENCE is not readable JSON"
 
-	# Vacuity floor. An extractor that silently matched nothing would make the
-	# subset check below trivially true, which is the one way this guard could
-	# pass while proving nothing.
-	[ -s "$SCRATCH_DIR/emitted" ] ||
-		fail "no fields could be read from the manifest literal in $MANIFEST_SOURCE — the guard cannot prove anything about a shape it failed to parse"
-	grep -qx 'schema' "$SCRATCH_DIR/emitted" ||
-		fail "the manifest literal in $MANIFEST_SOURCE does not declare 'schema' — the field set was misparsed, or the manifest lost the field every client reads first"
-	[ -s "$SCRATCH_DIR/reference" ] ||
-		fail "no fields could be read from $SHAPE_REFERENCE"
+  # Vacuity floor. An extractor that silently matched nothing would make the
+  # subset check below trivially true, which is the one way this guard could
+  # pass while proving nothing.
+  [ -s "$SCRATCH_DIR/emitted" ] ||
+    fail "no fields could be read from the manifest literal in $MANIFEST_SOURCE — the guard cannot prove anything about a shape it failed to parse"
+  grep -qx 'schema' "$SCRATCH_DIR/emitted" ||
+    fail "the manifest literal in $MANIFEST_SOURCE does not declare 'schema' — the field set was misparsed, or the manifest lost the field every client reads first"
+  [ -s "$SCRATCH_DIR/reference" ] ||
+    fail "no fields could be read from $SHAPE_REFERENCE"
 
-	local undocumented
-	undocumented="$(LC_ALL=C comm -23 "$SCRATCH_DIR/emitted" "$SCRATCH_DIR/reference")"
-	if [ -n "$undocumented" ]; then
-		fail "the manifest publishes $(printf '%s' "$undocumented" | tr '\n' ' ') — absent from $SHAPE_REFERENCE. Add the field to the shape reference so the contract an implementer reads matches what the origin serves."
-	fi
+  local undocumented
+  undocumented="$(LC_ALL=C comm -23 "$SCRATCH_DIR/emitted" "$SCRATCH_DIR/reference")"
+  if [ -n "$undocumented" ]; then
+    fail "the manifest publishes $(printf '%s' "$undocumented" | tr '\n' ' ') — absent from $SHAPE_REFERENCE. Add the field to the shape reference so the contract an implementer reads matches what the origin serves."
+  fi
 
-	local reasonless
-	reasonless="$(ledger_rows_without_reason "$DEFERRED_LEDGER" | tr '\n' ' ')"
-	if [ -n "${reasonless// /}" ]; then
-		fail "$DEFERRED_LEDGER withholds ${reasonless}with no explanation. An empty reason silences a field without accounting for it, which is the one thing this ledger exists to prevent."
-	fi
+  local reasonless
+  reasonless="$(ledger_rows_without_reason "$DEFERRED_LEDGER" | tr '\n' ' ')"
+  if [ -n "${reasonless// /}" ]; then
+    fail "$DEFERRED_LEDGER withholds ${reasonless}with no explanation. An empty reason silences a field without accounting for it, which is the one thing this ledger exists to prevent."
+  fi
 
-	# An EMPTY ledger is a valid end state, not a failure: it means every
-	# documented field has graduated into publication, which is exactly what
-	# removing the last row is supposed to achieve. A field that is withheld
-	# without a row is caught below, by name, so nothing is lost by allowing it.
-	ledger_paths "$DEFERRED_LEDGER" >"$SCRATCH_DIR/ledger"
+  # An EMPTY ledger is a valid end state, not a failure: it means every
+  # documented field has graduated into publication, which is exactly what
+  # removing the last row is supposed to achieve. A field that is withheld
+  # without a row is caught below, by name, so nothing is lost by allowing it.
+  ledger_paths "$DEFERRED_LEDGER" >"$SCRATCH_DIR/ledger"
 
-	# Every reference field that is not emitted has to be covered by a ledger
-	# entry: the entry itself, or an ancestor of it.
-	local unaccounted='' covered_any="$SCRATCH_DIR/covered"
-	: >"$covered_any"
-	local path entry matched
-	while IFS= read -r path; do
-		if grep -qxF -- "$path" "$SCRATCH_DIR/emitted"; then
-			continue
-		fi
-		matched=''
-		# EVERY covering entry is recorded, not just the first. Stopping at the
-		# first match would leave a second, equally-correct row unrecorded, and
-		# the stale-row check below would then refuse while naming a row that is
-		# right — reachable as soon as a broad `pack` row joins `pack.full`.
-		while IFS= read -r entry; do
-			if covers "$path" "$entry"; then
-				matched="$entry"
-				printf '%s\n' "$entry" >>"$covered_any"
-			fi
-		done <"$SCRATCH_DIR/ledger"
-		if [ -z "$matched" ]; then
-			unaccounted="$unaccounted $path"
-		fi
-	done <"$SCRATCH_DIR/reference"
+  # Every reference field that is not emitted has to be covered by a ledger
+  # entry: the entry itself, or an ancestor of it.
+  local unaccounted='' covered_any="$SCRATCH_DIR/covered"
+  : >"$covered_any"
+  local path entry matched
+  while IFS= read -r path; do
+    if grep -qxF -- "$path" "$SCRATCH_DIR/emitted"; then
+      continue
+    fi
+    matched=''
+    # EVERY covering entry is recorded, not just the first. Stopping at the
+    # first match would leave a second, equally-correct row unrecorded, and
+    # the stale-row check below would then refuse while naming a row that is
+    # right — reachable as soon as a broad `pack` row joins `pack.full`.
+    while IFS= read -r entry; do
+      if covers "$path" "$entry"; then
+        matched="$entry"
+        printf '%s\n' "$entry" >>"$covered_any"
+      fi
+    done <"$SCRATCH_DIR/ledger"
+    if [ -z "$matched" ]; then
+      unaccounted="$unaccounted $path"
+    fi
+  done <"$SCRATCH_DIR/reference"
 
-	if [ -n "$unaccounted" ]; then
-		fail "$SHAPE_REFERENCE declares$unaccounted, which this build does not publish and $DEFERRED_LEDGER does not explain. Either emit the field from $MANIFEST_SOURCE, or record why it is withheld — a documented field with no owner is a promise the origin never keeps."
-	fi
+  if [ -n "$unaccounted" ]; then
+    fail "$SHAPE_REFERENCE declares$unaccounted, which this build does not publish and $DEFERRED_LEDGER does not explain. Either emit the field from $MANIFEST_SOURCE, or record why it is withheld — a documented field with no owner is a promise the origin never keeps."
+  fi
 
-	LC_ALL=C sort -u "$covered_any" >"$SCRATCH_DIR/covered-unique"
+  LC_ALL=C sort -u "$covered_any" >"$SCRATCH_DIR/covered-unique"
 
-	# A row may only excuse a block this parser can still READ. That is the first
-	# of the two ways a row stops being trustworthy, and they are complementary:
-	# here the block is fed by an EXPRESSION — `rollback_targets: build_targets()`
-	# — so it emits no descendants at all and the check below has nothing to catch,
-	# while the row goes on excusing every documented one. The second way, a block
-	# that is a literal but has started PUBLISHING those fields, is caught below.
-	local opaque='' entry_kind
-	while IFS= read -r entry; do
-		grep -qxF -- "$entry" "$SCRATCH_DIR/emitted" || continue
-		entry_kind="$(awk -F '\t' -v p="$entry" '$1 == p { print $2; exit }' "$SCRATCH_DIR/emitted-kinds")"
-		[ "$entry_kind" = "C" ] || opaque="$opaque $entry"
-	done <"$SCRATCH_DIR/covered-unique"
-	if [ -n "$opaque" ]; then
-		fail "$DEFERRED_LEDGER defers the contents of$opaque, but $MANIFEST_SOURCE no longer builds it as a literal this guard can read. Its element fields are now invisible here while the row still excuses them. Either build it as a literal, or extend this guard to inspect the emitted manifest before that block starts shipping data."
-	fi
+  # A row may only excuse a block this parser can still READ. That is the first
+  # of the two ways a row stops being trustworthy, and they are complementary:
+  # here the block is fed by an EXPRESSION — `rollback_targets: build_targets()`
+  # — so it emits no descendants at all and the check below has nothing to catch,
+  # while the row goes on excusing every documented one. The second way, a block
+  # that is a literal but has started PUBLISHING those fields, is caught below.
+  local opaque='' entry_kind
+  while IFS= read -r entry; do
+    grep -qxF -- "$entry" "$SCRATCH_DIR/emitted" || continue
+    entry_kind="$(awk -F '\t' -v p="$entry" '$1 == p { print $2; exit }' "$SCRATCH_DIR/emitted-kinds")"
+    [ "$entry_kind" = "C" ] || opaque="$opaque $entry"
+  done <"$SCRATCH_DIR/covered-unique"
+  if [ -n "$opaque" ]; then
+    fail "$DEFERRED_LEDGER defers the contents of$opaque, but $MANIFEST_SOURCE no longer builds it as a literal this guard can read. Its element fields are now invisible here while the row still excuses them. Either build it as a literal, or extend this guard to inspect the emitted manifest before that block starts shipping data."
+  fi
 
-	# A row may only excuse fields that are actually WITHHELD. The moment the
-	# block starts publishing one of them, the row is excusing a field that is
-	# shipping — so the guard would report agreement about content nobody checked,
-	# most confidently at the moment delivery switched on. Covering the entry
-	# itself is fine and expected: `rollback_targets` ships as an empty array
-	# while every element field stays withheld.
-	local shipped=''
-	while IFS= read -r entry; do
-		while IFS= read -r path; do
-			[ "$path" = "$entry" ] && continue
-			covers "$path" "$entry" || continue
-			shipped="$shipped $path"
-		done <"$SCRATCH_DIR/emitted"
-	done <"$SCRATCH_DIR/covered-unique"
-	if [ -n "$shipped" ]; then
-		fail "$DEFERRED_LEDGER excuses$shipped, but $MANIFEST_SOURCE publishes those fields. A row may only defer what is actually withheld — drop it so the published contents are checked against $SHAPE_REFERENCE."
-	fi
+  # A row may only excuse fields that are actually WITHHELD. The moment the
+  # block starts publishing one of them, the row is excusing a field that is
+  # shipping — so the guard would report agreement about content nobody checked,
+  # most confidently at the moment delivery switched on. Covering the entry
+  # itself is fine and expected: `rollback_targets` ships as an empty array
+  # while every element field stays withheld.
+  local shipped=''
+  while IFS= read -r entry; do
+    while IFS= read -r path; do
+      [ "$path" = "$entry" ] && continue
+      covers "$path" "$entry" || continue
+      shipped="$shipped $path"
+    done <"$SCRATCH_DIR/emitted"
+  done <"$SCRATCH_DIR/covered-unique"
+  if [ -n "$shipped" ]; then
+    fail "$DEFERRED_LEDGER excuses$shipped, but $MANIFEST_SOURCE publishes those fields. A row may only defer what is actually withheld — drop it so the published contents are checked against $SHAPE_REFERENCE."
+  fi
 
-	# The same defect as the two checks above, for a block NO ledger row mentions.
-	# Both of those read the kind that `demote()` writes, and both consult it only
-	# for ledger-covered entries — so `"save_schema": {...} if flag else OTHER`
-	# passes them untouched while every child path the literal emitted is still
-	# compared against the shape reference, reporting agreement about fields the
-	# build never publishes. It is the depth-above-zero twin of `root-expression`.
-	#
-	# 🔴 DELIBERATELY LAST, AND THE ORDER IS THE POINT.
-	#
-	# This diagnostic fires on every composed closer, including the ones the two
-	# checks above diagnose far more precisely — a covered block built by a call,
-	# or opening with a literal. Raised in the diagnostics phase it would preempt
-	# them and answer "make the collection the whole value" where the actual
-	# problem is a ledger row excusing a block that stopped being readable. Running
-	# it here leaves every specific message in front of it and catches exactly the
-	# uncovered remainder that nothing else sees.
-	[ -z "$(diagnosed partial-collection)" ] ||
-		fail "a nested collection in the manifest literal of $MANIFEST_SOURCE is only the first operand of a larger expression. Its element fields are read from the literal while the build publishes whatever that expression evaluates to, so checking them against $SHAPE_REFERENCE proves nothing about what ships. Make the collection the whole value."
+  # The same defect as the two checks above, for a block NO ledger row mentions.
+  # Both of those read the kind that `demote()` writes, and both consult it only
+  # for ledger-covered entries — so `"save_schema": {...} if flag else OTHER`
+  # passes them untouched while every child path the literal emitted is still
+  # compared against the shape reference, reporting agreement about fields the
+  # build never publishes. It is the depth-above-zero twin of `root-expression`.
+  #
+  # 🔴 DELIBERATELY LAST, AND THE ORDER IS THE POINT.
+  #
+  # This diagnostic fires on every composed closer, including the ones the two
+  # checks above diagnose far more precisely — a covered block built by a call,
+  # or opening with a literal. Raised in the diagnostics phase it would preempt
+  # them and answer "make the collection the whole value" where the actual
+  # problem is a ledger row excusing a block that stopped being readable. Running
+  # it here leaves every specific message in front of it and catches exactly the
+  # uncovered remainder that nothing else sees.
+  [ -z "$(diagnosed partial-collection)" ] ||
+    fail "a nested collection in the manifest literal of $MANIFEST_SOURCE is only the first operand of a larger expression. Its element fields are read from the literal while the build publishes whatever that expression evaluates to, so checking them against $SHAPE_REFERENCE proves nothing about what ships. Make the collection the whole value."
 
-	# A ledger entry that explains nothing is stale: the field graduated or was
-	# renamed, and the row outlived it.
-	local dead=''
-	while IFS= read -r entry; do
-		grep -qxF -- "$entry" "$covered_any" || dead="$dead $entry"
-	done <"$SCRATCH_DIR/ledger"
-	if [ -n "$dead" ]; then
-		fail "$DEFERRED_LEDGER explains$dead, which $SHAPE_REFERENCE no longer declares as unpublished. Drop the stale row."
-	fi
+  # A ledger entry that explains nothing is stale: the field graduated or was
+  # renamed, and the row outlived it.
+  local dead=''
+  while IFS= read -r entry; do
+    grep -qxF -- "$entry" "$covered_any" || dead="$dead $entry"
+  done <"$SCRATCH_DIR/ledger"
+  if [ -n "$dead" ]; then
+    fail "$DEFERRED_LEDGER explains$dead, which $SHAPE_REFERENCE no longer declares as unpublished. Drop the stale row."
+  fi
 
-	printf 'update-manifest shape guard: PASS — %s published fields are all declared by the shape reference, and its %s withheld fields each carry a reason\n' \
-		"$(wc -l <"$SCRATCH_DIR/emitted" | tr -d ' ')" \
-		"$(wc -l <"$SCRATCH_DIR/ledger" | tr -d ' ')"
+  printf 'update-manifest shape guard: PASS — %s published fields are all declared by the shape reference, and its %s withheld fields each carry a reason\n' \
+    "$(wc -l <"$SCRATCH_DIR/emitted" | tr -d ' ')" \
+    "$(wc -l <"$SCRATCH_DIR/ledger" | tr -d ' ')"
 }
 
 main "$@"

@@ -1,5 +1,4 @@
-# MegaLinter configuration. The gate itself is devantler-tech/.github's lint.yaml
-# reusable workflow, called from .github/workflows/ci.yaml.
+# MegaLinter configuration for the required lint job in .github/workflows/ci.yaml.
 #
 # Scope note: MegaLinter ships no GDScript linter in any flavour, so the dedicated
 # GDScript lint job owns client/**/*.gd through .gdlintrc. Scene and shader syntax
@@ -10,6 +9,23 @@ FLAVOR_SUGGESTIONS: false
 IGNORE_GITIGNORED_FILES: true
 REPORTERS_MARKDOWN_SUMMARY_TYPE: sections
 LINTER_RULES_PATH: .
+ERROR_ON_MISSING_EXEC_BIT: true
+BASH_SHFMT_DISABLE_ERRORS: false
+BASH_SHFMT_ARGUMENTS: [-i, "2"]
+JSON_PRETTIER_CONFIG_FILE: .prettierrc.yaml
+JSON_PRETTIER_DISABLE_ERRORS: false
+JSON_PRETTIER_CLI_EXECUTABLE:
+  - bash
+  - tools/check-json-format.sh
+JSON_PRETTIER_PRE_COMMANDS:
+  - command: bash tools/check-json-format.test.sh
+    cwd: workspace
+    continue_if_failed: false
+JSON_V8R_PRE_COMMANDS:
+  - command: bash tools/prepare-jscpd-schema.sh
+    cwd: workspace
+    continue_if_failed: false
+YAML_PRETTIER_DISABLE_ERRORS: false
 
 # Exercise the installed lychee and production policy before checking real links.
 # The pinned Go flavour already includes Go; the harness uses only its standard library.
@@ -90,6 +106,7 @@ DISABLE_ERRORS_LINTERS:
 COPYPASTE_JSCPD_ARGUMENTS: --no-gitignore
 
 MARKDOWN_MARKDOWNLINT_CONFIG_FILE: .markdownlint.yaml
+MARKDOWN_MARKDOWNLINT_DISABLE_ERRORS: false
 
 # client/assets/characters/** is BAKED OUTPUT, not source. tools/artgen/*/bake.py writes it
 # with json.dump(indent=2, sort_keys=True), and the artgen workflow then diffs the committed
@@ -138,10 +155,12 @@ SPELL_LYCHEE_FILTER_REGEX_EXCLUDE: (\.github/(workflows|chainguard)/.*)
 # only a longer timeout passed. Temporary HTTP 429 responses are a separate case: the
 # bounded retry budget in lychee.toml gives that host time to recover between requests.
 #
-# Genuine failures stay blocking and stay fast: a 404, a DNS failure and a refused connection
-# are answered immediately, so none of them wait for this timeout or benefit from it. The cost
-# of requests is bounded by lychee.toml: at most six attempts, each with this 45-second
-# timeout, plus retry backoff. Lychee checks URLs concurrently.
+# A 404 fails after one request. Timeouts and transient connection failures share the
+# six-attempt budget in lychee.toml, with a 45-second timeout per attempt plus retry backoff.
+# Lychee checks URLs concurrently.
 SPELL_LYCHEE_ARGUMENTS: "--timeout 45"
+# Six 45-second attempts and 31 seconds of backoff can exhaust the default
+# 300-second limit before lychee reports its result. Allow time for host pacing.
+SPELL_LYCHEE_TIMEOUT_SECONDS: 420
 SPELL_LYCHEE_CLI_EXECUTABLE:
   - /tmp/world-at-ruin-lychee

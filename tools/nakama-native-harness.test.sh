@@ -9,9 +9,9 @@ export HARNESS_RECORD="$scratch/commands" HARNESS_SCENARIOS="$scratch/scenarios"
 export HARNESS_PROFILE=native HARNESS_FAILURE=''
 # Declaration discovery is independent of the wrapper's required-name list.
 for file in "$root"/server/internal/nakamatrial/*_test.go; do
-	if head -1 "$file" | grep -qx '//go:build war_native_trial'; then
-		sed -nE '/^func TestMain\(/d; s/^func (Test[A-Za-z0-9_]+)\(.*/\1/p' "$file"
-	fi
+  if [[ $(head -n 1 "$file") == '//go:build war_native_trial' ]]; then
+    sed -nE '/^func TestMain\(/d; s/^func (Test[A-Za-z0-9_]+)\(.*/\1/p' "$file"
+  fi
 done >"$HARNESS_SCENARIOS"
 [[ $(wc -l <"$HARNESS_SCENARIOS" | tr -d ' ') == 41 ]]
 cat >"$scratch/bin/docker" <<'DOCKER'
@@ -19,14 +19,23 @@ cat >"$scratch/bin/docker" <<'DOCKER'
 set -euo pipefail
 printf '%s\n' "$*" >> "$HARNESS_RECORD"
 case "$1 $2" in
-  'image inspect') echo 10001:10001 ;;
+  'image inspect')
+    case "$4" in
+      '{{.Config.User}}') echo 10001:10001 ;;
+      '{{.Id}}') [[ $HARNESS_FAILURE != pull-* ]] ;;
+      *) exit 92 ;;
+    esac ;;
+  'pull ghcr.io/cloudnative-pg/postgresql@sha256:'*)
+    [[ $HARNESS_FAILURE == pull-once ]] && [[ $(grep -c '^pull ' "$HARNESS_RECORD") == 2 ]] ;;
   'run --rm') echo 'native trial requires Linux, explicit opt-in'; exit 2 ;;
   'network create'|'network rm'|'exec postgres-id') ;;
   'rm -f') [[ $HARNESS_FAILURE != remove ]] ;;
   'container ls')
     [[ $HARNESS_FAILURE != unreadable ]]
     if [[ $HARNESS_FAILURE == retained ]]; then echo trial-id; fi ;;
-  'run -d') echo postgres-id ;;
+  'run -d')
+    [[ $* == *'--pull=never'* && $* == *' ghcr.io/cloudnative-pg/postgresql@sha256:'* ]]
+    echo postgres-id ;;
   'create --network')
     [[ $* == *'--read-only --cap-drop ALL'* ]]
     [[ $* == *'--security-opt no-new-privileges:true'* ]]
@@ -68,28 +77,45 @@ DOCKER
 chmod +x "$scratch/bin/docker"
 export PATH="$scratch/bin:$PATH" TMPDIR="$scratch"
 for profile in native issued issued-spire; do
-	export HARNESS_PROFILE=$profile HARNESS_FAILURE=''
-	args=()
-	if [[ $profile == issued ]]; then args+=(--issued); elif [[ $profile == issued-spire ]]; then args+=(--spire); fi
-	if ! bash "$root/tools/smoke-nakama-native.sh" fixture --experimental ${args[@]+"${args[@]}"} >"$scratch/result" 2>&1; then
-		cat "$scratch/result"
-		exit 1
-	fi
-	grep -Fq 'rm -f trial-id' "$HARNESS_RECORD"
-	failures=(start missing-base)
-	if [[ $profile == issued ]]; then failures+=(missing-sdk missing-verdict missing-claims missing-claims-verdict); elif [[ $profile == issued-spire ]]; then failures+=(missing-verdict missing-custody missing-cut remove unreadable retained); fi
-	for failure in "${failures[@]}"; do
-		export HARNESS_FAILURE=$failure
-		if bash "$root/tools/smoke-nakama-native.sh" fixture --experimental ${args[@]+"${args[@]}"} >"$scratch/result" 2>&1; then
-			echo "TEST FAIL: $profile accepted $failure" >&2
-			exit 1
-		fi
-	done
+  export HARNESS_PROFILE=$profile HARNESS_FAILURE=''
+  args=()
+  if [[ $profile == issued ]]; then args+=(--issued); elif [[ $profile == issued-spire ]]; then args+=(--spire); fi
+  if ! bash "$root/tools/smoke-nakama-native.sh" fixture --experimental ${args[@]+"${args[@]}"} >"$scratch/result" 2>&1; then
+    cat "$scratch/result"
+    exit 1
+  fi
+  grep -Fq 'rm -f trial-id' "$HARNESS_RECORD"
+  failures=(start missing-base)
+  if [[ $profile == issued ]]; then failures+=(missing-sdk missing-verdict missing-claims missing-claims-verdict); elif [[ $profile == issued-spire ]]; then failures+=(missing-verdict missing-custody missing-cut remove unreadable retained); fi
+  for failure in "${failures[@]}"; do
+    export HARNESS_FAILURE=$failure
+    if bash "$root/tools/smoke-nakama-native.sh" fixture --experimental ${args[@]+"${args[@]}"} >"$scratch/result" 2>&1; then
+      echo "TEST FAIL: $profile accepted $failure" >&2
+      exit 1
+    fi
+  done
 done
 : >"$HARNESS_RECORD"
+HARNESS_PROFILE=native HARNESS_FAILURE=pull-once \
+  bash "$root/tools/smoke-nakama-native.sh" fixture --experimental >"$scratch/result" 2>&1
+[[ $(grep -c '^pull ' "$HARNESS_RECORD") == 2 ]]
+grep -q '^run -d .*--pull=never ' "$HARNESS_RECORD"
+: >"$HARNESS_RECORD"
+if HARNESS_PROFILE=native HARNESS_FAILURE=pull-unavailable \
+  bash "$root/tools/smoke-nakama-native.sh" fixture --experimental >"$scratch/result" 2>&1; then
+  echo 'TEST FAIL: native trial accepted an unavailable PostgreSQL image' >&2
+  exit 1
+fi
+[[ $(grep -c '^pull ' "$HARNESS_RECORD") == 3 ]]
+grep -Fq 'could not pull the pinned disposable PostgreSQL image' "$scratch/result"
+if grep -Eq '^(network create|run -d) ' "$HARNESS_RECORD"; then
+  echo 'TEST FAIL: PostgreSQL pull failure started a fixture' >&2
+  exit 1
+fi
+: >"$HARNESS_RECORD"
 if bash "$root/tools/smoke-nakama-native.sh" fixture --experimental --arbitrary >"$scratch/result" 2>&1; then
-	echo 'TEST FAIL: arbitrary profile accepted' >&2
-	exit 1
+  echo 'TEST FAIL: arbitrary profile accepted' >&2
+  exit 1
 fi
 [[ ! -s $HARNESS_RECORD ]]
 bash "$root/tools/nakama-native-shard-harness.test.sh"

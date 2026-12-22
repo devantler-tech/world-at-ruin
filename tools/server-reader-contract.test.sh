@@ -47,13 +47,13 @@ cp "$repo/server/futurestore/store_test.go" "$scratch/test"
 failures=0
 # check compares the real durability guard's exit status with the expected verdict.
 check() {
-	local expected="$1" label="$2" out rc=0
-	out="$(cd "$repo" && BASE_SHA="$base" bash "$ROOT/tools/google-binding-durability-guard.sh" 2>&1)" || rc=$?
-	if { [ "$expected" = pass ] && [ "$rc" -ne 0 ]; } ||
-		{ [ "$expected" = fail ] && [ "$rc" -eq 0 ]; }; then
-		printf 'FAIL: %s (rc=%s): %s\n' "$label" "$rc" "$out"
-		failures=$((failures + 1))
-	fi
+  local expected="$1" label="$2" out rc=0
+  out="$(cd "$repo" && BASE_SHA="$base" bash "$ROOT/tools/google-binding-durability-guard.sh" 2>&1)" || rc=$?
+  if { [ "$expected" = pass ] && [ "$rc" -ne 0 ]; } ||
+    { [ "$expected" = fail ] && [ "$rc" -eq 0 ]; }; then
+    printf 'FAIL: %s (rc=%s): %s\n' "$label" "$rc" "$out"
+    failures=$((failures + 1))
+  fi
 }
 check pass 'valid registered production reader'
 printf 'TestHistoricalReader store.go Read' >"$data/shipped_progress_reader.txt"
@@ -94,7 +94,7 @@ GO
 check fail 'fixture parsed independently while reader output is ignored'
 # Even meaningful assertions about unrelated constant input do not cover the fixture.
 sed 's/_, err = Read/record, err := Read/' \
-	"$repo/server/futurestore/store_test.go" >"$scratch/unrelated"
+  "$repo/server/futurestore/store_test.go" >"$scratch/unrelated"
 sed '/record, err := Read/a\
  if record.Quest != 99 { t.Fatalf("constant read: %+v", record) }
 ' "$scratch/unrelated" >"$repo/server/futurestore/store_test.go"

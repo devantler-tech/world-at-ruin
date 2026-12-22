@@ -22,46 +22,9 @@ const WEIGHTS_B := { "body_gaunt": 0.9, "snout_long": 1.0, "ears_alert": 0.5 }
 
 
 func _ready() -> void:
-	var fixture := KitTestSupport.load_contract(KIT_SCENE, KIT_REPORT)
-	if not String(fixture["problem"]).is_empty():
-		_fail(fixture["problem"])
-		return
-	var report: Dictionary = fixture["report"]
-	var kit: Node = fixture["kit"]
-	var mesh: Mesh = fixture["mesh"]
-
-	var contracted: PackedStringArray = report["shapes"].split(",")
-	var shape_problem := KitTestSupport.shape_contract_problem(mesh, contracted, "morph")
-	if not shape_problem.is_empty():
-		_fail(shape_problem)
-		return
-
-	# Forward-only: every shape that ever shipped is still present.
-	var present := {}
-	for i in mesh.get_blend_shape_count():
-		present[String(mesh.get_blend_shape_name(i))] = true
-	for shipped_shape in _shipped_shapes():
-		if not present.has(shipped_shape):
-			_fail("SHIPPED SHAPE '%s' VANISHED from the kit (no-resets law)" % shipped_shape)
-			return
-
-	var mix := KitTestSupport.mix_contract(mesh, WEIGHTS_A, WEIGHTS_B)
-	if not String(mix["problem"]).is_empty():
-		_fail(mix["problem"])
-		return
-	var fp_a1: String = mix["fingerprint"]
-
-	kit.free()
-	print("TEST PASS — ash hound kit v%s, %s bones, %d morphs, mix=%s" % [
-		report["kit_version"], report["bones"], contracted.size(), fp_a1])
-	get_tree().quit(0)
-
-
-func _shipped_shapes() -> PackedStringArray:
-	return LedgerTestSupport.names(SHIPPED_SHAPES)
-
-
-func _fail(message: String) -> void:
-	push_error(message)
-	print("TEST FAIL — %s" % message)
-	get_tree().quit(1)
+	var result := KitTestSupport.check_contract(
+		KIT_SCENE, KIT_REPORT, "morph", WEIGHTS_A, WEIGHTS_B, SHIPPED_SHAPES,
+	)
+	KitTestSupport.report_result(
+		get_tree(), result, "TEST PASS — ash hound kit v%s, %s bones, %d morphs, mix=%s",
+	)

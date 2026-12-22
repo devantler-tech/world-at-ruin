@@ -43,7 +43,7 @@ func _ready() -> void:
 		_fail("no golden_recipe_v*.json fixtures found in %s" % DATA_DIR)
 		return
 
-	var shipped := _shipped_versions()
+	var shipped := LedgerTestSupport.canonical_versions(SHIPPED_VERSIONS)
 	if shipped.is_empty():
 		_fail("shipped_recipe_versions.txt is missing, empty, or malformed — the forward-only ledger must exist")
 		return
@@ -210,27 +210,6 @@ func _diff(expected: Variant, actual: Variant, path: String) -> String:
 	if expected != actual:
 		return "%s: %s became %s" % [path, expected, actual]
 	return ""
-
-
-## The version ledger: every line is a shipped version int in CANONICAL form
-## (unsigned, no sign or leading zeros); # and blanks skipped; ascending-
-## sorted on return. Empty on any malformed line. Canonical-only keeps this
-## parser and the CI append-only check in lockstep — is_valid_int() would
-## accept "+4", which a digit-only CI grep omits, opening a deletion bypass.
-func _shipped_versions() -> PackedInt32Array:
-	var out := PackedInt32Array()
-	var f := FileAccess.open(SHIPPED_VERSIONS, FileAccess.READ)
-	if f == null:
-		return out
-	while not f.eof_reached():
-		var line := f.get_line().strip_edges()
-		if line == "" or line.begins_with("#"):
-			continue
-		if not line.is_valid_int() or int(line) < 1 or line != str(int(line)):
-			return PackedInt32Array()
-		out.append(int(line))
-	out.sort()
-	return out
 
 
 func _fail(message: String) -> void:

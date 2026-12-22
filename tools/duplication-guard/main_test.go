@@ -220,9 +220,12 @@ func TestCatalogBehavior(t *testing.T) {
 
 // TestBootstrapIsExactRevisionOnly rejects invented catalogs and unknown adoption bases.
 func TestBootstrapIsExactRevisionOnly(t *testing.T) {
-	r, c, _, s, o := fixture(t)
+	r, c, b, s, o := fixture(t)
 	if err := check(r, c, "", s, o, adoptionRevision, ""); err == nil {
 		t.Fatal("an invented catalog bootstrapped against the adoption revision")
+	}
+	if err := check(r, c, b, s, o, adoptionRevision, ""); err == nil {
+		t.Fatal("an invented catalog replaced an existing catalog on the adoption revision")
 	}
 	if err := check(r, c, "", s, o, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", ""); err == nil {
 		t.Fatal("unknown base was allowed to bootstrap")
@@ -275,7 +278,7 @@ func TestScannerCompletionBoundary(t *testing.T) {
 			program := filepath.Join(dir, "scanner")
 			script := `#!/usr/bin/env bash
 set -euo pipefail
-if [[ "$1" == --version ]]; then printf 'cpd 5.0.16\n'; exit 0; fi
+if [[ "$1" == --version ]]; then printf 'jscpd 5.4.2\n'; exit 0; fi
 if [[ "$DUPLICATION_TEST_MODE" == missing ]]; then exit 2; fi
 mkdir -p "$DUPLICATION_TEST_OUTPUT"
 cp "$DUPLICATION_TEST_REPORT" "$DUPLICATION_TEST_OUTPUT/jscpd-report.json"

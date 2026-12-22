@@ -81,11 +81,10 @@ const DEGENERATE_FACTOR_EPSILON := 0.001
 ##
 ## The pose is the still half. `BreathingIdle` supplies the motion on top of it
 ## as bone POSES, leaving every rest edit here untouched — so the stance is what
-## the body IS and the idle is what it is DOING. `WalkLocomotion` can decorate
-## grounded travel with a walk behind `WAR_WALK_CYCLE` and a run behind
-## `WAR_RUN_CYCLE`; the controller's airborne arc is the ordinary jump. Landing
-## impact, turn motion and state blending remain absent and stay with the
-## parent #224.
+## the body IS and the idle is what it is DOING. `WalkLocomotion` animates
+## grounded travel with a walk and a distinct sprint, then blends into the
+## controller's jump at takeoff and back to the ground pose on landing.
+## Landing impact and turn motion stay with the parent #224.
 ##
 ## This shipped opt-in (`WAR_REST_STANCE`) while the pose stood still, because a
 ## motionless stance was only half of what the art direction asks for. #243
