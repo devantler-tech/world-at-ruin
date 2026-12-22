@@ -69,6 +69,21 @@ run `bash tools/duplication-guard.test.sh` and `bash tools/duplication-guard.sh`
 The latter needs authenticated read access through `gh` for the cleanup owner;
 it writes evidence below the ignored `megalinter-reports/duplication-gate`.
 
+### Go module files
+
+Go repeats a requirement in every module that needs it, so two `go.mod` files
+cannot share those lines the way code can. Their text also holds versions, so
+cataloguing it by hash made every dependency update an unaccepted clone (#1898).
+Clones between two `go.mod` files are therefore still scanned, counted and
+reported, but judged by dependency instead of by hash. Each complete line in the
+clone must already be in both files at the base revision, ignoring its version
+and trailing comment, and no more often now than there. A block copied into a new
+module, or a dependency newly added to two modules, still fails. That includes an
+indirect dependency an update adds to several modules (#1938). The base
+files are compared rather than the base scan because a bump in one module splits a
+shared block and the same bump in its sibling makes it whole again. The generator
+writes no catalog entry for these pairs. Unreadable files and an unknown base fail.
+
 ## Cleanup and final state
 
 Run the catalog generator after removing copies; review the diff and commit its
