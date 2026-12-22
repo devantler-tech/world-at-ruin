@@ -627,3 +627,82 @@ func TestGenerationKeepsAnEmptyCatalogAnUpdate(t *testing.T) {
 		t.Fatalf("an empty prior catalog was treated as a first generation: %d new entries", len(value.Entries))
 	}
 }
+
+// TestModuleBlockMayOnlyShareWhatTheBaseShared judges a clone between two go.mod
+// files by its dependency lines: each must already be in both files at the base,
+// whatever its version, and appear no more often now than it did there.
+func TestModuleBlockMayOnlyShareWhatTheBaseShared(t *testing.T) {
+	module := func(lines ...string) string {
+		return "module example.com/m\n\nrequire (\n\t" + strings.Join(lines, "\n\t") + "\n)\n"
+	}
+	const alpha, beta = "alpha/go.mod", "beta/go.mod"
+	base := map[string]string{
+		alpha: module("example.com/a v1.0.0", "example.com/b v1.0.0 // indirect", "example.com/c v1.0.0"),
+		beta:  module("example.com/a v1.0.0", "example.com/b v1.0.0 // indirect", "example.com/c v1.0.0"),
+	}
+	const refused = "unaccepted clone"
+	cases := []struct {
+		name, want  string
+		alpha, beta string
+		start, end  int
+		revision    string
+	}{
+		{name: "the same block passes", start: 4, end: 6},
+		{name: "versions may move", start: 4, end: 6,
+			alpha: module("example.com/a v1.1.0", "example.com/b v1.0.1-rc.1 // indirect", "example.com/c v2.0.0+incompatible"),
+			beta:  module("example.com/a v1.1.0", "example.com/b v1.0.1-rc.1 // indirect", "example.com/c v2.0.0+incompatible")},
+		{name: "an indirect marker may move", start: 4, end: 6,
+			alpha: module("example.com/a v1.0.0", "example.com/b v1.0.0", "example.com/c v1.0.0"),
+			beta:  module("example.com/a v1.0.0", "example.com/b v1.0.0", "example.com/c v1.0.0")},
+		{name: "a partly shared edge line is not a shared dependency", start: 4, end: 6,
+			alpha: module("example.com/x v1.0.0", "example.com/b v1.0.0 // indirect", "example.com/y v1.0.0")},
+		{name: "a different line inside the block is refused", want: refused, start: 4, end: 6,
+			alpha: module("example.com/a v1.0.0", "example.com/x v1.0.0 // indirect", "example.com/c v1.0.0")},
+		{name: "a dependency new to both is refused", want: refused, start: 4, end: 7,
+			alpha: module("example.com/a v1.0.0", "example.com/b v1.0.0 // indirect", "example.com/n v1.0.0", "example.com/c v1.0.0"),
+			beta:  module("example.com/a v1.0.0", "example.com/b v1.0.0 // indirect", "example.com/n v1.0.0", "example.com/c v1.0.0")},
+		{name: "a dependency new to one is refused", want: refused, start: 4, end: 6,
+			alpha: module("example.com/a v1.0.0", "example.com/n v1.0.0", "example.com/c v1.0.0"),
+			beta:  module("example.com/a v1.0.0", "example.com/n v1.0.0", "example.com/c v1.0.0")},
+		{name: "a repeated line is refused", want: refused, start: 4, end: 6,
+			alpha: module("example.com/a v1.0.0", "example.com/b v1.0.0 // indirect", "example.com/c v1.0.0", "example.com/b v1.0.1")},
+		{name: "a block without any shared dependency is refused", want: refused, start: 2, end: 3},
+		{name: "lines past the end are refused", want: refused, start: 4, end: 40},
+		{name: "an unknown base is refused", want: refused, start: 4, end: 6, revision: strings.Repeat("a", 40)},
+		{name: "an invalid base is refused", want: refused, start: 4, end: 6, revision: "HEAD"},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			revision := frozenRepo(t, base)
+			if test.revision != "" {
+				revision = test.revision
+			}
+			for name, text := range map[string]string{alpha: test.alpha, beta: test.beta} {
+				if text == "" {
+					continue
+				}
+				if err := os.WriteFile(name, []byte(text), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			dir := t.TempDir()
+			configPath := copyConfig(t, dir)
+			catalogPath := filepath.Join(dir, "catalog.json")
+			block := with(frozenClone(alpha, beta, "example.com/b", test.end-test.start+1), "format", "go-module")
+			report := cloneReport(t, dir, "report.json", []any{shifted(block, test.start)})
+			alter(t, report, func(value map[string]any) {
+				formats := value["statistics"].(map[string]any)["formats"].(map[string]any)
+				formats["go-module"] = formats["go"]
+				delete(formats, "go")
+			})
+			if err := generate(report, configPath, catalogPath); err != nil {
+				t.Fatal(err)
+			}
+			if value, _, err := readCatalog(catalogPath); err != nil || len(value.Entries) != 0 {
+				t.Fatalf("a go.mod clone was catalogued: %d entries, %v", len(value.Entries), err)
+			}
+			owner := putJSON(t, dir, "owner.json", map[string]any{"number": 276, "state": "open"})
+			expectResult(t, test.want, check(report, catalogPath, catalogPath, configPath, owner, revision, ""))
+		})
+	}
+}
