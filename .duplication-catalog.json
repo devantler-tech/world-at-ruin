@@ -16,17 +16,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "0481900c25010c9fd4c208f751bbf8c284d2e69564dabf5ea642d565f7518a7b",
-      "format": "gdscript",
-      "files": [
-        "client/tests/replica_store_test.gd",
-        "client/tests/replica_view_test.gd"
-      ],
-      "fragmentSHA256": "8201ae6bf60c33861bd379d62f83e2fc90f4f9671bfb290e76420a007fcb5057",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "07e3fd2cfeb7677fe4c3e171b48c0ad55d5bcd6d192fc15040053164e61d9c3f",
       "format": "gdscript",
       "files": [
@@ -67,17 +56,6 @@
         "server/internal/nakamatrial/recovery_fence_test.go"
       ],
       "fragmentSHA256": "d640923f8e11575ed9047cc022d71c34e1ead5cc26799f6f707866a866fa76a6",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "0e5a0cd6c34bd594c3cc17e93d74ee9520a79c0a966f29be36feb7dec552c21a",
-      "format": "go-module",
-      "files": [
-        "server/go.mod",
-        "server/nakama-issued-runtime/go.mod"
-      ],
-      "fragmentSHA256": "5919dd6aef8addac6ae3a88a4a319f0a02ea20781f1f695aa5d3314b05e68f66",
       "occurrences": 1,
       "cleanupIssue": 276
     },
@@ -126,17 +104,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "13a76a9b4191afed30c16b0c242411f562c6c167e65b87c156432f398d138551",
-      "format": "go-module",
-      "files": [
-        "server/go.mod",
-        "server/nakama-issued-runtime/go.mod"
-      ],
-      "fragmentSHA256": "b5eb7ad55eeb9b8516d3e4ea7dbf7a55f6aad47c95af6fbf273f52e428af10c8",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "1585286fb38451a431b85d6f0f409542c4336bed8aed3d95a90ab466427467d6",
       "format": "gdscript",
       "files": [
@@ -166,17 +133,6 @@
         "client/tests/player_step_budget_test.gd"
       ],
       "fragmentSHA256": "5faffa9656fb84e3ec2765275440d53af355b8c1f1a9b5f7320c0696cf0a0a09",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "22635c9336a4c85e88a990e2bda9b63c833ac29fae1169ced1d2054f940e558d",
-      "format": "gdscript",
-      "files": [
-        "client/tests/ground_plate_glancing_test.gd",
-        "client/tools/plate_crossing_sweep.gd"
-      ],
-      "fragmentSHA256": "2abfff7b030c9e43cf564623dcba83344ec3520d53e23d40ea512d864b40d330",
       "occurrences": 1,
       "cleanupIssue": 276
     },
@@ -258,28 +214,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "3b7ccb6f12a88c009645884a89cf6ac37ca6c2ae9336b4ce270812f1ce5074d0",
-      "format": "gdscript",
-      "files": [
-        "client/tests/mastery_lock_process_test.gd",
-        "client/tests/mastery_vault_writer_test.gd"
-      ],
-      "fragmentSHA256": "030ceabcefb3e5384e487ea9ae625497b0831ca2bc680877cf1aa39fd3e5c166",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "4015eafddd3d966b072436895a6595f1aa35e8421528adff412a0df37d43555c",
-      "format": "go-module",
-      "files": [
-        "server/nakama-issued-runtime/go.mod",
-        "tools/gameserver-commit-trial/go.mod"
-      ],
-      "fragmentSHA256": "f8698af39867656868f96700991eb4e0f66e3af8d5dde4d95e9e43792f4cccdb",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "4bf75b67e4f4b7c2e69298b041e67db50f0b27b8dc5b0c5b9810404eb5b9c85e",
       "format": "go",
       "files": [
@@ -313,17 +247,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "4c3b79eb5217568cf1cdc29ad171b3bb911173ded8f92266a2dcaf3182fda2fc",
-      "format": "gdscript",
-      "files": [
-        "client/tests/mastery_lock_process_test.gd",
-        "client/tests/persistence_scenario.gd"
-      ],
-      "fragmentSHA256": "030ceabcefb3e5384e487ea9ae625497b0831ca2bc680877cf1aa39fd3e5c166",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "4da4b4a54fa4608684c91a80d470385bae79a5fceba51bf0d333b46c5c385b1d",
       "format": "go",
       "files": [
@@ -346,17 +269,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "5167ecdb9035653afc302093c21881e6defbe4415c520a8691a15b4cfe58308b",
-      "format": "gdscript",
-      "files": [
-        "client/tests/shipped_piece_slots_test.gd",
-        "client/tests/skin_layer_test.gd"
-      ],
-      "fragmentSHA256": "9e4169498a783097076cd50dcfbbd72cd15a1e98e90dc2ef85bbc0faade66fae",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "51c32d31f14a7837a3e1ed065a9cf17c1abadc843de90b8745cde634555c9d7a",
       "format": "go",
       "files": [
@@ -364,28 +276,6 @@
         "server/claimrpc/handler.go"
       ],
       "fragmentSHA256": "7d106ecf66ef0972acb5c3aa39ac1eefe3d650b7db36322a4a3eaba2973a6120",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "531978c088bc9c02cef4896cd5b3b38eccea252a2bcb50f984676d125d03c07a",
-      "format": "go-module",
-      "files": [
-        "server/nakama-issued-runtime/go.mod",
-        "server/nakama-runtime/go.mod"
-      ],
-      "fragmentSHA256": "01292b9c555a6426956da3b2f2bc3f4c1026837c00fb9d65f32edb8d5482406a",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "559fe0d3a22e64053d0d841f2ab76e9e10c267b9e939aa7acc0f71b3bb759024",
-      "format": "go-module",
-      "files": [
-        "server/go.mod",
-        "server/nakama-issued-runtime/go.mod"
-      ],
-      "fragmentSHA256": "8a4a4fe97a43db2a3806e48cc9567f9ca618192ea1fd1e25590821e48461daa1",
       "occurrences": 1,
       "cleanupIssue": 276
     },
@@ -434,17 +324,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "6496253580a0a0c2c47c9349e3e4558a0aeba06d100e85461d718c835fdc27fc",
-      "format": "go-module",
-      "files": [
-        "server/go.mod",
-        "tools/gameserver-commit-trial/go.mod"
-      ],
-      "fragmentSHA256": "6fad79ac727c867e88326082ed7247481e8c845950df7952eb8069cb3de2fcf2",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "64c6e294b402a68567e686f99cec364206123c97eb1f9aeabb19c2022b623d9c",
       "format": "gdscript",
       "files": [
@@ -463,28 +342,6 @@
         "server/zonesock/shutdown_test.go"
       ],
       "fragmentSHA256": "914e0e844e20bf34d9a52369afae0553d6706413da39c5a6527206c43f53ce52",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "6e01be64d21a28114ea99127a5e13a7f1a955eba2c30c4a33e1fa6e9a154927d",
-      "format": "go-module",
-      "files": [
-        "server/go.mod",
-        "tools/gameserver-commit-trial/go.mod"
-      ],
-      "fragmentSHA256": "44c4b77ae4c7d485d5d287bae77cefa45b5215eed1227ffa5ae5448f9ea0db31",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "6ef0f1e53797d34d584fcee5957a76130c0aba1dee20d4012a4a8bc9b0d9e4a1",
-      "format": "gdscript",
-      "files": [
-        "client/tests/creature_kit_test.gd",
-        "client/tests/humanoid_kit_test.gd"
-      ],
-      "fragmentSHA256": "18f0f62970b1f21ba5014024745eb96b5eec81c82483cec186fd5273018df0c7",
       "occurrences": 1,
       "cleanupIssue": 276
     },
@@ -518,17 +375,6 @@
         "server/nakamalease/store.go"
       ],
       "fragmentSHA256": "bed63d263854512e0eb7d4fe40957ad188777736ad7b0770f1480401534f934f",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "7318ba0a41856a27afab89dbfbc7b126200243d48c14ae94035eb8d7a586ad4d",
-      "format": "go-module",
-      "files": [
-        "server/go.mod",
-        "server/nakama-runtime/go.mod"
-      ],
-      "fragmentSHA256": "43a575662c643b451f6d9d6f6a128a658397cbdebbdd9e4edfd2c03811c0acd3",
       "occurrences": 1,
       "cleanupIssue": 276
     },
@@ -654,17 +500,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "880ca71de13be75dafa87fb59e8ccb629bc102a2bcfa6becc1b1175c649ec2cd",
-      "format": "go-module",
-      "files": [
-        "server/go.mod",
-        "tools/gameserver-commit-trial/go.mod"
-      ],
-      "fragmentSHA256": "f4a6f207a352bc7556a29e29e4dff592bb142591571a7d25cb73ba3517fbaf31",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "8b94a21ee08ada9e64dc3163117ea3be3bcbd4740b949f2121a58f387dc60352",
       "format": "gdscript",
       "files": [
@@ -674,17 +509,6 @@
       "fragmentSHA256": "9771ab0b342dd79db41035efdf1cab9d3499da2d3c04b30038234a5f5e356222",
       "occurrences": 1,
       "reason": "Frozen version-4 save-reader reference; changing it would erase the historical compatibility oracle."
-    },
-    {
-      "identitySHA256": "8d2b660aa7d1acbbbd792b678c5e7efa779eaf6758afd535969a503d2ba5581c",
-      "format": "go-module",
-      "files": [
-        "server/go.mod",
-        "server/nakama-issued-runtime/go.mod"
-      ],
-      "fragmentSHA256": "fe531c1c0b50d5f6fdaf370a38958011b7a19d5d9088d71e8e16b510234e750d",
-      "occurrences": 1,
-      "cleanupIssue": 276
     },
     {
       "identitySHA256": "8e5d1a56295fe141181f2238fd49d66bb49d9e7248bb11d617f92c0b81f3498e",
@@ -742,17 +566,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "97f187eb9ad0e80a9255bad93e321350558165c86f50bdcd5b0948fad0451a70",
-      "format": "gdscript",
-      "files": [
-        "client/tests/ground_plate_glancing_test.gd",
-        "client/tools/plate_crossing_sweep.gd"
-      ],
-      "fragmentSHA256": "d921ea4ed04dddc937a7537c5bce148ee65fc88e43a5f6c0de50e7ee11da9e61",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "9b75c1cf7891bb8b5f852238a2e39d91f1db13f0578d609e74dc91484d07ba8f",
       "format": "gdscript",
       "files": [
@@ -771,17 +584,6 @@
         "client/tests/vault_restore_boot_test.gd"
       ],
       "fragmentSHA256": "f9b13ad5504c1869db29bd0520bbf899705426b7dfa099d11692604a049c77a1",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "9d44b499afd2576a8ed642750048e3d03ad373d9da8ca8218303d028497a1f50",
-      "format": "go-module",
-      "files": [
-        "server/go.mod",
-        "server/nakama-runtime/go.mod"
-      ],
-      "fragmentSHA256": "ff5adf1348176f192ba60b32b1df82b649375dfdc74c7329e9bea74ca5e39b43",
       "occurrences": 1,
       "cleanupIssue": 276
     },
@@ -806,28 +608,6 @@
       "fragmentSHA256": "4e13cb146339b7af64f89b408c126be121b6689a5c4e05676861dd8b93be7058",
       "occurrences": 1,
       "reason": "Frozen version-4 save-reader reference; changing it would erase the historical compatibility oracle."
-    },
-    {
-      "identitySHA256": "a178232c52d28e3569d216af5e22311e7ae346c49121ce8fe76ad31b4a5e8836",
-      "format": "go-module",
-      "files": [
-        "server/go.mod",
-        "tools/gameserver-commit-trial/go.mod"
-      ],
-      "fragmentSHA256": "02891235b82e1bc5dde2b3cdf95bac68c673f875a804a871d198098c57afd75b",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "a17fffaa5ab784aa7ff5e20ae520ff84c4ccddab62c62550d26633e328efbc68",
-      "format": "go-module",
-      "files": [
-        "server/go.mod",
-        "tools/gameserver-commit-trial/go.mod"
-      ],
-      "fragmentSHA256": "d3898f68833f0b54833b42b2b99e176f0867162ee40ecb640a601d593c187df7",
-      "occurrences": 1,
-      "cleanupIssue": 276
     },
     {
       "identitySHA256": "a34f3c97b2ca909b1c36066f97a403dea29b892181f3d590835aa8120699a006",
@@ -940,17 +720,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "b2fd5255052242cd2538bd40bb7174cd82c1ff026d611e48c2733f6b4525da26",
-      "format": "gdscript",
-      "files": [
-        "client/tests/creature_kit_test.gd",
-        "client/tests/humanoid_kit_test.gd"
-      ],
-      "fragmentSHA256": "9d855a25687a23e6f3bd746765f346ab26a1cce67045e6ac2ed549729e1fd8f1",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "b7a948a6a7bd7caff077e37c0870e15bc60d6fb39ddf7a057c9fb1820828d68e",
       "format": "go",
       "files": [
@@ -973,28 +742,6 @@
       "reason": "Frozen version-4 save-reader reference; changing it would erase the historical compatibility oracle."
     },
     {
-      "identitySHA256": "b93a2c029eb981e0e26883e4027627681f098e5dfc832396d08018ce9259ac20",
-      "format": "go-module",
-      "files": [
-        "server/go.mod",
-        "server/nakama-issued-runtime/go.mod"
-      ],
-      "fragmentSHA256": "ebc96e20b7aa82ec0ff02f98c8ada188cfee256ab79d6e2e3aca5d1666f4a5fe",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "bb68eb7bc77b9eb816d31bd8d3163c1b7eeb5cdde453adff2514b334202fe179",
-      "format": "go-module",
-      "files": [
-        "server/go.mod",
-        "server/nakama-issued-runtime/go.mod"
-      ],
-      "fragmentSHA256": "912e679a0c29dfe9a9917aedaa29d2f6adf6dc7e7dc2ed9af0167cc590641934",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "be3dba76bb2c61401f2f0670ee42e6a1683f53d810d975f9e3c05b24311ed696",
       "format": "go",
       "files": [
@@ -1002,17 +749,6 @@
         "server/claimrpc/session_end_test.go"
       ],
       "fragmentSHA256": "dc306acde833f89bfaabe4c4e1c974d2417ba6961b8de072319a949d1c6f98a3",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "c0557205ed7a53b52cfb9738ab89e88021216eeda6e535369870788e64dfc42d",
-      "format": "gdscript",
-      "files": [
-        "client/tests/mastery_lock_process_test.gd",
-        "client/tests/mastery_snapshot_test.gd"
-      ],
-      "fragmentSHA256": "d4fa9f25671c23e15fe3602d46712b7f03c03245d18df99bb6a2b79ef81c89c6",
       "occurrences": 1,
       "cleanupIssue": 276
     },
@@ -1028,17 +764,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "c3298f5cbbc50a50509b2e9ac8e3b99dfb213cad2af18469603667ce8f54b3bf",
-      "format": "go-module",
-      "files": [
-        "server/go.mod",
-        "server/nakama-runtime/go.mod"
-      ],
-      "fragmentSHA256": "d0aad62f30e1ce9f8e2625de12bdc71f427bd2efb77db661458eb593cb294c2a",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "c3d3458cf8f1aa3219b2fd164c9016a63d56470c8a68775884f0505d8faa1c75",
       "format": "gdscript",
       "files": [
@@ -1048,17 +773,6 @@
       "fragmentSHA256": "2a42c878650b1a778a5ce881cef18c020f326057b0eb3f1fc4317695cbd741b8",
       "occurrences": 1,
       "reason": "Frozen version-4 save-reader reference; changing it would erase the historical compatibility oracle."
-    },
-    {
-      "identitySHA256": "c3ec7c68a05e6662fc63b25380243c86b94cf61081424045a2fa4938469b161d",
-      "format": "go-module",
-      "files": [
-        "server/go.mod",
-        "server/nakama-issued-runtime/go.mod"
-      ],
-      "fragmentSHA256": "366bd90b6c7b49ef3de9c90b835609ef039ed4eb47a7a1b2c3f3d9d3fcdad5b1",
-      "occurrences": 1,
-      "cleanupIssue": 276
     },
     {
       "identitySHA256": "c413bf47639124c11a0484f7c10b197793e47a26c89a840464b73d0ac0a4a20d",
@@ -1094,17 +808,6 @@
       "reason": "Frozen version-4 save-reader reference; changing it would erase the historical compatibility oracle."
     },
     {
-      "identitySHA256": "cc53234ebc62f7038784062b992fda332908b1a807907846655e63f2cd30e88f",
-      "format": "go-module",
-      "files": [
-        "server/go.mod",
-        "tools/gameserver-commit-trial/go.mod"
-      ],
-      "fragmentSHA256": "fe531c1c0b50d5f6fdaf370a38958011b7a19d5d9088d71e8e16b510234e750d",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "ceace96fc925c047ae943078fae8c0738dadbf4c0e813a97c4514d445fe2fc36",
       "format": "go",
       "files": [
@@ -1116,17 +819,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "cfe18916044b8eabc4512f414b886948ecd35058855be143b6ca8169e2af16b9",
-      "format": "go-module",
-      "files": [
-        "server/go.mod",
-        "server/nakama-issued-runtime/go.mod"
-      ],
-      "fragmentSHA256": "d43a51e887621b7156655e18df38cf9bd8143fda251c7ab6cd4615b1ef425a57",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "d41a2893c094a54af8f2c394d26fd24e52176f28789ec505e1cd867193729c92",
       "format": "gdscript",
       "files": [
@@ -1134,17 +826,6 @@
         "client/tools/frame_capture.gd"
       ],
       "fragmentSHA256": "d34ea810bf73fe9c2aaa104ba96634de0f4095750442721b957441de69b7aaa5",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "d45156373764fabaaeca7f83219716dc02184f9c8e63493dded22be482e21274",
-      "format": "go-module",
-      "files": [
-        "server/go.mod",
-        "server/nakama-runtime/go.mod"
-      ],
-      "fragmentSHA256": "5fd1a113b36930d1fc63978e5d87f2e82566a537519998d86bed97ae8d83736f",
       "occurrences": 1,
       "cleanupIssue": 276
     },
@@ -1178,17 +859,6 @@
         "server/internal/nakamatrial/recovery_owner_test.go"
       ],
       "fragmentSHA256": "0ad78c2042afb0ae1119fa5b92bca427d3ac8c75d56beb002622b66fa0b9b562",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "dbb6641402d7c42a6bfc8b354c02b46d35b5ddc3739722d0d4f957c1cbb142fa",
-      "format": "gdscript",
-      "files": [
-        "client/tests/mastery_vault_writer_test.gd",
-        "client/tests/persistence_scenario.gd"
-      ],
-      "fragmentSHA256": "794f160e2431ee19d3f8dc9158f052018571f3b1b5c93925235309051a416199",
       "occurrences": 1,
       "cleanupIssue": 276
     },
@@ -1299,28 +969,6 @@
         "server/internal/nakamacapabilityprobe/probe.go"
       ],
       "fragmentSHA256": "2cdfd6f090c30a5818918f20f0cfab033e392f4f4a04c2d2828b0aa2d2cb8847",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "e7d570bc4e4da52b9d915ddb75c36204278b4cec7fcdbfab1f51edd552cc7dce",
-      "format": "gdscript",
-      "files": [
-        "client/tests/ability_registry_test.gd",
-        "client/tests/shipped_piece_slots_test.gd"
-      ],
-      "fragmentSHA256": "a7dcea31f63153f8af6715d8de9da11c040c959d82da00f0bbd305139d7b54e4",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "e9b74c114bc38b2644586f17bf302c52f262d0276e38c8d4bd6cb4a67372434f",
-      "format": "go-module",
-      "files": [
-        "server/go.mod",
-        "server/nakama-runtime/go.mod"
-      ],
-      "fragmentSHA256": "2e2b50107e05642d823c9e42d7ab13e136e4343de6083a314f6f7362ec3ba5cd",
       "occurrences": 1,
       "cleanupIssue": 276
     },

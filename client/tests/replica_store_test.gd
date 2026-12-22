@@ -146,22 +146,10 @@ func _check_cross_tier_fold(stream: Dictionary) -> bool:
 ## Hand-crafted decode results in exactly the decoder's output shape — the
 ## store's input contract. The fold above proves real decoder output takes the
 ## same path; these isolate one law each.
-func _snapshot_result(tick: int, observer: int, entities: Array) -> Dictionary:
-	return {"ok": true, "kind": WireCodec.KIND_SNAPSHOT, "snapshot": {"tick": tick, "observer": observer, "entities": entities}}
-
-
-func _delta_result(tick: int, entered: Array, moved: Array, left: Array) -> Dictionary:
-	return {"ok": true, "kind": WireCodec.KIND_SNAPSHOT_DELTA, "delta": {"tick": tick, "entered": entered, "moved": moved, "left": left}}
-
-
-func _entity(id: int, x: int, y: int, z: int, radius: int) -> Dictionary:
-	return {"id": id, "x": x, "y": y, "z": z, "radius": radius}
-
-
 ## A store with a known base: observer 1 at tick 10, entities 2 and 3.
 func _based_store() -> ReplicaStore:
 	var store := ReplicaStore.new()
-	var applied := store.apply(_snapshot_result(10, 1, [_entity(2, 100, 0, 0, 300), _entity(3, 200, 0, 0, 400)]))
+	var applied := store.apply(StreamFixtureSupport.snapshot_result(10, 1, [StreamFixtureSupport.entity(2, 100, 0, 0, 300), StreamFixtureSupport.entity(3, 200, 0, 0, 400)]))
 	if applied.get("ok") != true:
 		_fail("base snapshot refused: %s — every later control would fail for the wrong reason" % str(applied))
 	return store
@@ -198,7 +186,7 @@ func _check_input_and_kind_laws() -> bool:
 
 func _check_base_and_tick_laws() -> bool:
 	var empty := ReplicaStore.new()
-	if not _expect_refusal(empty, _delta_result(1, [], [_entity(2, 1, 0, 0, 300)], []), ReplicaStore.ERR_NO_BASE, "a delta before any snapshot"):
+	if not _expect_refusal(empty, StreamFixtureSupport.delta_result(1, [], [StreamFixtureSupport.entity(2, 1, 0, 0, 300)], []), ReplicaStore.ERR_NO_BASE, "a delta before any snapshot"):
 		return false
 	if empty.has_base():
 		_fail("a refused first delta left has_base() true")
@@ -207,11 +195,11 @@ func _check_base_and_tick_laws() -> bool:
 	var store := _based_store()
 	if _failed:
 		return false
-	if not _expect_refusal(store, _delta_result(10, [], [_entity(2, 101, 0, 0, 300)], []), ReplicaStore.ERR_TICK, "a delta at the base tick"):
+	if not _expect_refusal(store, StreamFixtureSupport.delta_result(10, [], [StreamFixtureSupport.entity(2, 101, 0, 0, 300)], []), ReplicaStore.ERR_TICK, "a delta at the base tick"):
 		return false
-	if not _expect_refusal(store, _delta_result(9, [], [_entity(2, 101, 0, 0, 300)], []), ReplicaStore.ERR_TICK, "a delta behind the base tick"):
+	if not _expect_refusal(store, StreamFixtureSupport.delta_result(9, [], [StreamFixtureSupport.entity(2, 101, 0, 0, 300)], []), ReplicaStore.ERR_TICK, "a delta behind the base tick"):
 		return false
-	if not _expect_refusal(store, _snapshot_result(10, 1, []), ReplicaStore.ERR_TICK, "a resync snapshot at the current tick"):
+	if not _expect_refusal(store, StreamFixtureSupport.snapshot_result(10, 1, []), ReplicaStore.ERR_TICK, "a resync snapshot at the current tick"):
 		return false
 	return true
 
@@ -220,19 +208,19 @@ func _check_observer_and_self_laws() -> bool:
 	var store := _based_store()
 	if _failed:
 		return false
-	if not _expect_refusal(store, _snapshot_result(11, 2, []), ReplicaStore.ERR_OBSERVER, "a resync snapshot for another observer"):
+	if not _expect_refusal(store, StreamFixtureSupport.snapshot_result(11, 2, []), ReplicaStore.ERR_OBSERVER, "a resync snapshot for another observer"):
 		return false
-	if not _expect_refusal(store, _snapshot_result(11, 1, [_entity(1, 0, 0, 0, 400)]), ReplicaStore.ERR_SELF, "a snapshot listing the observer"):
+	if not _expect_refusal(store, StreamFixtureSupport.snapshot_result(11, 1, [StreamFixtureSupport.entity(1, 0, 0, 0, 400)]), ReplicaStore.ERR_SELF, "a snapshot listing the observer"):
 		return false
-	if not _expect_refusal(store, _delta_result(11, [_entity(1, 0, 0, 0, 400)], [], []), ReplicaStore.ERR_SELF, "a delta entering the observer"):
+	if not _expect_refusal(store, StreamFixtureSupport.delta_result(11, [StreamFixtureSupport.entity(1, 0, 0, 0, 400)], [], []), ReplicaStore.ERR_SELF, "a delta entering the observer"):
 		return false
-	if not _expect_refusal(store, _delta_result(11, [], [_entity(1, 0, 0, 0, 400)], []), ReplicaStore.ERR_SELF, "a delta moving the observer"):
+	if not _expect_refusal(store, StreamFixtureSupport.delta_result(11, [], [StreamFixtureSupport.entity(1, 0, 0, 0, 400)], []), ReplicaStore.ERR_SELF, "a delta moving the observer"):
 		return false
-	if not _expect_refusal(store, _delta_result(11, [], [], [1]), ReplicaStore.ERR_SELF, "a delta removing the observer"):
+	if not _expect_refusal(store, StreamFixtureSupport.delta_result(11, [], [], [1]), ReplicaStore.ERR_SELF, "a delta removing the observer"):
 		return false
 	# A FIRST snapshot may carry any observer — only continuity is law.
 	var fresh := ReplicaStore.new()
-	var applied := fresh.apply(_snapshot_result(5, 7, []))
+	var applied := fresh.apply(StreamFixtureSupport.snapshot_result(5, 7, []))
 	if applied.get("ok") != true or fresh.observer() != 7:
 		_fail("a first snapshot for observer 7 was not accepted as the base: %s" % str(applied))
 		return false
@@ -242,7 +230,7 @@ func _check_observer_and_self_laws() -> bool:
 	var store2 := _based_store()
 	if _failed:
 		return false
-	applied = store2.apply(_snapshot_result(11, 1, [_entity(2, 100, 0, 0, 300)]))
+	applied = store2.apply(StreamFixtureSupport.snapshot_result(11, 1, [StreamFixtureSupport.entity(2, 100, 0, 0, 300)]))
 	if applied.get("ok") != true:
 		_fail("resync snapshot refused: %s" % str(applied))
 		return false
@@ -256,11 +244,11 @@ func _check_membership_laws() -> bool:
 	var store := _based_store()
 	if _failed:
 		return false
-	if not _expect_refusal(store, _delta_result(11, [_entity(2, 5, 0, 0, 300)], [], []), ReplicaStore.ERR_ENTERED_PRESENT, "entering an already-replicated id"):
+	if not _expect_refusal(store, StreamFixtureSupport.delta_result(11, [StreamFixtureSupport.entity(2, 5, 0, 0, 300)], [], []), ReplicaStore.ERR_ENTERED_PRESENT, "entering an already-replicated id"):
 		return false
-	if not _expect_refusal(store, _delta_result(11, [], [_entity(9, 5, 0, 0, 300)], []), ReplicaStore.ERR_MOVED_ABSENT, "moving an unknown id"):
+	if not _expect_refusal(store, StreamFixtureSupport.delta_result(11, [], [StreamFixtureSupport.entity(9, 5, 0, 0, 300)], []), ReplicaStore.ERR_MOVED_ABSENT, "moving an unknown id"):
 		return false
-	if not _expect_refusal(store, _delta_result(11, [], [], [9]), ReplicaStore.ERR_LEFT_ABSENT, "removing an unknown id"):
+	if not _expect_refusal(store, StreamFixtureSupport.delta_result(11, [], [], [9]), ReplicaStore.ERR_LEFT_ABSENT, "removing an unknown id"):
 		return false
 	return true
 
@@ -271,7 +259,7 @@ func _check_atomicity() -> bool:
 	var store := _based_store()
 	if _failed:
 		return false
-	var applied := store.apply(_delta_result(11, [_entity(5, 1, 2, 3, 100)], [], [9]))
+	var applied := store.apply(StreamFixtureSupport.delta_result(11, [StreamFixtureSupport.entity(5, 1, 2, 3, 100)], [], [9]))
 	if applied.get("ok") == true or applied.get("error") != ReplicaStore.ERR_LEFT_ABSENT:
 		_fail("mixed valid/invalid delta must refuse as left_absent, got: %s" % str(applied))
 		return false
@@ -290,13 +278,13 @@ func _check_tolerances() -> bool:
 		return false
 	# An empty delta advances the tick and nothing else (zonesock skips them
 	# as bandwidth, not contract — one that arrives is harmless).
-	var applied := store.apply(_delta_result(11, [], [], []))
+	var applied := store.apply(StreamFixtureSupport.delta_result(11, [], [], []))
 	if applied.get("ok") != true or store.tick() != 11 or store.count() != 2:
 		_fail("an empty delta must advance the tick and nothing else: %s (tick %d count %d)" % [str(applied), store.tick(), store.count()])
 		return false
 	# A moved entry with unchanged state is accepted (the tracker's
 	# change-detection is an optimisation, not a promise).
-	applied = store.apply(_delta_result(12, [], [_entity(2, 100, 0, 0, 300)], []))
+	applied = store.apply(StreamFixtureSupport.delta_result(12, [], [StreamFixtureSupport.entity(2, 100, 0, 0, 300)], []))
 	if applied.get("ok") != true or store.entity(2)["x"] != 100:
 		_fail("a moved entry with unchanged state must be accepted: %s" % str(applied))
 		return false
@@ -310,18 +298,18 @@ func _check_capacity_boundary() -> bool:
 	var at_cap: Array = []
 	at_cap.resize(WireCodec.MAX_ENTITIES)
 	for i in WireCodec.MAX_ENTITIES:
-		at_cap[i] = _entity(i + 2, i, 0, 0, 100)
+		at_cap[i] = StreamFixtureSupport.entity(i + 2, i, 0, 0, 100)
 	var store := ReplicaStore.new()
-	var applied := store.apply(_snapshot_result(1, 1, at_cap))
+	var applied := store.apply(StreamFixtureSupport.snapshot_result(1, 1, at_cap))
 	if applied.get("ok") != true or store.count() != WireCodec.MAX_ENTITIES:
 		_fail("a snapshot at exactly MAX_ENTITIES must be accepted (got %s, count %d)" % [str(applied), store.count()])
 		return false
 	var overflow_id := WireCodec.MAX_ENTITIES + 2
-	if not _expect_refusal(store, _delta_result(2, [_entity(overflow_id, 0, 0, 0, 100)], [], []), ReplicaStore.ERR_CAPACITY, "a fold one past MAX_ENTITIES"):
+	if not _expect_refusal(store, StreamFixtureSupport.delta_result(2, [StreamFixtureSupport.entity(overflow_id, 0, 0, 0, 100)], [], []), ReplicaStore.ERR_CAPACITY, "a fold one past MAX_ENTITIES"):
 		return false
 	# With one id leaving, the same entered fits — the cap is on the FOLDED
 	# size, not the entered count.
-	applied = store.apply(_delta_result(2, [_entity(overflow_id, 0, 0, 0, 100)], [], [2]))
+	applied = store.apply(StreamFixtureSupport.delta_result(2, [StreamFixtureSupport.entity(overflow_id, 0, 0, 0, 100)], [], [2]))
 	if applied.get("ok") != true or store.count() != WireCodec.MAX_ENTITIES:
 		_fail("an at-cap fold with matching leave must be accepted: %s (count %d)" % [str(applied), store.count()])
 		return false

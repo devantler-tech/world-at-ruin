@@ -24,7 +24,7 @@ func _ready() -> void:
 		return
 
 	# 1. Forward-only: every shipped skin still exists, loads, builds.
-	for skin_name in _shipped_skins():
+	for skin_name in LedgerTestSupport.names(SHIPPED):
 		if skin_name not in (registry["skins"] as Dictionary):
 			_fail("SHIPPED SKIN '%s' VANISHED from the registry (no-resets law)" % skin_name)
 			return
@@ -91,20 +91,8 @@ func _ready() -> void:
 			_fail("invalid recipe was accepted: %s" % JSON.stringify(bad))
 			return
 
-	print("TEST PASS — %d shipped skins hold, %s" % [_shipped_skins().size(), fp_a])
+	print("TEST PASS — %d shipped skins hold, %s" % [LedgerTestSupport.names(SHIPPED).size(), fp_a])
 	get_tree().quit(0)
-
-
-func _shipped_skins() -> PackedStringArray:
-	var out := PackedStringArray()
-	var f := FileAccess.open(SHIPPED, FileAccess.READ)
-	if f == null:
-		return out
-	while not f.eof_reached():
-		var line := f.get_line().strip_edges()
-		if line != "" and not line.begins_with("#"):
-			out.append(line)
-	return out
 
 
 func _fail(message: String) -> void:

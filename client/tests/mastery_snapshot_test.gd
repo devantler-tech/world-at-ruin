@@ -1,9 +1,8 @@
-extends Node
+extends PersistenceScenario
 ## A persistence listener must see only complete economic transitions. Emitting
 ## from reclaim's internal accrual would save both returned points and the still
 ## reclaimable stain, duplicating value after a process loss.
 
-var _failed := false
 var _observed: Array[Dictionary] = []
 
 
@@ -67,14 +66,3 @@ func _check_numeric_boundary() -> void:
 	_check(ledger.reclaim() == 90, "a valid reclaim at the precision boundary was refused")
 	_check(Mastery.snapshot_refusal_reason(ledger.call("snapshot")).is_empty(),
 		"ordinary death and reclaim produced an unreadable save")
-
-
-func _check(condition: bool, message: String) -> void:
-	if not condition:
-		_fail(message)
-
-
-func _fail(message: String) -> void:
-	_failed = true
-	push_error("TEST FAIL — " + message)
-	get_tree().quit(1)

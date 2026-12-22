@@ -158,7 +158,11 @@ SPELL_LYCHEE_FILTER_REGEX_EXCLUDE: (\.github/(workflows|chainguard)/.*)
 # A 404 fails after one request. Timeouts and transient connection failures share the
 # six-attempt budget in lychee.toml, with a 45-second timeout per attempt plus retry backoff.
 # Lychee checks URLs concurrently.
-SPELL_LYCHEE_ARGUMENTS: "--timeout 45"
+# Check the JSCPD funding link through the same collective's public profile.
+# Keep the remap pattern from being extracted as a link in its own right.
+SPELL_LYCHEE_ARGUMENTS: >-
+  --timeout 45
+  --remap '^https[:]/[/]opencollective[.]com/jscpd$ https://opencollective.com/jscpd.json'
 # Six 45-second attempts and 31 seconds of backoff can exhaust the default
 # 300-second limit before lychee reports its result. Allow time for host pacing.
 SPELL_LYCHEE_TIMEOUT_SECONDS: 420

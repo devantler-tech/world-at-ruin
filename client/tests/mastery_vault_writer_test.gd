@@ -1,18 +1,12 @@
-extends Node
+extends PersistenceScenario
 ## Economic state cannot use the append-only/max merge suitable for discoveries
 ## and quests: merging the old stain with reclaimed points duplicates mastery.
-
-var _failed := false
-var _save: SaveIsolation
-
 
 func _ready() -> void:
 	if not SaveVault.new().has_method("persist_mastery"):
 		_fail("the vault has no conditional complete-mastery writer")
 		return
-	_save = SaveIsolation.new("user://mastery_writer_probe.json")
-	if not _save.begin():
-		_fail("save isolation failed")
+	if not _begin("user://mastery_writer_probe.json"):
 		return
 	SaveVault.clear_refusals_for_test()
 	_check(_persist_guarded(_snapshot(1, {}), null) == OK, "absent-vault mastery seed failed")
@@ -69,12 +63,8 @@ func _ready() -> void:
 	before = FileAccess.get_sha256(SaveVault.vault_path())
 	_check(_persist(first, foreign) == ERR_FILE_UNRECOGNIZED, "future vault was not refused")
 	_check(FileAccess.get_sha256(SaveVault.vault_path()) == before, "future vault was replaced")
-	_check(_save.real_save_untouched(), "writer test touched real player state")
-	_save = null
-	if _failed:
-		return
-	print("TEST PASS — mastery replaces only its observed snapshot and preserves unrelated progression")
-	get_tree().quit(0)
+	_finish("mastery replaces only its observed snapshot and preserves unrelated progression",
+		"writer test touched real player state")
 
 
 func _check_large_quest_progress() -> void:
@@ -172,17 +162,6 @@ func _persist_guarded(snapshot: Dictionary, expected: Variant) -> int:
 
 func _json(value: Variant) -> Variant:
 	return JSON.parse_string(JSON.stringify(value))
-
-
-func _check(condition: bool, message: String) -> void:
-	if not condition:
-		_fail(message)
-
-
-func _fail(message: String) -> void:
-	_failed = true
-	push_error("TEST FAIL — " + message)
-	get_tree().quit(1)
 
 
 func _exit_tree() -> void:

@@ -138,7 +138,7 @@ func retryLinks(options []string, failures []link, budget int) ([]link, int, err
 	for attempt := 0; attempt < budget; attempt++ {
 		pending := make(map[string]bool)
 		for target, entry := range unresolved {
-			if entry.retryable() {
+			if entry.retryable(attempt) {
 				pending[target] = true
 			}
 		}
@@ -242,13 +242,20 @@ func writeLinkInput(targets []string) (string, error) {
 	return file.Name(), nil
 }
 
-func (entry link) retryable() bool {
+// The funding link as checked, after the remap in .mega-linter.yml.
+const jscpdFundingURL = "https://opencollective.com/jscpd.json"
+
+func (entry link) retryable(attempt int) bool {
 	if entry.timedOut {
 		return true
 	}
 	switch entry.Status.Code {
 	case 429, 500, 502, 503, 504:
 		return true
+	case 403:
+		// This public funding page sometimes denies the first request. Recheck
+		// the same citation once. A repeated denial still fails the scan.
+		return attempt == 0 && entry.URL == jscpdFundingURL
 	case 0:
 		cause, ok := strings.CutPrefix(entry.Status.Text, "Network error: ")
 		if !ok {
