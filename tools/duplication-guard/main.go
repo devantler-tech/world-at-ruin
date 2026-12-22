@@ -489,11 +489,14 @@ func modulePair(e entry) bool {
 	return e.Format == "go-module" && filepath.Base(e.Files[0]) == "go.mod" && filepath.Base(e.Files[1]) == "go.mod"
 }
 
-// moduleLines returns a go.mod file's lines without versions or indirect markers.
+// moduleLines returns a go.mod file's lines without versions or trailing comments.
 func moduleLines(data []byte) []string {
 	lines := strings.Split(string(data), "\n")
 	for i, line := range lines {
-		line = strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(line), "// indirect"))
+		line = strings.TrimSpace(line)
+		if at := strings.Index(line, "//"); at > 0 {
+			line = strings.TrimSpace(line[:at])
+		}
 		line = moduleVersion.ReplaceAllString(line, " VERSION")
 		lines[i] = moduleToolchain.ReplaceAllString(line, "$1 VERSION")
 	}

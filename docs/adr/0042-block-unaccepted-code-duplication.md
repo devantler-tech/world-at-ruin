@@ -77,8 +77,9 @@ cataloguing it by hash made every dependency update an unaccepted clone (#1898).
 Clones between two `go.mod` files are therefore still scanned, counted and
 reported, but judged by dependency instead of by hash. Each complete line in the
 clone must already be in both files at the base revision, ignoring its version
-and `// indirect` marker, and no more often now than there. A block copied into a
-new module, or a dependency newly added to two modules, still fails. The base
+and trailing comment, and no more often now than there. A block copied into a new
+module, or a dependency newly added to two modules, still fails. That includes an
+indirect dependency an update adds to several modules (#1938). The base
 files are compared rather than the base scan because a bump in one module splits a
 shared block and the same bump in its sibling makes it whole again. The generator
 writes no catalog entry for these pairs. Unreadable files and an unknown base fail.
