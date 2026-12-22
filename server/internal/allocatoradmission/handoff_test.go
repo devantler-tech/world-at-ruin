@@ -161,18 +161,7 @@ func handoffFixture(t *testing.T) (*handoffReadStorage, HandoffReadConfig) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	head, e = w.Register(context.Background(), head, grantA)
-	if e != nil {
-		t.Fatal(e)
-	}
-	head, e = w.Register(context.Background(), head, grantB)
-	if e != nil {
-		t.Fatal(e)
-	}
-	head, e = w.Drain(context.Background(), head)
-	if e != nil {
-		t.Fatal(e)
-	}
+	head = drainWriterFixture(t, w, head, grantA, grantB)
 	b, v, e := w.PublishHandoff(context.Background(), head)
 	if e != nil {
 		t.Fatal(e)

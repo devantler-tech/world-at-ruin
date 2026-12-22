@@ -5,7 +5,51 @@ extends RefCounted
 ## checks cannot agree with a bug by sharing the assembler under test.
 
 
-static func load_contract(scene_path: String, report_path: String) -> Dictionary:
+static func check_contract(
+	scene_path: String, report_path: String, shape_label: String,
+	weights_a: Dictionary, weights_b: Dictionary, shipped_shapes_path: String = "",
+) -> Dictionary:
+	var fixture := _load_contract(scene_path, report_path)
+	var problem: String = fixture["problem"]
+	if not problem.is_empty():
+		return fixture
+	var kit: Node = fixture["kit"]
+	var mesh: Mesh = fixture["mesh"]
+	var report: Dictionary = fixture["report"]
+	var contracted: PackedStringArray = report["shapes"].split(",")
+	problem = shape_contract_problem(mesh, contracted, shape_label)
+	if problem.is_empty() and not shipped_shapes_path.is_empty():
+		for shipped_shape in LedgerTestSupport.names(shipped_shapes_path):
+			if not contracted.has(shipped_shape):
+				problem = "SHIPPED SHAPE '%s' VANISHED from the kit (no-resets law)" % shipped_shape
+				break
+	if not problem.is_empty():
+		kit.free()
+		return {"problem": problem}
+
+	var mix := mix_contract(mesh, weights_a, weights_b)
+	kit.free()
+	return {
+		"problem": mix["problem"], "fingerprint": mix["fingerprint"],
+		"report": report, "shape_count": contracted.size(),
+	}
+
+
+static func report_result(tree: SceneTree, result: Dictionary, success_pattern: String) -> void:
+	var problem: String = result["problem"]
+	if not problem.is_empty():
+		push_error(problem)
+		print("TEST FAIL — %s" % problem)
+		tree.quit(1)
+		return
+	var report: Dictionary = result["report"]
+	print(success_pattern % [
+		report["kit_version"], report["bones"], result["shape_count"], result["fingerprint"],
+	])
+	tree.quit(0)
+
+
+static func _load_contract(scene_path: String, report_path: String) -> Dictionary:
 	var report := read_report(report_path)
 	if report.is_empty():
 		return {"problem": "cannot read %s" % report_path}

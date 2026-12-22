@@ -54,6 +54,61 @@ func stageReached(t *testing.T, s *capabilityStage) {
 	}
 }
 
+// newRecoveryControl serves bounded probe reports and staged recovery barriers.
+func newRecoveryControl(t *testing.T, stages map[string]*capabilityStage, reportLimit int64, report func(http.ResponseWriter, string, *json.Decoder), stageArrived func(string)) *httptest.Server {
+	t.Helper()
+	control := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			decoder := json.NewDecoder(io.LimitReader(r.Body, reportLimit))
+			decoder.DisallowUnknownFields()
+			report(w, r.URL.Path, decoder)
+			return
+		}
+		name := strings.TrimPrefix(r.URL.Path, "/")
+		stage := stages[name]
+		if r.Method != http.MethodGet || stage == nil {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		stage.arrival.Do(func() {
+			close(stage.entered)
+			stageArrived(name)
+		})
+		select {
+		case <-stage.release:
+			w.WriteHeader(http.StatusNoContent)
+		case <-r.Context().Done():
+		case <-time.After(10 * time.Second):
+			w.WriteHeader(http.StatusGatewayTimeout)
+		}
+	}))
+	t.Cleanup(control.Close)
+	t.Cleanup(func() {
+		for _, stage := range stages {
+			stage.allow()
+		}
+	})
+	return control
+}
+
+func decodeRecoveryReport(decoder *json.Decoder, value any) bool {
+	return decoder.Decode(value) == nil && decoder.Decode(&struct{}{}) == io.EOF
+}
+
+func queueRecoveryReport[T any](w http.ResponseWriter, decoder *json.Decoder, reports chan<- T) {
+	var value T
+	if !decodeRecoveryReport(decoder, &value) {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+	select {
+	case reports <- value:
+		w.WriteHeader(http.StatusNoContent)
+	default:
+		w.WriteHeader(http.StatusConflict)
+	}
+}
+
 func ownedControlPlane(t *testing.T) *rest.Config {
 	t.Helper()
 	file := filepath.Join(t.TempDir(), "control.json")

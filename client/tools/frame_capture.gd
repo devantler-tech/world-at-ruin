@@ -686,20 +686,6 @@ func _ready() -> void:
 			_fail("vantage '%s' is a uniform frame (luma spread %.4f) — nothing rendered" %
 				[vantage_name, spread])
 			return
-		var out := "%s/%s.png" % [dir, vantage_name]
-		var err := img.save_png(out)
-		if err != OK:
-			_fail("could not write %s (error %d)" % [out, err])
-			return
-		# Report the captured size against the size the project actually ships.
-		# A hosted runner's display often cannot realise the configured window,
-		# so frames arrive smaller than the game does — and apparent scale of
-		# fine detail (material grain especially) changes with it. Silently
-		# accepting the clamped size would let a reviewer judge a material at a
-		# resolution no player uses, so the mismatch is stated on every frame.
-		var note := _size_note(img)
-		print("CAPTURED %s -> %s (%dx%d, luma spread %.3f)%s" %
-			[vantage_name, out, img.get_width(), img.get_height(), spread, note])
 		# Which ground the camera stands on. The regions are a palette difference
 		# the haze flattens with distance, so a reviewer comparing two frames needs
 		# the frame itself to say which region it is, rather than reading it back
@@ -709,7 +695,8 @@ func _ready() -> void:
 		if world_for_region != null:
 			ground = String(world_for_region.region_name_at(
 				cam.global_position.x, cam.global_position.z))
-		_write_note(dir, vantage_name, img, note, ground)
+		if not _write_vantage_frame(dir, vantage_name, img, spread, ground):
+			return
 
 		# The frame is saved; now prove the terrain actually CONTRIBUTED to it
 		# rather than merely being present, visible, ahead and drawable — the
@@ -1346,15 +1333,8 @@ func _capture_cave(cam: Camera3D, dir: String, main: Node, world_plan: Array[Str
 			_fail("vantage '%s' is a near-uniform frame (luma spread %.4f) — black cave or a camera inside rock" %
 				[vantage_name, spread])
 			return -1
-		var out := "%s/%s.png" % [dir, vantage_name]
-		var err := img.save_png(out)
-		if err != OK:
-			_fail("could not write %s (error %d)" % [out, err])
+		if not _write_vantage_frame(dir, vantage_name, img, spread):
 			return -1
-		var cave_note := _size_note(img)
-		print("CAPTURED %s -> %s (%dx%d, luma spread %.3f)%s" %
-			[vantage_name, out, img.get_width(), img.get_height(), spread, cave_note])
-		_write_note(dir, vantage_name, img, cave_note)
 		captured += 1
 	return captured
 
@@ -1443,16 +1423,9 @@ func _capture_mouth(cam: Camera3D, dir: String, main: Node) -> int:
 		_fail("vantage '%s' is a uniform frame (luma spread %.4f) — nothing rendered" %
 			[vantage_name, spread])
 		return -1
-	var out := "%s/%s.png" % [dir, vantage_name]
-	var err := img.save_png(out)
-	if err != OK:
-		_fail("could not write %s (error %d)" % [out, err])
+	var region := String(world.region_name_at(cam.global_position.x, cam.global_position.z))
+	if not _write_vantage_frame(dir, vantage_name, img, spread, region):
 		return -1
-	var note := _size_note(img)
-	print("CAPTURED %s -> %s (%dx%d, luma spread %.3f)%s" %
-		[vantage_name, out, img.get_width(), img.get_height(), spread, note])
-	_write_note(dir, vantage_name, img, note,
-		String(world.region_name_at(cam.global_position.x, cam.global_position.z)))
 	return 1
 
 
@@ -2223,14 +2196,8 @@ func _capture_breath(dir: String, main: Node) -> void:
 ## real difference is which pose the shipping driver is asked for. A copied
 ## second capture would drift from this one the first time either is retuned.
 ##
-## Each gait has its OWN opt-in, and the flag is read when Player binds its
-## recipe body — so the caller must export the flag for the gait it wants
-## before this scene boots: `WAR_WALK_CYCLE=1` for `walk`, `WAR_RUN_CYCLE=1`
-## for `run`. Setting the wrong one is refused below rather than quietly
-## photographing a standing body. The runtime driver is then stopped with
-## Player physics, and its own `apply_phase` method poses the sequence
-## deterministically — the evidence uses the shipping implementation, not a
-## preview copy.
+## The runtime driver is stopped with Player physics. The same driver poses
+## the sequence deterministically through its exact-phase entry point.
 func _capture_gait(dir: String, main: Node, running: bool) -> void:
 	var gait := "run" if running else "walk"
 	for i in WARMUP_FRAMES:
@@ -2246,13 +2213,6 @@ func _capture_gait(dir: String, main: Node, running: bool) -> void:
 	var animator := player.get_node_or_null("WalkLocomotion")
 	if animator == null:
 		_fail("the shipped Wanderer has no WalkLocomotion driver")
-		return
-	# Each gait has its own opt-in, so the evidence must demand the flag for the
-	# gait it is photographing — checking the walk's flag while capturing the run
-	# would publish a standing body as a run sequence.
-	var gait_flag := WalkLocomotion.RUN_FLAG_ENV if running else WalkLocomotion.FLAG_ENV
-	if OS.get_environment(gait_flag) != "1":
-		_fail("%s is not opted in — refusing to advertise a disabled gait" % gait_flag)
 		return
 	var world := main.get_node_or_null("World") as WorldGen
 	if world == null:
@@ -2331,13 +2291,6 @@ func _capture_gait_transition(dir: String, main: Node) -> void:
 	if animator == null or not animator.has_method("advance_motion"):
 		_fail("the shipped Wanderer has no runtime locomotion driver")
 		return
-	for gait_flag: String in [
-		WalkLocomotion.FLAG_ENV,
-		WalkLocomotion.RUN_FLAG_ENV,
-	]:
-		if OS.get_environment(gait_flag) != "1":
-			_fail("%s is not opted in — refusing a partial gait transition" % gait_flag)
-			return
 	var world := main.get_node_or_null("World") as WorldGen
 	if world == null:
 		_fail("the shipped scene has no WorldGen for the gait-transition vantage")
@@ -2431,12 +2384,7 @@ func _capture_gait_transition(dir: String, main: Node) -> void:
 	get_tree().quit(0)
 
 
-## The `gait_drive` scenario — see the `DRIVE_*` constants for why and how.
-##
-## Needs BOTH gait opt-ins, like `gait_transition`: the plan walks, presses
-## sprint and runs, and each gait answers only to its own flag, so a drive with
-## `WAR_RUN_CYCLE` off would photograph a standing body sliding at sprint speed
-## and label it a run.
+## The `gait_drive` scenario walks, presses sprint and runs through the normal Player.
 func _capture_gait_drive(dir: String, main: Node) -> void:
 	for i in WARMUP_FRAMES:
 		await get_tree().process_frame
@@ -2452,11 +2400,6 @@ func _capture_gait_drive(dir: String, main: Node) -> void:
 	if animator == null:
 		_fail("the shipped Wanderer has no WalkLocomotion driver")
 		return
-	for gait_flag: String in [WalkLocomotion.FLAG_ENV, WalkLocomotion.RUN_FLAG_ENV]:
-		if OS.get_environment(gait_flag) != "1":
-			_fail("%s is not opted in — refusing to drive a gait the build would not pose" %
-				gait_flag)
-			return
 	var world := main.get_node_or_null("World") as WorldGen
 	if world == null:
 		_fail("the shipped scene has no WorldGen for the drive path")
@@ -3372,12 +3315,7 @@ func _capture_replication(dir: String, main: Node) -> void:
 		centroid += Vector3(float(e["x"]), float(e["y"]), float(e["z"])) / ReplicaView.MM_PER_M
 	centroid /= float(entities.size())
 
-	var cam := Camera3D.new()
-	cam.far = 400.0
-	cam.fov = 55.0
-	get_tree().root.add_child(cam)
-	cam.global_position = centroid + REPLICATION_CAM_OFFSET
-	cam.look_at(Vector3(centroid.x, centroid.y + REPLICATION_LOOK_HEIGHT_M, centroid.z), Vector3.UP)
+	var cam := _replication_camera(centroid)
 	for i in SETTLE_FRAMES:
 		# Re-assert every frame: the player's own camera can otherwise take back
 		# `current` and we would silently capture the wrong view.
@@ -3591,12 +3529,7 @@ func _capture_mob_chase(dir: String, main: Node) -> void:
 		(float(first_mob["y"]) + float(first_target["y"])) * 0.5 / ReplicaView.MM_PER_M,
 		(float(first_mob["z"]) + float(first_target["z"])) * 0.5 / ReplicaView.MM_PER_M,
 	)
-	var cam := Camera3D.new()
-	cam.far = 400.0
-	cam.fov = 55.0
-	get_tree().root.add_child(cam)
-	cam.global_position = centroid + REPLICATION_CAM_OFFSET
-	cam.look_at(Vector3(centroid.x, centroid.y + REPLICATION_LOOK_HEIGHT_M, centroid.z), Vector3.UP)
+	var cam := _replication_camera(centroid)
 
 	var previous_distance2 := -1
 	var cast_position := Vector2i()
@@ -3693,6 +3626,17 @@ func _mob_chase_entities(store: ReplicaStore, ids: Array) -> Array:
 		state["id"] = id
 		out.append(state)
 	return out
+
+
+## Frame both replay scenarios at the same offset from their own population.
+func _replication_camera(centroid: Vector3) -> Camera3D:
+	var cam := Camera3D.new()
+	cam.far = 400.0
+	cam.fov = 55.0
+	get_tree().root.add_child(cam)
+	cam.global_position = centroid + REPLICATION_CAM_OFFSET
+	cam.look_at(Vector3(centroid.x, centroid.y + REPLICATION_LOOK_HEIGHT_M, centroid.z), Vector3.UP)
+	return cam
 
 
 ## The committed population, validated as a wire snapshot before it is trusted.
@@ -3850,6 +3794,22 @@ func _designate_replica_points(cam: Camera3D, view: ReplicaView, entities: Array
 					continue
 				out.append(Vector2i(cam.unproject_position(world)))
 	return out
+
+
+## World vantages report the captured size against the shipping size because a
+## hosted display may clamp the window and change the apparent scale of detail.
+func _write_vantage_frame(
+		dir: String, frame_name: String, img: Image, spread: float, ground: String = "") -> bool:
+	var out := "%s/%s.png" % [dir, frame_name]
+	var err := img.save_png(out)
+	if err != OK:
+		_fail("could not write %s (error %d)" % [out, err])
+		return false
+	var note := _size_note(img)
+	print("CAPTURED %s -> %s (%dx%d, luma spread %.3f)%s" %
+		[frame_name, out, img.get_width(), img.get_height(), spread, note])
+	_write_note(dir, frame_name, img, note, ground)
+	return true
 
 
 ## Write one captured frame and its note, failing the capture if the file did

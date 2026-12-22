@@ -1,0 +1,38 @@
+---
+name: Validate MegaLinter on main
+"on":
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  # tools/local-lint-workflow.test.sh checks parity with the required PR job.
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    concurrency:
+      group: "lint-${{ github.repository }}-${{ github.ref }}-${{ github.workflow }}-false"
+      cancel-in-progress: true
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Lint
+        uses: oxsecurity/megalinter/flavors/go@f2fe8c1cba37091848df3e524066c8c23ef353ed # v10.2.0
+        env:
+          DEFAULT_WORKSPACE: .
+          GOTOOLCHAIN: local
+          MEGALINTER_CONFIG: ${{ github.workspace }}/.mega-linter.yml
+          VALIDATE_ALL_CODEBASE: true
+          APPLY_FIXES: none
+          APPLY_FIXES_EVENT: all
+          APPLY_FIXES_MODE: commit
+          ACTION_ACTIONLINT_ARGUMENTS: -ignore code-quality

@@ -6,7 +6,7 @@ workflow=${1:-$root/.github/workflows/issued-native-stability.yaml}
 definition=$(yq -o=json '.' "$workflow")
 # Pin the inline pre-checkout admission without maintaining a second copy of it.
 # The behavioral tests separately exercise its successful and refusing paths.
-admission=$(jq -er '.jobs.admit.steps[0].run' <<< "$definition")
+admission=$(jq -er '.jobs.admit.steps[0].run' <<<"$definition")
 identity=$(printf '%s' "$admission" | shasum -a 256)
 [[ ${identity%% *} == 7a4dc249411191784621d8f8a70f6f0e0ef7224b8a6617b2828cb4c364f08bdb ]]
 jq -e '
@@ -34,4 +34,4 @@ jq -e '
     and .steps[1] == {name:"Prove measurement and workflow refusals",run:"bash tools/issued-native-stability.test.sh\nbash tools/issued-native-stability-workflow.test.sh\n"}
     and .steps[2] == {name:"Build one existing issued-SPIRE image",id:"native-image",uses:"docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc",env:{DOCKER_BUILD_RECORD_UPLOAD:false},with:{context:".",file:"server/Dockerfile.nakama-native","build-args":"EXPERIMENTAL=true\nRUNTIME_PROFILE=issued-spire\n",load:true,tags:"world-at-ruin-issued-stability:measurement"}}
     and .steps[3] == {name:"Run ten complete fresh trials","timeout-minutes":15,env:{IMAGE_ID:"${{ steps.native-image.outputs.imageid }}",SOURCE_SHA:"${{ needs.admit.outputs.source }}",ARCHITECTURE:"${{ matrix.arch }}"},run:"bash tools/issued-native-stability.sh \"$IMAGE_ID\" \"$SOURCE_SHA\" \"$ARCHITECTURE\""})
-' <<< "$definition" >/dev/null
+' <<<"$definition" >/dev/null

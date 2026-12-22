@@ -6,9 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -167,64 +165,18 @@ func TestNativeRecoveryOwner(t *testing.T) {
 			pinsReceived := make(chan retainedHandoffPins, 1)
 			ownersReceived := make(chan allocatoradmission.RecoveryOwnerObservation, 2)
 			written := make(chan string, 2)
-			control := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if r.Method == http.MethodPost {
-					decoder := json.NewDecoder(io.LimitReader(r.Body, 64<<10))
-					decoder.DisallowUnknownFields()
-					switch r.URL.Path {
-					case "/pins":
-						var pins retainedHandoffPins
-						if decoder.Decode(&pins) != nil || decoder.Decode(&struct{}{}) != io.EOF {
-							w.WriteHeader(400)
-							return
-						}
-						select {
-						case pinsReceived <- pins:
-							w.WriteHeader(204)
-						default:
-							w.WriteHeader(409)
-						}
-					case "/owner-pins":
-						var ack allocatoradmission.RecoveryOwnerObservation
-						if decoder.Decode(&ack) != nil || decoder.Decode(&struct{}{}) != io.EOF {
-							w.WriteHeader(400)
-							return
-						}
-						select {
-						case ownersReceived <- ack:
-							w.WriteHeader(204)
-						default:
-							w.WriteHeader(409)
-						}
-					default:
-						w.WriteHeader(404)
-					}
-					return
+			control := newRecoveryControl(t, stages, 64<<10, func(w http.ResponseWriter, path string, decoder *json.Decoder) {
+				switch path {
+				case "/pins":
+					queueRecoveryReport(w, decoder, pinsReceived)
+				case "/owner-pins":
+					queueRecoveryReport(w, decoder, ownersReceived)
+				default:
+					w.WriteHeader(http.StatusNotFound)
 				}
-				name := strings.TrimPrefix(r.URL.Path, "/")
-				stage := stages[name]
-				if r.Method != http.MethodGet || stage == nil {
-					w.WriteHeader(404)
-					return
-				}
-				stage.arrival.Do(func() {
-					close(stage.entered)
-					if strings.HasSuffix(name, "-written") {
-						written <- strings.TrimSuffix(name, "-written")
-					}
-				})
-				select {
-				case <-stage.release:
-					w.WriteHeader(204)
-				case <-r.Context().Done():
-				case <-time.After(10 * time.Second):
-					w.WriteHeader(504)
-				}
-			}))
-			t.Cleanup(control.Close)
-			t.Cleanup(func() {
-				for _, stage := range stages {
-					stage.allow()
+			}, func(name string) {
+				if strings.HasSuffix(name, "-written") {
+					written <- strings.TrimSuffix(name, "-written")
 				}
 			})
 			raw, err := json.Marshal(material)

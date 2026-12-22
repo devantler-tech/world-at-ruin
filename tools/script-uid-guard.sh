@@ -21,8 +21,8 @@ git -C "${root}" ls-files -z -- 'client/*.gd' 'client/*.gd.uid' >"${work}/index"
 records="$(tr -cd '\000' <"${work}/index" | wc -c | tr -d ' ')"
 lines="$(tr '\000' '\n' <"${work}/index" | wc -l | tr -d ' ')"
 if [ "${records}" != "${lines}" ]; then
-	echo "::error::a tracked client script path contains a newline; the .uid guard cannot compare it"
-	exit 1
+  echo "::error::a tracked client script path contains a newline; the .uid guard cannot compare it"
+  exit 1
 fi
 
 tr '\000' '\n' <"${work}/index" >"${work}/paths"
@@ -31,18 +31,18 @@ grep '\.gd\.uid$' "${work}/paths" | LC_ALL=C sort >"${work}/tracked" || true
 
 scripts="$(wc -l <"${work}/expected" | tr -d ' ')"
 if [ "${scripts}" = "0" ]; then
-	echo "::error::no tracked client/*.gd found under ${root}; the .uid guard examined nothing"
-	exit 1
+  echo "::error::no tracked client/*.gd found under ${root}; the .uid guard examined nothing"
+  exit 1
 fi
 
 LC_ALL=C comm -23 "${work}/expected" "${work}/tracked" >"${work}/missing"
 missing="$(wc -l <"${work}/missing" | tr -d ' ')"
 if [ "${missing}" != "0" ]; then
-	while IFS= read -r uid; do
-		script="${uid%.uid}"
-		echo "::error file=${script}::${script} has no tracked ${uid}; run the editor import and commit the generated file"
-	done <"${work}/missing"
-	echo "SCRIPT UID GUARD FAIL: ${missing} of ${scripts} tracked client scripts have no tracked .uid"
-	exit 1
+  while IFS= read -r uid; do
+    script="${uid%.uid}"
+    echo "::error file=${script}::${script} has no tracked ${uid}; run the editor import and commit the generated file"
+  done <"${work}/missing"
+  echo "SCRIPT UID GUARD FAIL: ${missing} of ${scripts} tracked client scripts have no tracked .uid"
+  exit 1
 fi
 echo "SCRIPT UID GUARD PASS: all ${scripts} tracked client scripts have a tracked .uid"

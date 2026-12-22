@@ -11,6 +11,17 @@ static func recipe_fixture(path: String) -> Dictionary:
 	return {"problem": "", "recipe": loaded}
 
 
+static func require_recipe(path: String, fail: Callable) -> Dictionary:
+	var fixture := recipe_fixture(path)
+	if not fixture["problem"].is_empty():
+		fail.call(fixture["problem"])
+		return {}
+	var recipe: Dictionary = fixture["recipe"]
+	if recipe.is_empty():
+		fail.call("empty recipe %s" % path)
+	return recipe
+
+
 ## Builds the recipe's character for a capture tool, or names why it could not.
 static func recipe_body(path: String) -> Dictionary:
 	var fixture := recipe_fixture(path)

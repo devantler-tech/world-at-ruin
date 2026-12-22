@@ -12,6 +12,11 @@ if ! grep -Fxq "    && go -C /source/tools/gameserver-commit-trial test -mod=rea
   echo 'FAIL: native fixture test and build must share their reproducible compilation flags' >&2
   exit 1
 fi
+if ! grep -Fxq 'COPY --from=build /source/server/nakamalease/testdata/golden_lease_v4.json ./nakamalease/testdata/' \
+  "$root/server/Dockerfile.nakama-native"; then
+  echo 'FAIL: native acceptance image must include the historical lease fixture' >&2
+  exit 1
+fi
 yq -o=json '.' "$root/.github/workflows/ci.yaml" >"$scratch/base.json"
 # shellcheck disable=SC2016 # Mutation expressions, not shell interpolation.
 mutations=(

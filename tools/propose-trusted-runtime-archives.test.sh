@@ -7,8 +7,8 @@ trap 'rm -rf "$state"' EXIT
 fixture="$state/fixture"
 mkdir -p "$fixture/tools/trusted-runtime-archives" "$state/bin" "$state/out"
 cp "$root/tools/propose-trusted-runtime-archives.sh" "$fixture/tools/"
-printf 'package main\n' > "$fixture/tools/trusted-runtime-archives/main.go"
-cat > "$fixture/tools/build-trusted-regression-runtime.sh" <<'BUILD'
+printf 'package main\n' >"$fixture/tools/trusted-runtime-archives/main.go"
+cat >"$fixture/tools/build-trusted-regression-runtime.sh" <<'BUILD'
 #!/usr/bin/env bash
 set -euo pipefail
 [ "$WAR_TRUSTED_RUNTIME_INVENTORY" = 1 ]
@@ -20,7 +20,7 @@ printf 'TRUSTED_RUNTIME_ARCHIVE_PROPOSAL evidence-only=true\n' >&2
 printf 'TRUSTED_RUNTIME_INVENTORY {"schema":1,"evidence":"proposal"}\n' >&2
 [ "${PROPOSAL_FAILURE:-}" != duplicate ] || printf 'TRUSTED_RUNTIME_INVENTORY {}\n' >&2
 BUILD
-cat > "$state/bin/go" <<'GO'
+cat >"$state/bin/go" <<'GO'
 #!/usr/bin/env bash
 set -euo pipefail
 printf '%s\n' "$*" >> "$PROPOSAL_TRACE"
@@ -28,7 +28,7 @@ printf '%s\n' "$*" >> "$PROPOSAL_TRACE"
 [ -s "$4" ] && [ "$5" = "$PROPOSAL_ROOT" ]
 printf '{"schema":1,"archives":[]}\n'
 GO
-cat > "$state/bin/docker" <<'DOCKER'
+cat >"$state/bin/docker" <<'DOCKER'
 #!/usr/bin/env bash
 set -euo pipefail
 printf 'docker %s\n' "$*" >> "$PROPOSAL_TRACE"
@@ -39,7 +39,7 @@ chmod +x "$fixture/tools/build-trusted-regression-runtime.sh" "$state/bin/go" "$
 proposal_root="$(cd "$fixture" && pwd -P)"
 proposal_image="$(printf 'sha256:%064d' 1)"
 export PATH="$state/bin:$PATH" PROPOSAL_TRACE="$state/trace" PROPOSAL_ROOT="$proposal_root" PROPOSAL_IMAGE="$proposal_image"
-if ! bash "$fixture/tools/propose-trusted-runtime-archives.sh" "$state/out/proposal" > "$state/stdout" 2> "$state/stderr"; then
+if ! bash "$fixture/tools/propose-trusted-runtime-archives.sh" "$state/out/proposal" >"$state/stdout" 2>"$state/stderr"; then
   cat "$state/stderr" >&2
   exit 1
 fi
@@ -52,30 +52,33 @@ grep -qx '{"schema":1,"archives":\[\]}' "$state/out/proposal/trusted-runtime-arc
 grep -qx "docker image rm $proposal_image" "$state/trace"
 
 for failure in build duplicate; do
-  : > "$state/trace"
+  : >"$state/trace"
   destination="$state/out/$failure"
-  if PROPOSAL_FAILURE="$failure" bash "$fixture/tools/propose-trusted-runtime-archives.sh" "$destination" > "$state/stdout" 2> "$state/stderr"; then
-    echo "accepted $failure proposal evidence" >&2; exit 1
+  if PROPOSAL_FAILURE="$failure" bash "$fixture/tools/propose-trusted-runtime-archives.sh" "$destination" >"$state/stdout" 2>"$state/stderr"; then
+    echo "accepted $failure proposal evidence" >&2
+    exit 1
   fi
   [ ! -e "$destination" ]
   case "$failure" in
-    build) ! grep -q '^docker ' "$state/trace";;
-    duplicate) grep -qx "docker image rm $proposal_image" "$state/trace";;
+  build) ! grep -q '^docker ' "$state/trace" ;;
+  duplicate) grep -qx "docker image rm $proposal_image" "$state/trace" ;;
   esac
 done
-: > "$state/trace"
-if PROPOSAL_FAILURE=cleanup bash "$fixture/tools/propose-trusted-runtime-archives.sh" "$state/out/cleanup" > "$state/stdout" 2> "$state/stderr"; then
-  echo 'ignored proposal image cleanup failure' >&2; exit 1
+: >"$state/trace"
+if PROPOSAL_FAILURE=cleanup bash "$fixture/tools/propose-trusted-runtime-archives.sh" "$state/out/cleanup" >"$state/stdout" 2>"$state/stderr"; then
+  echo 'ignored proposal image cleanup failure' >&2
+  exit 1
 fi
 [ -d "$state/out/cleanup" ]
 grep -qx "docker image rm $proposal_image" "$state/trace"
-: > "$state/trace"
+: >"$state/trace"
 if bash "$fixture/tools/propose-trusted-runtime-archives.sh" "$state/out/proposal" >/dev/null 2>&1; then
-  echo 'overwrote existing proposal evidence' >&2; exit 1
+  echo 'overwrote existing proposal evidence' >&2
+  exit 1
 fi
 [ ! -s "$state/trace" ]
 
-yq -o=json '.' "$root/.github/workflows/propose-trusted-runtime-archives.yaml" > "$state/workflow.json"
+yq -o=json '.' "$root/.github/workflows/propose-trusted-runtime-archives.yaml" >"$state/workflow.json"
 if ! jq -e '
   keys == ["env","jobs","name","on","permissions"]
   and .name == "Propose trusted runtime archives"

@@ -8,9 +8,15 @@ shift
 # preserving the enclosing process group; otherwise nested INT controls hang.
 signal_env=""
 for candidate in env gnuenv genv; do
-  if version="$("$candidate" --version 2>/dev/null)" && [[ $version == *'GNU coreutils'* ]]; then signal_env="$candidate"; break; fi
+  if version="$("$candidate" --version 2>/dev/null)" && [[ $version == *'GNU coreutils'* ]]; then
+    signal_env="$candidate"
+    break
+  fi
 done
-if [ -z "$signal_env" ]; then echo '::error::phase child requires GNU coreutils env for normal signals' >&2; exit 2; fi
+if [ -z "$signal_env" ]; then
+  echo '::error::phase child requires GNU coreutils env for normal signals' >&2
+  exit 2
+fi
 cancelled=false
 # shellcheck disable=SC2329 # The signal trap invokes this during the launch/wait lifecycle.
 # Latch a launch-window signal until the direct child's handle is captured.
@@ -28,5 +34,5 @@ trap '' INT TERM
 if [ "$cancelled" = true ]; then kill -TERM "$child" 2>/dev/null || true; fi
 status=0
 wait "$child" || status=$?
-printf '%s\n' "$status" > "$record"
+printf '%s\n' "$status" >"$record"
 exit "$status"

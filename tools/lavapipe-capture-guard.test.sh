@@ -12,15 +12,15 @@ trap 'rm -rf "$SCRATCH_DIR"' EXIT
 failures=0
 
 t_fail() {
-	printf 'lavapipe capture guard test: FAIL — %s\n' "$1" >&2
-	failures=$((failures + 1))
+  printf 'lavapipe capture guard test: FAIL — %s\n' "$1" >&2
+  failures=$((failures + 1))
 }
 
 make_valid_fixture() {
-	local name="$1"
-	local fixture="$SCRATCH_DIR/$name"
-	mkdir -p "$fixture/shots"
-	cat >"$fixture/capture.log" <<'EOF'
+  local name="$1"
+  local fixture="$SCRATCH_DIR/$name"
+  mkdir -p "$fixture/shots"
+  cat >"$fixture/capture.log" <<'EOF'
 Godot Engine v4.7.2.stable.official
 Vulkan 1.4.318 - Forward+ - Using Device #0: Unknown - llvmpipe (LLVM 20.1.2, 256 bits)
 VOLUMETRICS on — R32_Uint atomic storage image supported
@@ -28,24 +28,24 @@ HOLLOW FOG on — 3 ash pools with whole-pool density swell
 BOOT_OK vdev
 CAPTURE PASS — 5 vantages written
 EOF
-	printf 'not-a-real-png-but-nonempty' >"$fixture/shots/world.png"
-	printf '%s' "$fixture"
+  printf 'not-a-real-png-but-nonempty' >"$fixture/shots/world.png"
+  printf '%s' "$fixture"
 }
 
 expect_pass() {
-	local label="$1" fixture="$2"
-	if ! "$GUARD" "$fixture/capture.log" "$fixture/shots" >"$fixture/stdout" 2>"$fixture/stderr"; then
-		t_fail "$label was refused: $(cat "$fixture/stderr")"
-	fi
+  local label="$1" fixture="$2"
+  if ! "$GUARD" "$fixture/capture.log" "$fixture/shots" >"$fixture/stdout" 2>"$fixture/stderr"; then
+    t_fail "$label was refused: $(cat "$fixture/stderr")"
+  fi
 }
 
 expect_refusal() {
-	local label="$1" fixture="$2"
-	if "$GUARD" "$fixture/capture.log" "$fixture/shots" >"$fixture/stdout" 2>"$fixture/stderr"; then
-		t_fail "$label was accepted — the lane would publish evidence it did not produce"
-	elif [ ! -s "$fixture/stderr" ]; then
-		t_fail "$label was refused without a diagnostic"
-	fi
+  local label="$1" fixture="$2"
+  if "$GUARD" "$fixture/capture.log" "$fixture/shots" >"$fixture/stdout" 2>"$fixture/stderr"; then
+    t_fail "$label was accepted — the lane would publish evidence it did not produce"
+  elif [ ! -s "$fixture/stderr" ]; then
+    t_fail "$label was refused without a diagnostic"
+  fi
 }
 
 valid="$(make_valid_fixture valid)"
@@ -96,8 +96,8 @@ rm "$no_frames/shots/world.png"
 expect_refusal "a capture with no non-empty PNG" "$no_frames"
 
 if [ "$failures" -ne 0 ]; then
-	printf 'lavapipe capture guard test: %d failure(s)\n' "$failures" >&2
-	exit 1
+  printf 'lavapipe capture guard test: %d failure(s)\n' "$failures" >&2
+  exit 1
 fi
 
 printf 'lavapipe capture guard test: OK\n'

@@ -16,8 +16,14 @@ find_gnu_provider() {
   done
   return 1
 }
-REAL_GNU_TIMEOUT="$(find_gnu_provider gtimeout gnutimeout timeout)" || { echo 'GNU-provider control: no qualified timeout' >&2; exit 1; }
-REAL_GNU_ENV="$(find_gnu_provider genv gnuenv env)" || { echo 'GNU-provider control: no qualified env' >&2; exit 1; }
+REAL_GNU_TIMEOUT="$(find_gnu_provider gtimeout gnutimeout timeout)" || {
+  echo 'GNU-provider control: no qualified timeout' >&2
+  exit 1
+}
+REAL_GNU_ENV="$(find_gnu_provider genv gnuenv env)" || {
+  echo 'GNU-provider control: no qualified env' >&2
+  exit 1
+}
 export REAL_GNU_TIMEOUT REAL_GNU_ENV
 mkdir "$scratch/bin" "$scratch/records"
 export GNU_PROVIDER_TRACE="$scratch/trace"
@@ -48,7 +54,11 @@ cp "$scratch/gnu-timeout" "$scratch/bin/gnutimeout"
 cp "$scratch/gnu-env" "$scratch/bin/gnuenv"
 status=0
 PATH="$scratch/bin:$PATH" bash "$root/tools/trusted-regression-phase.sh" 'ordinary client step' bash -c 'exit 37' >"$scratch/log" 2>&1 || status=$?
-if [ "$status" != 37 ]; then cat "$scratch/log" >&2; echo 'GNU-provider control: qualified Ubuntu tools did not preserve the child status' >&2; exit 1; fi
+if [ "$status" != 37 ]; then
+  cat "$scratch/log" >&2
+  echo 'GNU-provider control: qualified Ubuntu tools did not preserve the child status' >&2
+  exit 1
+fi
 grep 'timeout --kill-after=' "$GNU_PROVIDER_TRACE" >/dev/null
 grep 'env --default-signal=INT,TERM' "$GNU_PROVIDER_TRACE" >/dev/null
 # The same qualified timeout owns cleanup; no Docker daemon is contacted.

@@ -4,12 +4,7 @@ extends "res://tools/plate_crossing_sweep.gd"
 
 
 func _ready() -> void:
-	OS.set_environment("WAR_GROUND_PLATES", "1")
-	_world = WorldGen.new()
-	add_child(_world)
-	OS.unset_environment("WAR_GROUND_PLATES")
-	for _i in 3:
-		await get_tree().physics_frame
+	await _prepare_crossing_world()
 	var cases := _cases()
 	var crossed := 0
 	for target in [Vector2(51.09569, -73.95025), Vector2(48.04568, -67.80566), Vector2(2.851202, -76.22473)]:
@@ -40,14 +35,7 @@ func _ready() -> void:
 
 
 func _cross_lip(c: Dictionary, path: Array[Vector2], angle: float, sprint: bool) -> bool:
-	var player := Player.new()
-	add_child(player)
-	player.ground_height_provider = _world.walkable_height_at
-	player.enable_step(_world.ground_plates_step_height())
-	player.global_position = Vector3(path[0].x, _world.walkable_height_at(path[0].x, path[0].y) + 0.02, path[0].y)
-	player.face_toward(Vector3(path[1].x, player.global_position.y, path[1].y))
-	for _i in 6:
-		await get_tree().physics_frame
+	var player := await _crossing_player(path[0], path[1], _world.ground_plates_step_height())
 	Input.action_press("move_forward")
 	if sprint:
 		Input.action_press("sprint")
