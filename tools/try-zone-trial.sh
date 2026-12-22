@@ -11,20 +11,30 @@ usage() {
   printf '%s\n' 'Usage: try-zone-trial.sh --client <released executable> --tls-server-name <certificate DNS name> [--context <context>] [--port <1024..65535>]'
 }
 # Print the supplied sanitized operator message to stderr and exit with status 1.
-die() { printf 'Private zone trial: %s\n' "$1" >&2; exit 1; }
+die() {
+  printf 'Private zone trial: %s\n' "$1" >&2
+  exit 1
+}
 while [ "$#" -gt 0 ]; do
   case "$1" in
-    --client|--tls-server-name|--context|--port)
-      [ "$#" -ge 2 ] || die 'a named option is missing its value'
-      case "$1" in
-        --client) client_path="$2" ;;
-        --tls-server-name) server_name="$2" ;;
-        --context) trial_context="$2" ;;
-        --port) trial_port="$2" ;;
-      esac
-      shift 2 ;;
-    --help|-h) usage; exit 0 ;;
-    *) usage >&2; die 'unknown option' ;;
+  --client | --tls-server-name | --context | --port)
+    [ "$#" -ge 2 ] || die 'a named option is missing its value'
+    case "$1" in
+    --client) client_path="$2" ;;
+    --tls-server-name) server_name="$2" ;;
+    --context) trial_context="$2" ;;
+    --port) trial_port="$2" ;;
+    esac
+    shift 2
+    ;;
+  --help | -h)
+    usage
+    exit 0
+    ;;
+  *)
+    usage >&2
+    die 'unknown option'
+    ;;
   esac
 done
 [ -f "${client_path}" ] && [ -x "${client_path}" ] || die 'supply an executable from the released client app'

@@ -19,7 +19,7 @@ cp "$root/.github/containers/trusted-runtime-archives.lock.json" "$fixture/.gith
 cp "$root/tools/trusted-runtime-bases/main.go" "$fixture/tools/trusted-runtime-bases/main.go"
 cp "$root/.github/containers/"trusted-runtime-bases.*.json "$fixture/.github/containers/"
 cp "$root/.github/containers/trusted-regressions.Dockerfile" "$fixture/.github/containers/"
-cat > "$state/bin/docker" <<'DOCKER'
+cat >"$state/bin/docker" <<'DOCKER'
 #!/usr/bin/env bash
 set -euo pipefail
 printf '%s\n' "$*" >> "$TRACE"
@@ -32,28 +32,30 @@ case "$1 $2" in
   *) exit 91;;
 esac
 DOCKER
-printf '#!/bin/sh\nexit 0\n' > "$state/bin/godot"
+printf '#!/bin/sh\nexit 0\n' >"$state/bin/godot"
 chmod +x "$state/bin/docker" "$state/bin/godot"
 export PATH="$state/bin:$PATH" TRACE="$state/trace" EXPECTED_RUNTIME_MODE=0 EXPECTED_ARCHIVE_POLICY=locked
-bash "$fixture/tools/build-trusted-regression-runtime.sh" > "$state/out" 2> "$state/report"
+bash "$fixture/tools/build-trusted-regression-runtime.sh" >"$state/out" 2>"$state/report"
 grep -qx 'sha256:0000000000000000000000000000000000000000000000000000000000000001' "$state/out"
-test "$(wc -l < "$TRACE" | tr -d ' ')" = 2
+test "$(wc -l <"$TRACE" | tr -d ' ')" = 2
 test "$(grep -c '^TRUSTED_RUNTIME_BASE .* linux/amd64 manifest=sha256:' "$state/report")" = 2
 for refusal in missing-lock partial-lock altered-index stale-dockerfile; do
   cp "$root/.github/containers/trusted-runtime-bases.lock.json" "$fixture/.github/containers/"
   cp "$root/.github/containers/trusted-regressions.Dockerfile" "$fixture/.github/containers/"
   lock="$fixture/.github/containers/trusted-runtime-bases.lock.json"
   case "$refusal" in
-    missing-lock) rm "$lock";;
-    partial-lock) printf '{"schema":1,"proofs":[' > "$lock";;
-    altered-index)
-      jq '.proofs[0].index="e30="' "$lock" > "$state/changed"
-      mv "$state/changed" "$lock";;
-    stale-dockerfile) printf '\nFROM ubuntu:24.04\n' >> "$fixture/.github/containers/trusted-regressions.Dockerfile";;
+  missing-lock) rm "$lock" ;;
+  partial-lock) printf '{"schema":1,"proofs":[' >"$lock" ;;
+  altered-index)
+    jq '.proofs[0].index="e30="' "$lock" >"$state/changed"
+    mv "$state/changed" "$lock"
+    ;;
+  stale-dockerfile) printf '\nFROM ubuntu:24.04\n' >>"$fixture/.github/containers/trusted-regressions.Dockerfile" ;;
   esac
-  : > "$TRACE"
-  if bash "$fixture/tools/build-trusted-regression-runtime.sh" > "$state/out" 2> "$state/report"; then
-    echo "accepted $refusal before Docker" >&2; exit 1
+  : >"$TRACE"
+  if bash "$fixture/tools/build-trusted-regression-runtime.sh" >"$state/out" 2>"$state/report"; then
+    echo "accepted $refusal before Docker" >&2
+    exit 1
   fi
   test ! -s "$TRACE"
   test ! -s "$state/out"
@@ -65,15 +67,17 @@ for refusal in missing-archive-lock partial-archive-lock changed-package-binding
   cp "$root/.github/containers/trusted-runtime-archives.lock.json" "$fixture/.github/containers/"
   lock="$fixture/.github/containers/trusted-runtime-archives.lock.json"
   case "$refusal" in
-    missing-archive-lock) rm "$lock";;
-    partial-archive-lock) printf '{"schema":1,"archives":[' > "$lock";;
-    changed-package-binding)
-      jq '.package_lock_sha256="'"$(printf '%064d' 9)"'"' "$lock" > "$state/changed"
-      mv "$state/changed" "$lock";;
+  missing-archive-lock) rm "$lock" ;;
+  partial-archive-lock) printf '{"schema":1,"archives":[' >"$lock" ;;
+  changed-package-binding)
+    jq '.package_lock_sha256="'"$(printf '%064d' 9)"'"' "$lock" >"$state/changed"
+    mv "$state/changed" "$lock"
+    ;;
   esac
-  : > "$TRACE"
-  if bash "$fixture/tools/build-trusted-regression-runtime.sh" > "$state/out" 2> "$state/report"; then
-    echo "accepted $refusal before Docker" >&2; exit 1
+  : >"$TRACE"
+  if bash "$fixture/tools/build-trusted-regression-runtime.sh" >"$state/out" 2>"$state/report"; then
+    echo "accepted $refusal before Docker" >&2
+    exit 1
   fi
   test ! -s "$TRACE"
   test ! -s "$state/out"
@@ -83,10 +87,10 @@ done
 # package locks remain validated before Docker, and the disposable proposal gets no old
 # expectation bytes that could be mistaken for authority.
 cp "$root/.github/containers/trusted-runtime-archives.lock.json" "$fixture/.github/containers/"
-jq '.package_lock_sha256="'"$(printf '%064d' 9)"'"' "$fixture/.github/containers/trusted-runtime-archives.lock.json" > "$state/changed"
+jq '.package_lock_sha256="'"$(printf '%064d' 9)"'"' "$fixture/.github/containers/trusted-runtime-archives.lock.json" >"$state/changed"
 mv "$state/changed" "$fixture/.github/containers/trusted-runtime-archives.lock.json"
 mkdir "$state/proposal-context"
-: > "$TRACE"
+: >"$TRACE"
 export EXPECTED_RUNTIME_MODE=1 EXPECTED_ARCHIVE_POLICY=proposal
 bash "$fixture/tools/build-locked-trusted-runtime.sh" "$fixture" "$state/proposal-context" 1 proposal-image proposal
 grep -q -- '--build-arg WAR_RUNTIME_INVENTORY=1' "$TRACE"

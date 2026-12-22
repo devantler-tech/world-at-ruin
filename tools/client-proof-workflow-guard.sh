@@ -22,7 +22,7 @@ if ! yq -o=json '.' "$workflow" | jq -e '
       and .run == ("bash tools/client-proof-completion.sh " + $kind) and (has("if") | not));
   def result($job):
     "${{ needs." + $job + ".result"
-    + (if (["client-ordinary","client-sandbox","client-scene-shards","client-scene-proof","owned-child-native"] | index($job)) != null
+    + (if (["client-ordinary","client-sandbox","client-scene-shards","client-scene-proof","lint","owned-child-native"] | index($job)) != null
       then " == '\''success'\'' && '\''success'\'' || '\''failure'\''" else "" end) + " }}";
   ["retired-repo-links","client-ordinary","client-sandbox","client-scene-shards","client-scene-proof","client-export-macos",
     "license-guard","lint","duplication-gate","gdscript-lint","go-vulnerability-scan",
@@ -52,7 +52,7 @@ if ! yq -o=json '.' "$workflow" | jq -e '
   and (.jobs["ci-required-checks"] |
     keys == ["if","name","needs","permissions","runs-on","steps","timeout-minutes"]
     and .permissions == {contents:"read",actions:"read"}
-    and .name == "CI - Required Checks" and ."runs-on" == "ubuntu-latest" and ."timeout-minutes" == 5
+    and .name == "CI - Required Checks" and ."runs-on" == "ubuntu-24.04-arm" and ."timeout-minutes" == 5
     and .if == "${{ always() }}" and .needs == $required
     and (.steps | length) == 5
     and (.steps[0] | keys == ["uses","with"] and checkout)

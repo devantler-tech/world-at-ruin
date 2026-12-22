@@ -113,7 +113,9 @@ lock authorizes the cold build. Run
 and `bash tools/trusted-runtime-transaction.test.sh`. See
 [the inventory procedure](../../docs/ci/trusted-runtime-inventory.md).
 
-The required duplication gate uses the same jscpd 5.0.16 settings as MegaLinter.
+The required duplication gate uses jscpd 5.4.2, matching MegaLinter 10.2.0.
+Its tracked source inventory includes conventional filenames, such as
+`go.mod` and `Dockerfile`, and the scanner's known extensions.
 Run `bash tools/duplication-guard.test.sh` after installing its locked scanner
 with `npm ci --prefix tools/duplication --ignore-scripts --no-audit --no-fund`.
 `bash tools/duplication-guard.sh` checks the real tree and open cleanup owner.
@@ -173,6 +175,10 @@ the permanent blocking policy.
   Keep that guard in the independent ordinary worker, inheriting its owned-step shell;
   skipping or masking lint must not skip the guard that refuses it.
   World-specific tests, policy, selectors and controller behavior remain in this repository.
+  The required JSON check runs Prettier on editable JSON and checks the exact released bytes
+  of the legacy server fixtures in `tools/retained-json.sha256`. Server CI independently checks
+  those fixtures against the protected base and runs their registered readers. New fixtures
+  use the regular formatting rules.
 
 ## CI, CD and releases
 
@@ -187,11 +193,12 @@ the permanent blocking policy.
     with exponential backoff while retaining Godot-specific request pacing. A fatal MegaLinter
     pre-command tests and builds `tools/lychee-retry/main.go` as its executable adapter, then
     runs the real HTTP controls against that adapter, its own lychee binary and the production
-    config. Native 0.24.2 does not retry rejected 503/504 responses. The adapter uses native
-    extraction, refuses extraction warnings, deduplicates citations and owns one bounded budget
-    across request timeouts and HTTP 429/503/504, with no nested native retries. Temporary
-    failures recover, persistent failures exhaust six attempts, and healthy pages and 404s
-    receive one request. It rejects malformed,
+    config. The adapter uses native extraction, refuses extraction warnings, and deduplicates
+    citations. Request timeouts, resets, Lychee connection failures and responses with HTTP
+    429, 500, 502, 503 or 504 share the same bounded budget. An initial HTTP 403 from the jscpd
+    funding page gets one retry of the original URL. A repeated denial remains blocking.
+    Other persistent retryable failures exhaust six attempts. Healthy pages and 404s receive
+    one request. The adapter rejects malformed,
     incomplete or inconsistent reports. Local validation: run the two Go tests named in
     `.mega-linter.yml`, build the adapter, and set `LYCHEE_VALIDATOR` to that binary for the HTTP
     tests. Go and lychee are required; requests use a local fixture. Never accept an error status
@@ -200,6 +207,9 @@ the permanent blocking policy.
     remaps are refused until supported without replaying them.
   - `ci.yaml` (`pull_request` + `merge_group`) lints, tests and analyses. It is the gate on a
     change. Its required aggregate includes a reachable-vulnerability scan for both Go modules.
+    A new PR run cancels the previous initial CI run for that PR. Manual re-runs and
+    merge-group runs use their own run IDs, so they cannot cancel a different run.
+    `tools/local-lint-workflow.test.sh` verifies the concurrency and lint routing.
     Complete candidate sandbox and ordinary client proofs run in independent jobs with separate
     checkouts and private save seams. `CI - Required Checks` validates their evidence and then
     aggregates every required dependency within one five-minute job. Both workers must succeed

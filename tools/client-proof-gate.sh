@@ -21,10 +21,10 @@ if [[ ! ${EXPECTED_RUN:-} =~ ^[1-9][0-9]{0,19}$ ||
   exit 1
 fi
 case "${EVENT_NAME:-}:${CLOTH_SELECTED:-}:${CLOTH_RESULT:-}" in
-  pull_request:true:success | pull_request:false:skipped | merge_group:true:success | merge_group:false:skipped | merge_group::skipped) ;;
-  *)
-    echo '::error::selected cloth evidence lacks successful completion' >&2
-    exit 1
-    ;;
+pull_request:true:success | pull_request:false:skipped | merge_group:true:success | merge_group:false:skipped | merge_group::skipped) ;;
+*)
+  echo '::error::selected cloth evidence lacks successful completion' >&2
+  exit 1
+  ;;
 esac
 echo "CLIENT PROOFS PASS: all three complete at $EXPECTED_SHA"

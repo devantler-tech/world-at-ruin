@@ -1,8 +1,14 @@
 class_name PersistenceTestSupport
 extends RefCounted
-## Test-only raw-file and private-stage observations. Suites own their failure
-## handling, refusal resets and environment restoration; no production sweep is
+## Test-only raw-file and private-stage observations. Suites own their cleanup,
+## refusal resets and environment restoration; no production sweep is
 ## used as the oracle for whether a stage survived or a refused write changed bytes.
+
+
+static func fail(tree: SceneTree, message: String) -> void:
+	push_error(message)
+	print("TEST FAIL — %s" % message)
+	tree.quit(1)
 
 
 static func read_text(path: String, check_exists: bool = true) -> String:
@@ -30,6 +36,22 @@ static func remove_file(path: String) -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 
+static func remove_probe(path: String, stage_suffix: String) -> void:
+	FileLock.remove_dir(FileLock.path_for(path))
+	remove_file(path)
+	remove_file(path + ".tmp")
+	remove_staging_files(path, stage_suffix)
+
+
+static func editable_wanderer_recipe() -> Variant:
+	var recipe = CharacterFactory.load_recipe("res://recipes/wanderer.json")
+	if recipe is not Dictionary:
+		return null
+	var copy: Dictionary = (recipe as Dictionary).duplicate(true)
+	copy.erase("comment")
+	return copy
+
+
 static func staging_names(path: String, suffix: String) -> Array[String]:
 	var found: Array[String] = []
 	var prefix := path.get_file() + suffix
@@ -44,6 +66,11 @@ static func staging_paths(path: String, suffix: String) -> Array[String]:
 	for entry in staging_names(path, suffix):
 		found.append(path.get_base_dir().path_join(entry))
 	return found
+
+
+static func remove_staging_files(path: String, suffix: String) -> void:
+	for stage: String in staging_paths(path, suffix):
+		remove_file(stage)
 
 
 static func remove_lock_copies(lock: String, suffixes: Array[String]) -> void:

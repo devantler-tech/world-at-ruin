@@ -17,8 +17,8 @@ mkdir -p "${bin_dir}" "${fixture_root}/client/tests"
 # Linux CI. The runner must supervise Godot itself rather than accidentally
 # succeeding because the host happens to carry coreutils.
 for utility in awk dirname grep mkfifo mktemp ps rm sed sleep tail tee; do
-	utility_path="$(command -v "${utility}")"
-	ln -s "${utility_path}" "${bin_dir}/${utility}"
+  utility_path="$(command -v "${utility}")"
+  ln -s "${utility_path}" "${bin_dir}/${utility}"
 done
 
 cat >"${bin_dir}/godot" <<'GODOT'
@@ -83,8 +83,8 @@ case_output=""
 
 # Record one failed behavioral assertion without hiding later independent cases.
 fail() {
-	printf 'run-client-test regression: FAIL — %s\n' "$1" >&2
-	failures=$((failures + 1))
+  printf 'run-client-test regression: FAIL — %s\n' "$1" >&2
+  failures=$((failures + 1))
 }
 
 # The timeout marker is the verdict hand-off from the watchdog to the waiter.
@@ -94,65 +94,65 @@ marker_line="$(grep -n ": >\"\${timeout_marker}\"" "${runner}")"
 marker_line="${marker_line%%:*}"
 term_line=""
 while IFS=: read -r candidate _; do
-	if [ "${candidate}" -gt "${marker_line:-0}" ]; then
-		term_line="${candidate}"
-		break
-	fi
+  if [ "${candidate}" -gt "${marker_line:-0}" ]; then
+    term_line="${candidate}"
+    break
+  fi
 done < <(grep -n "kill -TERM -- \"-\${test_pid}\"" "${runner}")
 if [ -z "${marker_line}" ] || [ -z "${term_line}" ]; then
-	fail "the timeout verdict publication or TERM signal is missing"
+  fail "the timeout verdict publication or TERM signal is missing"
 elif [ "${marker_line}" -ge "${term_line}" ]; then
-	fail "the timeout verdict is not published before TERM can wake the waiter"
+  fail "the timeout verdict is not published before TERM can wake the waiter"
 fi
 
 # Execute the real runner against one fixture mode and capture its status and output.
 run_case() {
-	local label="$1"
-	local mode="$2"
-	local timeout_seconds="$3"
-	local output="${tmp_dir}/${label}.log"
+  local label="$1"
+  local mode="$2"
+  local timeout_seconds="$3"
+  local output="${tmp_dir}/${label}.log"
 
-	if (
-		cd "${fixture_root}"
-		PATH="${bin_dir}" \
-			FAKE_GODOT_MODE="${mode}" \
-			RUN_CLIENT_TEST_TIMEOUT_SECONDS="${timeout_seconds}" \
-			/bin/bash "${runner}" ability_registry_test
-	) >"${output}" 2>&1; then
-		case_status=0
-	else
-		case_status=$?
-	fi
-	case_output="$(<"${output}")"
+  if (
+    cd "${fixture_root}"
+    PATH="${bin_dir}" \
+      FAKE_GODOT_MODE="${mode}" \
+      RUN_CLIENT_TEST_TIMEOUT_SECONDS="${timeout_seconds}" \
+      /bin/bash "${runner}" ability_registry_test
+  ) >"${output}" 2>&1; then
+    case_status=0
+  else
+    case_status=$?
+  fi
+  case_output="$(<"${output}")"
 }
 
 run_case success success 2
 if [ "${case_status}" -ne 0 ]; then
-	fail "a passing scene could not run without GNU timeout: ${case_output}"
+  fail "a passing scene could not run without GNU timeout: ${case_output}"
 elif [[ "${case_output}" == *"failed or timed out"* ]]; then
-	fail "the no-coreutils path was misreported as a test verdict"
+  fail "the no-coreutils path was misreported as a test verdict"
 fi
 
 run_case failure fail 2
 if [ "${case_status}" -eq 0 ]; then
-	fail "a genuine Godot failure was accepted"
+  fail "a genuine Godot failure was accepted"
 elif [[ "${case_output}" != *"failed (exit 7)"* ]]; then
-	fail "a genuine failure did not preserve its exit status: ${case_output}"
+  fail "a genuine failure did not preserve its exit status: ${case_output}"
 elif [[ "${case_output}" == *"could not execute"* ]]; then
-	fail "a genuine test failure was misreported as an infrastructure failure"
+  fail "a genuine test failure was misreported as an infrastructure failure"
 fi
 
 for mode in script-error script-error-after-pass; do
-	run_case "${mode}" "${mode}" 2
-	if [ "${case_status}" -eq 0 ]; then
-		fail "${mode} was hidden by a zero exit and PASS marker"
-	elif [[ "${case_output}" != *"reported SCRIPT ERROR"* ]]; then
-		fail "${mode} did not name its engine failure: ${case_output}"
-	fi
+  run_case "${mode}" "${mode}" 2
+  if [ "${case_status}" -eq 0 ]; then
+    fail "${mode} was hidden by a zero exit and PASS marker"
+  elif [[ "${case_output}" != *"reported SCRIPT ERROR"* ]]; then
+    fail "${mode} did not name its engine failure: ${case_output}"
+  fi
 done
 run_case warning warning 2
 if [ "${case_status}" -ne 0 ]; then
-	fail "an expected warning was confused with a script exception: ${case_output}"
+  fail "an expected warning was confused with a script exception: ${case_output}"
 fi
 
 # A failure excerpt remains data after the contained process restores commands.
@@ -175,40 +175,40 @@ fi
 
 run_case timeout hang 1
 if [ "${case_status}" -eq 0 ]; then
-	fail "a hung Godot process was accepted"
+  fail "a hung Godot process was accepted"
 elif [[ "${case_output}" != *"timed out (1s)"* ]]; then
-	fail "the portable watchdog did not report its timeout distinctly: ${case_output}"
+  fail "the portable watchdog did not report its timeout distinctly: ${case_output}"
 elif [[ "${case_output}" == *"failed (exit"* ]]; then
-	fail "a timeout was misreported as an ordinary process failure"
+  fail "a timeout was misreported as an ordinary process failure"
 fi
 
 run_case timeout-term-pass term-pass 1
 if [ "${case_status}" -eq 0 ]; then
-	fail "a scene that printed PASS while handling the timeout signal was accepted"
+  fail "a scene that printed PASS while handling the timeout signal was accepted"
 elif [[ "${case_output}" != *"timed out (1s)"* ]]; then
-	fail "the timeout verdict was not published before signalling Godot: ${case_output}"
+  fail "the timeout verdict was not published before signalling Godot: ${case_output}"
 elif [[ "${case_output}" == *"failed (exit"* ]]; then
-	fail "a signal-responsive timeout was misreported as an ordinary process failure"
+  fail "a signal-responsive timeout was misreported as an ordinary process failure"
 fi
 
 child_pid_file="${tmp_dir}/descendant.pid"
 export FAKE_GODOT_CHILD_PID_FILE="${child_pid_file}"
 run_case descendant descendant 2
 if [ "${case_status}" -ne 0 ]; then
-	fail "a completed scene with a descendant did not finish cleanly: ${case_output}"
+  fail "a completed scene with a descendant did not finish cleanly: ${case_output}"
 elif [ ! -s "${child_pid_file}" ]; then
-	fail "the descendant fixture did not publish its PID"
+  fail "the descendant fixture did not publish its PID"
 else
-	child_pid="$(<"${child_pid_file}")"
-	if [[ ! "${child_pid}" =~ ^[1-9][0-9]*$ ]]; then
-		fail "the descendant fixture published a PID that is not a process id: ${child_pid}"
-	elif kill -0 -- "${child_pid}" 2>/dev/null; then
-		child_state="$(ps -o stat= -p "${child_pid}" 2>/dev/null || true)"
-		if [[ "${child_state}" != Z* ]]; then
-			fail "a descendant that inherited the output FIFO survived its test"
-			kill -KILL -- "${child_pid}" 2>/dev/null || true
-		fi
-	fi
+  child_pid="$(<"${child_pid_file}")"
+  if [[ ! "${child_pid}" =~ ^[1-9][0-9]*$ ]]; then
+    fail "the descendant fixture published a PID that is not a process id: ${child_pid}"
+  elif kill -0 -- "${child_pid}" 2>/dev/null; then
+    child_state="$(ps -o stat= -p "${child_pid}" 2>/dev/null || true)"
+    if [[ "${child_state}" != Z* ]]; then
+      fail "a descendant that inherited the output FIFO survived its test"
+      kill -KILL -- "${child_pid}" 2>/dev/null || true
+    fi
+  fi
 fi
 unset FAKE_GODOT_CHILD_PID_FILE
 
@@ -237,19 +237,19 @@ rm "${fixture_root}/ability_registry_test.log"
 mv "${bin_dir}/godot" "${tmp_dir}/godot-disabled"
 run_case missing-godot success 2
 if [ "${case_status}" -eq 0 ]; then
-	fail "the runner accepted a PATH with no Godot executable"
+  fail "the runner accepted a PATH with no Godot executable"
 elif [[ "${case_output}" != *"could not execute: godot was not found"* ]]; then
-	fail "a missing runtime did not name the infrastructure failure: ${case_output}"
-elif [[ "${case_output}" == *"failed or timed out"* ]] \
-		|| [[ "${case_output}" == *"failed (exit"* ]] \
-		|| [[ "${case_output}" == *"timed out ("* ]]; then
-	fail "a run that never launched emitted a test verdict: ${case_output}"
+  fail "a missing runtime did not name the infrastructure failure: ${case_output}"
+elif [[ "${case_output}" == *"failed or timed out"* ]] ||
+  [[ "${case_output}" == *"failed (exit"* ]] ||
+  [[ "${case_output}" == *"timed out ("* ]]; then
+  fail "a run that never launched emitted a test verdict: ${case_output}"
 fi
 
 if [ "${failures}" -ne 0 ]; then
-	printf 'run-client-test regression: %d failure(s)\n' "${failures}" >&2
-	exit 1
+  printf 'run-client-test regression: %d failure(s)\n' "${failures}" >&2
+  exit 1
 fi
 
 printf '%s\n' \
-	"TEST PASS — client-test runner separates launch failure, process failure, and timeout without GNU timeout"
+  "TEST PASS — client-test runner separates launch failure, process failure, and timeout without GNU timeout"

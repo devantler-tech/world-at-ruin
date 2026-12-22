@@ -190,7 +190,7 @@ func _ready() -> void:
 	# 6. A refused write leaves no staging file. Staging names carry a per-attempt
 	# stamp and are never reclaimed by being overwritten, so a refusal branch that
 	# forgets to remove its stage leaks a file on every occurrence.
-	var leftovers := _staging_leftovers()
+	var leftovers := PersistenceTestSupport.staging_paths(PROBE, CharacterStore.WRITE_TMP_SUFFIX)
 	if not leftovers.is_empty():
 		_fail("a refused compare-and-swap left %d staging file(s) behind: %s" % [leftovers.size(), str(leftovers)])
 		return
@@ -223,7 +223,7 @@ func _ready() -> void:
 	# 4. The absent -> created direction. A client that loaded no recipe expects
 	# absence; another writer creating one before its rename must refuse, or a
 	# first run silently discards a character that was already there.
-	_remove(PROBE)
+	PersistenceTestSupport.remove_file(PROBE)
 	CharacterStore.clear_refusals_for_test()
 	if CharacterStore.document_identity(PROBE) != CharacterStore.IDENTITY_ABSENT:
 		_fail("a removed recipe did not report the absent identity")
@@ -265,26 +265,18 @@ func _ready() -> void:
 func _fail(message: String) -> void:
 	_cleanup()
 	OS.set_environment(CharacterStore.SAVE_PATH_ENV, "")
-	push_error(message)
-	print("TEST FAIL — %s" % message)
-	get_tree().quit(1)
+	PersistenceTestSupport.fail(get_tree(), message)
 
 
 func _exit_tree() -> void:
 	_cleanup()
 
 
-func _abs(path: String) -> String:
-	return ProjectSettings.globalize_path(path)
-
-
 func _wanderer() -> Dictionary:
-	var recipe = CharacterFactory.load_recipe("res://recipes/wanderer.json")
-	if recipe is not Dictionary:
+	var copy = PersistenceTestSupport.editable_wanderer_recipe()
+	if copy is not Dictionary:
 		_fail("wanderer preset unreadable")
 		return {}
-	var copy: Dictionary = (recipe as Dictionary).duplicate(true)
-	copy.erase("comment")
 	if not (copy.get("shapes", {}) as Dictionary).has(SIGNAL_SHAPE):
 		_fail("the wanderer preset has no '%s' shape — this test distinguishes documents by it" % SIGNAL_SHAPE)
 		return {}
@@ -309,30 +301,7 @@ func _foreign_write(path: String, recipe: Dictionary) -> bool:
 	return PersistenceTestSupport.write_text(path, JSON.stringify(recipe, "  "))
 
 
-## The recipe's bytes, or "" when absent. Byte comparison is deliberate: a refused
-## write must leave the file untouched, and comparing parsed documents would hide
-## a rewrite that happened to round-trip to the same state.
-func _read(path: String) -> String:
-	return PersistenceTestSupport.read_text(path)
-
-
-func _remove(path: String) -> void:
-	PersistenceTestSupport.remove_file(path)
-
-
-## Every staging file beside the probe. Staging paths carry a per-attempt stamp,
-## so they cannot be reconstructed by name — scan the directory for the prefix.
-func _staging_leftovers() -> Array:
-	return PersistenceTestSupport.staging_paths(PROBE, CharacterStore.WRITE_TMP_SUFFIX)
-
-
 func _cleanup() -> void:
 	FileLock.clear_for_test()
 	CharacterStore.clear_refusals_for_test()
-	var lock := FileLock.path_for(PROBE)
-	DirAccess.remove_absolute(_abs(lock + "/" + FileLock.OWNER_FILE))
-	DirAccess.remove_absolute(_abs(lock))
-	for path: String in [PROBE, PROBE + ".tmp"]:
-		_remove(path)
-	for leftover: String in _staging_leftovers():
-		_remove(leftover)
+	PersistenceTestSupport.remove_probe(PROBE, CharacterStore.WRITE_TMP_SUFFIX)

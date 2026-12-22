@@ -20,3 +20,16 @@ static func load_stream(path: String, empty_problem: String, missing_stream_prob
 	if stream.get("end_state") is not Dictionary:
 		return {"problem": "fixture stream has no end_state"}
 	return {"problem": "", "stream": stream}
+
+
+## Construct decoded results for tests that exercise one stream law in isolation.
+static func snapshot_result(tick: int, observer: int, entities: Array) -> Dictionary:
+	return {"ok": true, "kind": WireCodec.KIND_SNAPSHOT, "snapshot": {"tick": tick, "observer": observer, "entities": entities}}
+
+
+static func delta_result(tick: int, entered: Array, moved: Array, left: Array) -> Dictionary:
+	return {"ok": true, "kind": WireCodec.KIND_SNAPSHOT_DELTA, "delta": {"tick": tick, "entered": entered, "moved": moved, "left": left}}
+
+
+static func entity(id: int, x: int, y: int, z: int, radius: int) -> Dictionary:
+	return {"id": id, "x": x, "y": y, "z": z, "radius": radius}

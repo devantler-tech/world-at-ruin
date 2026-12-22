@@ -10,37 +10,37 @@ trap 'rm -rf "${work}"' EXIT
 failures=0
 
 new_repo() {
-	local repo="${work}/$1"
-	mkdir -p "${repo}/client/scripts"
-	git -C "${repo}" init -q
-	printf 'extends Node\n' >"${repo}/client/scripts/a.gd"
-	printf 'uid://a\n' >"${repo}/client/scripts/a.gd.uid"
-	printf '%s\n' "${repo}"
+  local repo="${work}/$1"
+  mkdir -p "${repo}/client/scripts"
+  git -C "${repo}" init -q
+  printf 'extends Node\n' >"${repo}/client/scripts/a.gd"
+  printf 'uid://a\n' >"${repo}/client/scripts/a.gd.uid"
+  printf '%s\n' "${repo}"
 }
 
 expect_pass() {
-	local name="$1" repo="$2" output
-	if ! output="$("${guard}" "${repo}" 2>&1)"; then
-		printf 'FAIL: %s — guard refused\n%s\n' "${name}" "${output}" >&2
-		failures=$((failures + 1))
-		return
-	fi
-	printf 'PASS: %s\n' "${name}"
+  local name="$1" repo="$2" output
+  if ! output="$("${guard}" "${repo}" 2>&1)"; then
+    printf 'FAIL: %s — guard refused\n%s\n' "${name}" "${output}" >&2
+    failures=$((failures + 1))
+    return
+  fi
+  printf 'PASS: %s\n' "${name}"
 }
 
 expect_fail() {
-	local name="$1" repo="$2" expected="$3" output
-	if output="$("${guard}" "${repo}" 2>&1)"; then
-		printf 'FAIL: %s — guard accepted\n%s\n' "${name}" "${output}" >&2
-		failures=$((failures + 1))
-		return
-	fi
-	if [[ "${output}" != *"${expected}"* ]]; then
-		printf 'FAIL: %s — missing diagnostic %s\n%s\n' "${name}" "${expected}" "${output}" >&2
-		failures=$((failures + 1))
-		return
-	fi
-	printf 'PASS: %s\n' "${name}"
+  local name="$1" repo="$2" expected="$3" output
+  if output="$("${guard}" "${repo}" 2>&1)"; then
+    printf 'FAIL: %s — guard accepted\n%s\n' "${name}" "${output}" >&2
+    failures=$((failures + 1))
+    return
+  fi
+  if [[ "${output}" != *"${expected}"* ]]; then
+    printf 'FAIL: %s — missing diagnostic %s\n%s\n' "${name}" "${expected}" "${output}" >&2
+    failures=$((failures + 1))
+    return
+  fi
+  printf 'PASS: %s\n' "${name}"
 }
 
 repo="$(new_repo paired)"
@@ -79,7 +79,7 @@ expect_fail "an index with no client scripts fails closed" "${repo}" "examined n
 expect_pass "the repository's own index" "${repo_root}"
 
 if [ "${failures}" -ne 0 ]; then
-	echo "TEST FAIL — ${failures} script .uid guard case(s) failed"
-	exit 1
+  echo "TEST FAIL — ${failures} script .uid guard case(s) failed"
+  exit 1
 fi
 echo "TEST PASS — the script .uid guard reads the index, checks nested scripts and fails closed"

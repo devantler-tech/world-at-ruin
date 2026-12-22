@@ -58,7 +58,7 @@ func _ready() -> void:
 	if not SaveVault.persist_attunement(SaveVault.SHRINE_WARDENS):
 		_fail("the first attunement did not persist")
 		return
-	if DirAccess.dir_exists_absolute(_abs(lock)):
+	if DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(lock)):
 		_fail("the lock directory survived a successful write — it would wedge the vault")
 		return
 
@@ -69,7 +69,7 @@ func _ready() -> void:
 
 	# 2. A competing writer holds the lock: the write must refuse rather than
 	# interleave, and must not touch the file on its way out.
-	if DirAccess.make_dir_absolute(_abs(lock)) != OK:
+	if DirAccess.make_dir_absolute(ProjectSettings.globalize_path(lock)) != OK:
 		_fail("could not simulate a competing writer by taking the lock")
 		return
 	if SaveVault.persist_discoveries([SaveVault.DISCOVERY_STARTER_CAVE]):
@@ -98,7 +98,7 @@ func _ready() -> void:
 	# 4. Release the competing hold; writes resume. This proves the refusal above
 	# was the LOCK talking and not some unrelated failure that would have
 	# refused anyway — without this the whole case could pass vacuously.
-	DirAccess.remove_absolute(_abs(lock))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(lock))
 	if not SaveVault.persist_discoveries([SaveVault.DISCOVERY_STARTER_CAVE]):
 		_fail("the write did not resume once the competing writer released the lock")
 		return
@@ -106,7 +106,7 @@ func _ready() -> void:
 	if after_release == baseline:
 		_fail("the resumed write did not actually change the vault")
 		return
-	if DirAccess.dir_exists_absolute(_abs(lock)):
+	if DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(lock)):
 		_fail("the lock leaked after the resumed write")
 		return
 
@@ -116,7 +116,7 @@ func _ready() -> void:
 	if SaveVault.save_to(PROBE, { "version": 1, "bogus_field": true }):
 		_fail("save_to() accepted an invalid document")
 		return
-	if DirAccess.dir_exists_absolute(_abs(lock)):
+	if DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(lock)):
 		_fail("the lock LEAKED after a refused write — the vault would wedge until the timeout")
 		return
 
@@ -127,14 +127,14 @@ func _ready() -> void:
 	if not SaveVault.persist_attunement(SaveVault.SHRINE_WARDENS):
 		_fail("a reentrant persist -> save_to self-deadlocked on its own lock")
 		return
-	if DirAccess.dir_exists_absolute(_abs(lock)):
+	if DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(lock)):
 		_fail("the reentrant write left the lock behind — release unbalanced its acquire")
 		return
 
 	# 7. Stale recovery: a crashed process leaves a lock nobody will ever
 	# release. With the timeout seamed to 0 the very next write may break it, so
 	# a crash cannot wedge the vault forever.
-	if DirAccess.make_dir_absolute(_abs(lock)) != OK:
+	if DirAccess.make_dir_absolute(ProjectSettings.globalize_path(lock)) != OK:
 		_fail("could not simulate a crashed process's abandoned lock")
 		return
 	OS.set_environment(FileLock.STALE_ENV, "0")
@@ -155,7 +155,7 @@ func _ready() -> void:
 	if FileLock.acquire(PROBE):
 		_fail("a reclaiming pass ACQUIRED the lock — reclaim and acquire must not share a pass")
 		return
-	if DirAccess.dir_exists_absolute(_abs(lock)):
+	if DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(lock)):
 		_fail("the abandoned lock was not reclaimed — a crash would wedge the vault permanently")
 		return
 	# The slot is free now, so the NEXT attempt acquires it cleanly. Recovery is
@@ -163,7 +163,7 @@ func _ready() -> void:
 	if not SaveVault.persist_attunement(SaveVault.SHRINE_WARDENS):
 		_fail("the write did not resume after the abandoned lock was reclaimed")
 		return
-	if DirAccess.dir_exists_absolute(_abs(lock)):
+	if DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(lock)):
 		_fail("the resumed write left the lock behind")
 		return
 
@@ -185,16 +185,16 @@ func _ready() -> void:
 	# rather than a uniquely-caught bug. It is kept because it is the only case
 	# that exercises the restored window through real writes rather than through
 	# lock_stale_seconds() alone, which is what case 8 checks.
-	if DirAccess.make_dir_absolute(_abs(lock)) != OK:
+	if DirAccess.make_dir_absolute(ProjectSettings.globalize_path(lock)) != OK:
 		_fail("could not take the lock for the freshness case")
 		return
 	if SaveVault.persist_attunement(SaveVault.SHRINE_WARDENS):
 		_fail("a FRESH lock was broken — a live writer can be robbed mid-write")
 		return
-	if not DirAccess.dir_exists_absolute(_abs(lock)):
+	if not DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(lock)):
 		_fail("a FRESH lock was RECLAIMED — a live writer's lock must survive an attempt")
 		return
-	DirAccess.remove_absolute(_abs(lock))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(lock))
 
 	# 10. A STAMPED foreign lock refuses too. Cases 2 and 9 hold a bare directory,
 	# which is what a holder looks like only for the instant between creating the
@@ -253,7 +253,7 @@ func _ready() -> void:
 	# path. The hijacked stamp from case 11 is still in place, so this is exactly
 	# the "someone else holds it now" state.
 	FileLock.release(PROBE)
-	if not DirAccess.dir_exists_absolute(_abs(lock)):
+	if not DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(lock)):
 		_fail("releasing a lock owned by someone else DELETED it — a third writer could acquire mid-write")
 		return
 	if not FileAccess.file_exists(FileLock.owner_path(lock)):
@@ -271,7 +271,7 @@ func _ready() -> void:
 		_fail("could not acquire the lock for the clean-release case")
 		return
 	FileLock.release(PROBE)
-	if DirAccess.dir_exists_absolute(_abs(lock)):
+	if DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(lock)):
 		_fail("releasing a lock we still own left it behind")
 		return
 
@@ -285,14 +285,14 @@ func _ready() -> void:
 	if FileLock._publish_lock(orphan, "dead-1") != OK:
 		_fail("could not simulate a crashed reclaimer's leftover copy")
 		return
-	if DirAccess.make_dir_absolute(_abs(lock)) != OK:
+	if DirAccess.make_dir_absolute(ProjectSettings.globalize_path(lock)) != OK:
 		_fail("could not simulate an abandoned lock alongside the orphan")
 		return
 	OS.set_environment(FileLock.STALE_ENV, "0")
 	if FileLock.acquire(PROBE):
 		_fail("a reclaiming pass ACQUIRED while an orphaned reclaim copy existed")
 		return
-	if DirAccess.dir_exists_absolute(_abs(lock)):
+	if DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(lock)):
 		_fail("a crashed reclaimer's leftover copy blocked all future stale recovery")
 		return
 	OS.set_environment(FileLock.STALE_ENV, "")
@@ -307,17 +307,11 @@ func _fail(message: String) -> void:
 	_cleanup()
 	OS.set_environment(SaveVault.VAULT_PATH_ENV, "")
 	OS.set_environment(FileLock.STALE_ENV, "")
-	push_error(message)
-	print("TEST FAIL — %s" % message)
-	get_tree().quit(1)
+	PersistenceTestSupport.fail(get_tree(), message)
 
 
 func _exit_tree() -> void:
 	_cleanup()
-
-
-func _abs(path: String) -> String:
-	return ProjectSettings.globalize_path(path)
 
 
 ## The vault's bytes, or "" when absent. Byte comparison is deliberate: a

@@ -37,7 +37,6 @@ func _ready() -> void:
 	if dir.is_empty() or not DirAccess.dir_exists_absolute(dir):
 		_fail("WAR_SHOT_DIR must name an existing directory")
 		return
-	OS.set_environment(WalkLocomotion.FLAG_ENV, "1")
 	if not _stage():
 		return
 	for scenario: String in ["lip", "loss", "rock"]:

@@ -25,7 +25,7 @@ func _ready() -> void:
 		_fail(discovered)
 		return
 	var fixtures: Dictionary = discovered
-	var shipped := _shipped_versions()
+	var shipped := LedgerTestSupport.integer_versions(SHIPPED_VERSIONS)
 	if shipped.is_empty():
 		_fail("shipped_boot_recovery_versions.txt is missing, empty, or malformed")
 		return
@@ -225,23 +225,6 @@ func _discover_fixtures() -> Variant:
 	return fixtures
 
 
-func _shipped_versions() -> Array:
-	var file := FileAccess.open(SHIPPED_VERSIONS, FileAccess.READ)
-	if file == null:
-		return []
-	var versions := []
-	while not file.eof_reached():
-		var line := file.get_line().strip_edges()
-		if line.is_empty() or line.begins_with("#"):
-			continue
-		if not line.is_valid_int():
-			return []
-		versions.append(int(line))
-	file.close()
-	versions.sort()
-	return versions
-
-
 func _diff(expected: Variant, actual: Variant, path: String) -> String:
 	if expected is Dictionary:
 		if actual is not Dictionary:
@@ -283,9 +266,7 @@ func _write_probe_at(path: String, raw: String) -> bool:
 
 func _fail(message: String) -> void:
 	_cleanup_probe()
-	push_error(message)
-	print("TEST FAIL — %s" % message)
-	get_tree().quit(1)
+	PersistenceTestSupport.fail(get_tree(), message)
 
 
 func _exit_tree() -> void:

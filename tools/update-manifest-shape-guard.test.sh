@@ -29,72 +29,72 @@ LEDGER_REL='tools/update-manifest-deferred-fields.tsv'
 failures=0
 
 fail() {
-	echo "  FAIL: $*" >&2
-	failures=$((failures + 1))
+  echo "  FAIL: $*" >&2
+  failures=$((failures + 1))
 }
 
 # A throwaway copy of just the files the guard reads.
 scratch_tree() {
-	local dir
-	dir="$(mktemp -d)"
-	mkdir -p "${dir}/client/scripts" "${dir}/docs/design" "${dir}/tools"
-	cp "${ROOT}/${MANIFEST_REL}" "${dir}/${MANIFEST_REL}"
-	cp "${ROOT}/${REFERENCE_REL}" "${dir}/${REFERENCE_REL}"
-	cp "${ROOT}/${LEDGER_REL}" "${dir}/${LEDGER_REL}"
-	cp "${ROOT}/${GUARD_REL}" "${dir}/${GUARD_REL}"
-	chmod +x "${dir}/${GUARD_REL}"
-	printf '%s' "${dir}"
+  local dir
+  dir="$(mktemp -d)"
+  mkdir -p "${dir}/client/scripts" "${dir}/docs/design" "${dir}/tools"
+  cp "${ROOT}/${MANIFEST_REL}" "${dir}/${MANIFEST_REL}"
+  cp "${ROOT}/${REFERENCE_REL}" "${dir}/${REFERENCE_REL}"
+  cp "${ROOT}/${LEDGER_REL}" "${dir}/${LEDGER_REL}"
+  cp "${ROOT}/${GUARD_REL}" "${dir}/${GUARD_REL}"
+  chmod +x "${dir}/${GUARD_REL}"
+  printf '%s' "${dir}"
 }
 
 # Assert a mutation actually changed the file it targeted.
 assert_changed() {
-	local before="$1" after="$2" what="$3"
-	if cmp -s "${before}" "${after}"; then
-		fail "${what}: the mutation changed nothing, so the case that follows proves nothing"
-		return 1
-	fi
-	return 0
+  local before="$1" after="$2" what="$3"
+  if cmp -s "${before}" "${after}"; then
+    fail "${what}: the mutation changed nothing, so the case that follows proves nothing"
+    return 1
+  fi
+  return 0
 }
 
 # Run the guard in a scratch tree; expect refusal whose message names `needle`.
 expect_refusal() {
-	local dir="$1" needle="$2" what="$3"
-	local output status=0
-	output="$(cd "${dir}" && ./"${GUARD_REL}" 2>&1)" || status=$?
-	if [ "${status}" -eq 0 ]; then
-		fail "${what}: the guard PASSED — the drift went undetected"
-		return
-	fi
-	case "${output}" in
-	*"${needle}"*) ;;
-	*)
-		fail "${what}: the guard refused, but its message never named '${needle}' — it may have failed for an unrelated reason. Got: ${output}"
-		;;
-	esac
+  local dir="$1" needle="$2" what="$3"
+  local output status=0
+  output="$(cd "${dir}" && ./"${GUARD_REL}" 2>&1)" || status=$?
+  if [ "${status}" -eq 0 ]; then
+    fail "${what}: the guard PASSED — the drift went undetected"
+    return
+  fi
+  case "${output}" in
+  *"${needle}"*) ;;
+  *)
+    fail "${what}: the guard refused, but its message never named '${needle}' — it may have failed for an unrelated reason. Got: ${output}"
+    ;;
+  esac
 }
 
 # Run the guard in a scratch tree; expect it to ACCEPT. Asserts the PASS line
 # rather than the exit status alone, so a zero exit with unexpected output cannot
 # be read as acceptance.
 expect_pass() {
-	local dir="$1" what="$2"
-	local output status=0
-	output="$(cd "${dir}" && ./"${GUARD_REL}" 2>&1)" || status=$?
-	if [ "${status}" -ne 0 ]; then
-		fail "${what}: the guard REFUSED valid input. Got: ${output}"
-		return
-	fi
-	case "${output}" in
-	*PASS*) ;;
-	*) fail "${what}: exited 0 without a PASS line, got: ${output}" ;;
-	esac
+  local dir="$1" what="$2"
+  local output status=0
+  output="$(cd "${dir}" && ./"${GUARD_REL}" 2>&1)" || status=$?
+  if [ "${status}" -ne 0 ]; then
+    fail "${what}: the guard REFUSED valid input. Got: ${output}"
+    return
+  fi
+  case "${output}" in
+  *PASS*) ;;
+  *) fail "${what}: exited 0 without a PASS line, got: ${output}" ;;
+  esac
 }
 
 # --- the positive control: the harness itself works ---
 
 control_dir="$(scratch_tree)"
 if ! control_output="$(cd "${control_dir}" && ./"${GUARD_REL}" 2>&1)"; then
-	fail "positive control: the guard refused an UNMUTATED tree (${control_output}) — every refusal below would be meaningless"
+  fail "positive control: the guard refused an UNMUTATED tree (${control_output}) — every refusal below would be meaningless"
 fi
 case "${control_output}" in
 *PASS*) ;;
@@ -117,7 +117,7 @@ mv "${dir}/mutated" "${dir}/${MANIFEST_REL}"
 # for a while it could not: every refusal of this kind arrived with the separator
 # missing, and this case passed throughout.
 if assert_changed "${dir}/before" "${dir}/${MANIFEST_REL}" 'undeclared emitted field'; then
-	expect_refusal "${dir}" 'smuggled_field — absent from' 'undeclared emitted field'
+  expect_refusal "${dir}" 'smuggled_field — absent from' 'undeclared emitted field'
 fi
 rm -rf "${dir}"
 
@@ -142,7 +142,7 @@ awk '
 ' "${dir}/before" >"${dir}/mutated"
 mv "${dir}/mutated" "${dir}/${MANIFEST_REL}"
 if assert_changed "${dir}/before" "${dir}/${MANIFEST_REL}" 'two undeclared emitted fields'; then
-	expect_refusal "${dir}" 'smuggled_one smuggled_two — absent from' 'two undeclared emitted fields'
+  expect_refusal "${dir}" 'smuggled_one smuggled_two — absent from' 'two undeclared emitted fields'
 fi
 rm -rf "${dir}"
 
@@ -153,7 +153,7 @@ cp "${dir}/${REFERENCE_REL}" "${dir}/before"
 jq '. + {"unowned_promise": "nothing emits this"}' "${dir}/before" >"${dir}/mutated"
 mv "${dir}/mutated" "${dir}/${REFERENCE_REL}"
 if assert_changed "${dir}/before" "${dir}/${REFERENCE_REL}" 'unowned documented field'; then
-	expect_refusal "${dir}" 'unowned_promise' 'unowned documented field'
+  expect_refusal "${dir}" 'unowned_promise' 'unowned documented field'
 fi
 rm -rf "${dir}"
 
@@ -165,7 +165,7 @@ cp "${dir}/${LEDGER_REL}" "${dir}/before"
 grep -v '^signature	' "${dir}/before" >"${dir}/mutated"
 mv "${dir}/mutated" "${dir}/${LEDGER_REL}"
 if assert_changed "${dir}/before" "${dir}/${LEDGER_REL}" 'withheld field lost its reason'; then
-	expect_refusal "${dir}" 'signature' 'withheld field lost its reason'
+  expect_refusal "${dir}" 'signature' 'withheld field lost its reason'
 fi
 rm -rf "${dir}"
 
@@ -178,7 +178,7 @@ cp "${dir}/${LEDGER_REL}" "${dir}/before"
 grep -v '^key	' "${dir}/before" >"${dir}/mutated"
 mv "${dir}/mutated" "${dir}/${LEDGER_REL}"
 if assert_changed "${dir}/before" "${dir}/${LEDGER_REL}" 'withheld block lost its reason'; then
-	expect_refusal "${dir}" 'key.epoch' 'withheld block lost its reason'
+  expect_refusal "${dir}" 'key.epoch' 'withheld block lost its reason'
 fi
 rm -rf "${dir}"
 
@@ -187,7 +187,7 @@ dir="$(scratch_tree)"
 cp "${dir}/${LEDGER_REL}" "${dir}/before"
 printf 'retired_field\ta reason for a field that no longer exists\n' >>"${dir}/${LEDGER_REL}"
 if assert_changed "${dir}/before" "${dir}/${LEDGER_REL}" 'stale ledger row'; then
-	expect_refusal "${dir}" 'retired_field' 'stale ledger row'
+  expect_refusal "${dir}" 'retired_field' 'stale ledger row'
 fi
 rm -rf "${dir}"
 
@@ -202,7 +202,7 @@ awk '
 ' "${dir}/before" >"${dir}/mutated"
 mv "${dir}/mutated" "${dir}/${MANIFEST_REL}"
 if assert_changed "${dir}/before" "${dir}/${MANIFEST_REL}" 'ambiguous manifest literal'; then
-	expect_refusal "${dir}" 'exactly one' 'ambiguous manifest literal'
+  expect_refusal "${dir}" 'exactly one' 'ambiguous manifest literal'
 fi
 rm -rf "${dir}"
 
@@ -210,10 +210,10 @@ rm -rf "${dir}"
 dir="$(scratch_tree)"
 cp "${dir}/${MANIFEST_REL}" "${dir}/before"
 sed 's/"manifest"\([[:space:]]*\):\([[:space:]]*\){[[:space:]]*$/"manifest"\1:\2{ "schema": 1 }/' \
-	"${dir}/before" >"${dir}/mutated"
+  "${dir}/before" >"${dir}/mutated"
 mv "${dir}/mutated" "${dir}/${MANIFEST_REL}"
 if assert_changed "${dir}/before" "${dir}/${MANIFEST_REL}" 'unreadable manifest literal'; then
-	expect_refusal "${dir}" 'found 0' 'unreadable manifest literal'
+  expect_refusal "${dir}" 'found 0' 'unreadable manifest literal'
 fi
 rm -rf "${dir}"
 
@@ -232,7 +232,7 @@ mv "${dir}/mutated" "${dir}/${MANIFEST_REL}"
 # those paths — the case would then pass while reporting a failure it did not
 # cause, which is the exact defect this file's header sets out to prevent.
 if assert_changed "${dir}/before" "${dir}/${MANIFEST_REL}" 'manifest lost schema'; then
-	expect_refusal "${dir}" 'reads first' 'manifest lost schema'
+  expect_refusal "${dir}" 'reads first' 'manifest lost schema'
 fi
 rm -rf "${dir}"
 
@@ -242,10 +242,10 @@ rm -rf "${dir}"
 dir="$(scratch_tree)"
 cp "${dir}/${LEDGER_REL}" "${dir}/before"
 awk -F '\t' 'BEGIN { OFS = "\t" } $1 == "signature" { print $1, ""; next } { print }' \
-	"${dir}/before" >"${dir}/mutated"
+  "${dir}/before" >"${dir}/mutated"
 mv "${dir}/mutated" "${dir}/${LEDGER_REL}"
 if assert_changed "${dir}/before" "${dir}/${LEDGER_REL}" 'withheld field carries an empty reason'; then
-	expect_refusal "${dir}" 'no explanation' 'withheld field carries an empty reason'
+  expect_refusal "${dir}" 'no explanation' 'withheld field carries an empty reason'
 fi
 rm -rf "${dir}"
 
@@ -255,10 +255,10 @@ rm -rf "${dir}"
 dir="$(scratch_tree)"
 cp "${dir}/${MANIFEST_REL}" "${dir}/before"
 sed 's/"rollback_targets": \[\],/"rollback_targets": build_targets(),/' \
-	"${dir}/before" >"${dir}/mutated"
+  "${dir}/before" >"${dir}/mutated"
 mv "${dir}/mutated" "${dir}/${MANIFEST_REL}"
 if assert_changed "${dir}/before" "${dir}/${MANIFEST_REL}" 'deferred block stopped being a literal'; then
-	expect_refusal "${dir}" 'rollback_targets' 'deferred block stopped being a literal'
+  expect_refusal "${dir}" 'rollback_targets' 'deferred block stopped being a literal'
 fi
 rm -rf "${dir}"
 
@@ -293,7 +293,7 @@ awk '
 ' "${dir}/before" >"${dir}/mutated"
 mv "${dir}/mutated" "${dir}/${MANIFEST_REL}"
 if assert_changed "${dir}/before" "${dir}/${MANIFEST_REL}" 'multi-element rollback catalogue'; then
-	expect_refusal "${dir}" 'rollback_targets.version' 'multi-element rollback catalogue'
+  expect_refusal "${dir}" 'rollback_targets.version' 'multi-element rollback catalogue'
 fi
 rm -rf "${dir}"
 
@@ -308,7 +308,7 @@ cp "${dir}/${MANIFEST_REL}" "${dir}/before"
 sed 's|"channel": CHANNEL,|"channel": "live#anchor",|' "${dir}/before" >"${dir}/mutated"
 mv "${dir}/mutated" "${dir}/${MANIFEST_REL}"
 if assert_changed "${dir}/before" "${dir}/${MANIFEST_REL}" 'hash inside a quoted value'; then
-	expect_pass "${dir}" 'hash inside a quoted value'
+  expect_pass "${dir}" 'hash inside a quoted value'
 fi
 rm -rf "${dir}"
 
@@ -320,7 +320,7 @@ cp "${dir}/${MANIFEST_REL}" "${dir}/before"
 sed 's|"channel": CHANNEL,|"channel": "li\\"ve, }] #x",|' "${dir}/before" >"${dir}/mutated"
 mv "${dir}/mutated" "${dir}/${MANIFEST_REL}"
 if assert_changed "${dir}/before" "${dir}/${MANIFEST_REL}" 'escaped quote inside a value'; then
-	expect_pass "${dir}" 'escaped quote inside a value'
+  expect_pass "${dir}" 'escaped quote inside a value'
 fi
 rm -rf "${dir}"
 
@@ -329,11 +329,11 @@ rm -rf "${dir}"
 dir="$(scratch_tree)"
 cp "${dir}/${LEDGER_REL}" "${dir}/before"
 printf 'shell_authorization\tblocked on the offline root #490 and nothing else\n' \
-	>"${dir}/extra"
+  >"${dir}/extra"
 grep -v '^shell_authorization	' "${dir}/before" >"${dir}/kept"
 cat "${dir}/kept" "${dir}/extra" >"${dir}/${LEDGER_REL}"
 if assert_changed "${dir}/before" "${dir}/${LEDGER_REL}" 'hash inside a ledger reason'; then
-	expect_pass "${dir}" 'hash inside a ledger reason'
+  expect_pass "${dir}" 'hash inside a ledger reason'
 fi
 rm -rf "${dir}"
 
@@ -347,7 +347,7 @@ dir="$(scratch_tree)"
 cp "${dir}/${LEDGER_REL}" "${dir}/before"
 printf 'key.epoch\ta narrower row nested under the broader key row\n' >>"${dir}/${LEDGER_REL}"
 if assert_changed "${dir}/before" "${dir}/${LEDGER_REL}" 'overlapping ledger rows'; then
-	expect_pass "${dir}" 'overlapping ledger rows'
+  expect_pass "${dir}" 'overlapping ledger rows'
 fi
 rm -rf "${dir}"
 
@@ -369,7 +369,7 @@ awk '
 ' "${dir}/before" >"${dir}/mutated"
 mv "${dir}/mutated" "${dir}/${MANIFEST_REL}"
 if assert_changed "${dir}/before" "${dir}/${MANIFEST_REL}" 'deferred block started publishing'; then
-	expect_refusal "${dir}" 'rollback_targets.version' 'deferred block started publishing'
+  expect_refusal "${dir}" 'rollback_targets.version' 'deferred block started publishing'
 fi
 rm -rf "${dir}"
 
@@ -382,10 +382,10 @@ rm -rf "${dir}"
 dir="$(scratch_tree)"
 cp "${dir}/${MANIFEST_REL}" "${dir}/before"
 sed 's/"rollback_targets": \[\],/"rollback_targets": build_targets([]),/' \
-	"${dir}/before" >"${dir}/mutated"
+  "${dir}/before" >"${dir}/mutated"
 mv "${dir}/mutated" "${dir}/${MANIFEST_REL}"
 if assert_changed "${dir}/before" "${dir}/${MANIFEST_REL}" 'call with a literal argument'; then
-	expect_refusal "${dir}" 'no longer builds it as a literal' 'call with a literal argument'
+  expect_refusal "${dir}" 'no longer builds it as a literal' 'call with a literal argument'
 fi
 rm -rf "${dir}"
 
@@ -397,7 +397,7 @@ sed 's/"schema": SCHEMA,/SMUGGLED_KEY: 1,\
 \t\t\t"schema": SCHEMA,/' "${dir}/before" >"${dir}/mutated"
 mv "${dir}/mutated" "${dir}/${MANIFEST_REL}"
 if assert_changed "${dir}/before" "${dir}/${MANIFEST_REL}" 'computed manifest key'; then
-	expect_refusal "${dir}" 'SMUGGLED_KEY' 'computed manifest key'
+  expect_refusal "${dir}" 'SMUGGLED_KEY' 'computed manifest key'
 fi
 rm -rf "${dir}"
 
@@ -407,10 +407,10 @@ rm -rf "${dir}"
 dir="$(scratch_tree)"
 cp "${dir}/${MANIFEST_REL}" "${dir}/before"
 awk '/^\treturn \{$/ && !seen { print "\tvar built := {"; seen = 1; next } { print }' \
-	"${dir}/before" >"${dir}/mutated"
+  "${dir}/before" >"${dir}/mutated"
 mv "${dir}/mutated" "${dir}/${MANIFEST_REL}"
 if assert_changed "${dir}/before" "${dir}/${MANIFEST_REL}" 'literal not returned directly'; then
-	expect_refusal "${dir}" 'not returned directly' 'literal not returned directly'
+  expect_refusal "${dir}" 'not returned directly' 'literal not returned directly'
 fi
 rm -rf "${dir}"
 
@@ -422,13 +422,13 @@ cp "${dir}/${LEDGER_REL}" "${dir}/before"
 grep '^#' "${dir}/before" >"${dir}/mutated" || true
 mv "${dir}/mutated" "${dir}/${LEDGER_REL}"
 if assert_changed "${dir}/before" "${dir}/${LEDGER_REL}" 'emptied ledger'; then
-	expect_refusal "${dir}" 'does not explain' 'emptied ledger'
-	emptied_output="$(cd "${dir}" && ./"${GUARD_REL}" 2>&1 || true)"
-	case "${emptied_output}" in
-	*"lists no fields"*)
-		fail "emptied ledger: refused for being empty rather than for the fields it stopped explaining — an empty ledger is the valid fully-graduated end state"
-		;;
-	esac
+  expect_refusal "${dir}" 'does not explain' 'emptied ledger'
+  emptied_output="$(cd "${dir}" && ./"${GUARD_REL}" 2>&1 || true)"
+  case "${emptied_output}" in
+  *"lists no fields"*)
+    fail "emptied ledger: refused for being empty rather than for the fields it stopped explaining — an empty ledger is the valid fully-graduated end state"
+    ;;
+  esac
 fi
 rm -rf "${dir}"
 
@@ -440,7 +440,7 @@ cp "${dir}/${MANIFEST_REL}" "${dir}/before"
 sed 's|"channel": CHANNEL,|"channel": "unterminated,|' "${dir}/before" >"${dir}/mutated"
 mv "${dir}/mutated" "${dir}/${MANIFEST_REL}"
 if assert_changed "${dir}/before" "${dir}/${MANIFEST_REL}" 'unterminated quoted value'; then
-	expect_refusal "${dir}" 'does not close on its own line' 'unterminated quoted value'
+  expect_refusal "${dir}" 'does not close on its own line' 'unterminated quoted value'
 fi
 rm -rf "${dir}"
 
@@ -450,10 +450,10 @@ rm -rf "${dir}"
 dir="$(scratch_tree)"
 cp "${dir}/${MANIFEST_REL}" "${dir}/before"
 awk '/^\treturn \{$/ && !seen { print "\tvar returned_manifest := {"; seen = 1; next } { print }' \
-	"${dir}/before" >"${dir}/mutated"
+  "${dir}/before" >"${dir}/mutated"
 mv "${dir}/mutated" "${dir}/${MANIFEST_REL}"
 if assert_changed "${dir}/before" "${dir}/${MANIFEST_REL}" 'local named like a return'; then
-	expect_refusal "${dir}" 'not returned directly' 'local named like a return'
+  expect_refusal "${dir}" 'not returned directly' 'local named like a return'
 fi
 rm -rf "${dir}"
 
@@ -463,10 +463,10 @@ rm -rf "${dir}"
 dir="$(scratch_tree)"
 cp "${dir}/${MANIFEST_REL}" "${dir}/before"
 awk '!seen && /"schema": SCHEMA,/ { print "\t\t\t\"\\tschema\": 999,"; seen = 1 } { print }' \
-	"${dir}/before" >"${dir}/mutated"
+  "${dir}/before" >"${dir}/mutated"
 mv "${dir}/mutated" "${dir}/${MANIFEST_REL}"
 if assert_changed "${dir}/before" "${dir}/${MANIFEST_REL}" 'escaped manifest key'; then
-	expect_refusal "${dir}" 'escape sequence' 'escaped manifest key'
+  expect_refusal "${dir}" 'escape sequence' 'escaped manifest key'
 fi
 rm -rf "${dir}"
 
@@ -476,10 +476,10 @@ rm -rf "${dir}"
 dir="$(scratch_tree)"
 cp "${dir}/${MANIFEST_REL}" "${dir}/before"
 sed 's/"rollback_targets": \[\],/"rollback_targets": [] if false else TARGETS,/' \
-	"${dir}/before" >"${dir}/mutated"
+  "${dir}/before" >"${dir}/mutated"
 mv "${dir}/mutated" "${dir}/${MANIFEST_REL}"
 if assert_changed "${dir}/before" "${dir}/${MANIFEST_REL}" 'literal is only the start of the value'; then
-	expect_refusal "${dir}" 'no longer builds it as a literal' 'literal is only the start of the value'
+  expect_refusal "${dir}" 'no longer builds it as a literal' 'literal is only the start of the value'
 fi
 rm -rf "${dir}"
 
@@ -489,10 +489,10 @@ rm -rf "${dir}"
 dir="$(scratch_tree)"
 cp "${dir}/${MANIFEST_REL}" "${dir}/before"
 awk '!seen && /"schema": SCHEMA,/ { printf "\t\t\t%csmuggled_field%c: 1,\n", 39, 39; seen = 1 } { print }' \
-	"${dir}/before" >"${dir}/mutated"
+  "${dir}/before" >"${dir}/mutated"
 mv "${dir}/mutated" "${dir}/${MANIFEST_REL}"
 if assert_changed "${dir}/before" "${dir}/${MANIFEST_REL}" 'single-quoted member name'; then
-	expect_refusal "${dir}" 'single-quoted string' 'single-quoted member name'
+  expect_refusal "${dir}" 'single-quoted string' 'single-quoted member name'
 fi
 rm -rf "${dir}"
 
@@ -501,10 +501,10 @@ rm -rf "${dir}"
 dir="$(scratch_tree)"
 cp "${dir}/${MANIFEST_REL}" "${dir}/before"
 awk '!seen && /"schema": SCHEMA,/ { print "\t\t\t\"save_schema.min\": 999,"; seen = 1 } { print }' \
-	"${dir}/before" >"${dir}/mutated"
+  "${dir}/before" >"${dir}/mutated"
 mv "${dir}/mutated" "${dir}/${MANIFEST_REL}"
 if assert_changed "${dir}/before" "${dir}/${MANIFEST_REL}" 'dotted member name'; then
-	expect_refusal "${dir}" 'in the member name' 'dotted member name'
+  expect_refusal "${dir}" 'in the member name' 'dotted member name'
 fi
 rm -rf "${dir}"
 
@@ -523,7 +523,7 @@ awk '
 ' "${dir}/before" >"${dir}/mutated"
 mv "${dir}/mutated" "${dir}/${MANIFEST_REL}"
 if assert_changed "${dir}/before" "${dir}/${MANIFEST_REL}" 'second populated manifest return'; then
-	expect_refusal "${dir}" 'does not read' 'second populated manifest return'
+  expect_refusal "${dir}" 'does not read' 'second populated manifest return'
 fi
 rm -rf "${dir}"
 
@@ -531,11 +531,11 @@ rm -rf "${dir}"
 
 # Inserts a line into the manifest literal, just above `schema`.
 insert_field() {
-	local dir="$1" line="$2"
-	cp "${dir}/${MANIFEST_REL}" "${dir}/before"
-	awk -v L="${line}" '!seen && /"schema": SCHEMA,/ { print L; seen = 1 } { print }' \
-		"${dir}/before" >"${dir}/mutated"
-	mv "${dir}/mutated" "${dir}/${MANIFEST_REL}"
+  local dir="$1" line="$2"
+  cp "${dir}/${MANIFEST_REL}" "${dir}/before"
+  awk -v L="${line}" '!seen && /"schema": SCHEMA,/ { print L; seen = 1 } { print }' \
+    "${dir}/before" >"${dir}/mutated"
+  mv "${dir}/mutated" "${dir}/${MANIFEST_REL}"
 }
 
 # A CALL used as a key. The identifier is followed by `(` and the quoted token by
@@ -544,7 +544,7 @@ insert_field() {
 dir="$(scratch_tree)"
 insert_field "${dir}" '			StringName("smuggled_field"): 1,'
 if assert_changed "${dir}/before" "${dir}/${MANIFEST_REL}" 'call used as a key'; then
-	expect_refusal "${dir}" 'keys a field on the call' 'call used as a key'
+  expect_refusal "${dir}" 'keys a field on the call' 'call used as a key'
 fi
 rm -rf "${dir}"
 
@@ -553,7 +553,7 @@ rm -rf "${dir}"
 dir="$(scratch_tree)"
 insert_field "${dir}" '			"": 1,'
 if assert_changed "${dir}/before" "${dir}/${MANIFEST_REL}" 'empty member name'; then
-	expect_refusal "${dir}" 'EMPTY member name' 'empty member name'
+  expect_refusal "${dir}" 'EMPTY member name' 'empty member name'
 fi
 rm -rf "${dir}"
 
@@ -563,7 +563,7 @@ rm -rf "${dir}"
 dir="$(scratch_tree)"
 insert_field "${dir}" '			"!smuggled_field": 1,'
 if assert_changed "${dir}/before" "${dir}/${MANIFEST_REL}" 'field named like a diagnostic'; then
-	expect_refusal "${dir}" '!smuggled_field' 'field named like a diagnostic'
+  expect_refusal "${dir}" '!smuggled_field' 'field named like a diagnostic'
 fi
 rm -rf "${dir}"
 
@@ -575,7 +575,7 @@ cp "${dir}/${REFERENCE_REL}" "${dir}/before"
 jq '. + {"save_schema.min": 999}' "${dir}/before" >"${dir}/mutated"
 mv "${dir}/mutated" "${dir}/${REFERENCE_REL}"
 if assert_changed "${dir}/before" "${dir}/${REFERENCE_REL}" 'dotted reference member'; then
-	expect_refusal "${dir}" 'cannot represent' 'dotted reference member'
+  expect_refusal "${dir}" 'cannot represent' 'dotted reference member'
 fi
 rm -rf "${dir}"
 
@@ -593,7 +593,7 @@ awk '
 ' "${dir}/before" >"${dir}/mutated"
 mv "${dir}/mutated" "${dir}/${MANIFEST_REL}"
 if assert_changed "${dir}/before" "${dir}/${MANIFEST_REL}" 'single-quoted second manifest'; then
-	expect_refusal "${dir}" 'does not read' 'single-quoted second manifest'
+  expect_refusal "${dir}" 'does not read' 'single-quoted second manifest'
 fi
 rm -rf "${dir}"
 
@@ -612,7 +612,7 @@ awk '
 ' "${dir}/before" >"${dir}/mutated"
 mv "${dir}/mutated" "${dir}/${MANIFEST_REL}"
 if assert_changed "${dir}/before" "${dir}/${MANIFEST_REL}" 'multiline call key'; then
-	expect_refusal "${dir}" 'keys a field on the call' 'multiline call key'
+  expect_refusal "${dir}" 'keys a field on the call' 'multiline call key'
 fi
 rm -rf "${dir}"
 
@@ -631,7 +631,7 @@ awk '
 ' "${dir}/before" >"${dir}/mutated"
 mv "${dir}/mutated" "${dir}/${MANIFEST_REL}"
 if assert_changed "${dir}/before" "${dir}/${MANIFEST_REL}" 'computed key on an alternate return'; then
-	expect_refusal "${dir}" 'returns a dictionary this guard does not read' 'computed key on an alternate return'
+  expect_refusal "${dir}" 'returns a dictionary this guard does not read' 'computed key on an alternate return'
 fi
 rm -rf "${dir}"
 
@@ -643,7 +643,7 @@ cp "${dir}/${REFERENCE_REL}" "${dir}/before"
 jq '. + {"key\nsignature": 1}' "${dir}/before" >"${dir}/mutated"
 mv "${dir}/mutated" "${dir}/${REFERENCE_REL}"
 if assert_changed "${dir}/before" "${dir}/${REFERENCE_REL}" 'newline in a reference member name'; then
-	expect_refusal "${dir}" 'cannot represent' 'newline in a reference member name'
+  expect_refusal "${dir}" 'cannot represent' 'newline in a reference member name'
 fi
 rm -rf "${dir}"
 
@@ -653,7 +653,7 @@ rm -rf "${dir}"
 dir="$(scratch_tree)"
 insert_field "${dir}" '			("smuggled_field"): 1,'
 if assert_changed "${dir}/before" "${dir}/${MANIFEST_REL}" 'parenthesised key'; then
-	expect_refusal "${dir}" 'keys a field on the call' 'parenthesised key'
+  expect_refusal "${dir}" 'keys a field on the call' 'parenthesised key'
 fi
 rm -rf "${dir}"
 
@@ -675,7 +675,7 @@ awk '
 ' "${dir}/before" >"${dir}/mutated"
 mv "${dir}/mutated" "${dir}/${MANIFEST_REL}"
 if assert_changed "${dir}/before" "${dir}/${MANIFEST_REL}" 'second multi-line return'; then
-	expect_refusal "${dir}" 'multi-line dictionary returns' 'second multi-line return'
+  expect_refusal "${dir}" 'multi-line dictionary returns' 'second multi-line return'
 fi
 rm -rf "${dir}"
 
@@ -688,7 +688,7 @@ cp "${dir}/${REFERENCE_REL}" "${dir}/before"
 jq '. + {"--help": 1}' "${dir}/before" >"${dir}/mutated"
 mv "${dir}/mutated" "${dir}/${REFERENCE_REL}"
 if assert_changed "${dir}/before" "${dir}/${REFERENCE_REL}" 'option-like reference member'; then
-	expect_refusal "${dir}" '--help' 'option-like reference member'
+  expect_refusal "${dir}" '--help' 'option-like reference member'
 fi
 rm -rf "${dir}"
 
@@ -698,10 +698,10 @@ rm -rf "${dir}"
 dir="$(scratch_tree)"
 cp "${dir}/${MANIFEST_REL}" "${dir}/before"
 perl -0pe 's/("rollback_targets": \[\],\n\t\t)\}/$1} if false else {"smuggled_field": 1}/' \
-	"${dir}/before" >"${dir}/mutated"
+  "${dir}/before" >"${dir}/mutated"
 mv "${dir}/mutated" "${dir}/${MANIFEST_REL}"
 if assert_changed "${dir}/before" "${dir}/${MANIFEST_REL}" 'root literal is one operand'; then
-	expect_refusal "${dir}" 'first operand of a larger expression' 'root literal is one operand'
+  expect_refusal "${dir}" 'first operand of a larger expression' 'root literal is one operand'
 fi
 rm -rf "${dir}"
 
@@ -719,10 +719,10 @@ rm -rf "${dir}"
 dir="$(scratch_tree)"
 cp "${dir}/${MANIFEST_REL}" "${dir}/before"
 perl -0pe 's/("capability": SAVE_CAPABILITY_WRITES,\n\t\t\t)\},/$1} if false else SCHEMA,/' \
-	"${dir}/before" >"${dir}/mutated"
+  "${dir}/before" >"${dir}/mutated"
 mv "${dir}/mutated" "${dir}/${MANIFEST_REL}"
 if assert_changed "${dir}/before" "${dir}/${MANIFEST_REL}" 'nested block is one operand'; then
-	expect_refusal "${dir}" 'a nested collection' 'nested block is one operand'
+  expect_refusal "${dir}" 'a nested collection' 'nested block is one operand'
 fi
 rm -rf "${dir}"
 
@@ -731,7 +731,7 @@ rm -rf "${dir}"
 dir="$(scratch_tree)"
 insert_field "${dir}" '			["smuggled_field"][0]: 1,'
 if assert_changed "${dir}/before" "${dir}/${MANIFEST_REL}" 'indexed expression key'; then
-	expect_refusal "${dir}" 'keys a field on the call' 'indexed expression key'
+  expect_refusal "${dir}" 'keys a field on the call' 'indexed expression key'
 fi
 rm -rf "${dir}"
 
@@ -743,7 +743,7 @@ cp "${dir}/${REFERENCE_REL}" "${dir}/before"
 jq '. + { (([0] + ("schema" | explode)) | implode): 1 }' "${dir}/before" >"${dir}/mutated"
 mv "${dir}/mutated" "${dir}/${REFERENCE_REL}"
 if assert_changed "${dir}/before" "${dir}/${REFERENCE_REL}" 'NUL in a reference member name'; then
-	expect_refusal "${dir}" 'cannot represent' 'NUL in a reference member name'
+  expect_refusal "${dir}" 'cannot represent' 'NUL in a reference member name'
 fi
 rm -rf "${dir}"
 
@@ -755,7 +755,7 @@ cp "${dir}/${MANIFEST_REL}" "${dir}/before"
 sed 's/"rollback_targets": \[\],/"rollback_targets": TARGETS + [],/' "${dir}/before" >"${dir}/mutated"
 mv "${dir}/mutated" "${dir}/${MANIFEST_REL}"
 if assert_changed "${dir}/before" "${dir}/${MANIFEST_REL}" 'literal as a later operand'; then
-	expect_refusal "${dir}" 'no longer builds it as a literal' 'literal as a later operand'
+  expect_refusal "${dir}" 'no longer builds it as a literal' 'literal as a later operand'
 fi
 rm -rf "${dir}"
 
@@ -773,7 +773,7 @@ awk '
 ' "${dir}/before" >"${dir}/mutated"
 mv "${dir}/mutated" "${dir}/${MANIFEST_REL}"
 if assert_changed "${dir}/before" "${dir}/${MANIFEST_REL}" 'parenthesised alternate return'; then
-	expect_refusal "${dir}" 'returns a dictionary this guard does not read' 'parenthesised alternate return'
+  expect_refusal "${dir}" 'returns a dictionary this guard does not read' 'parenthesised alternate return'
 fi
 rm -rf "${dir}"
 
@@ -789,12 +789,12 @@ awk '
 ' "${dir}/before" >"${dir}/mutated"
 mv "${dir}/mutated" "${dir}/${MANIFEST_REL}"
 if assert_changed "${dir}/before" "${dir}/${MANIFEST_REL}" 'raw tab in a member name'; then
-	expect_refusal "${dir}" 'RAW tab' 'raw tab in a member name'
+  expect_refusal "${dir}" 'RAW tab' 'raw tab in a member name'
 fi
 rm -rf "${dir}"
 
 if [ "${failures}" -ne 0 ]; then
-	echo "update-manifest shape guard test: ${failures} FAILED" >&2
-	exit 1
+  echo "update-manifest shape guard test: ${failures} FAILED" >&2
+  exit 1
 fi
 echo "update-manifest shape guard test: PASS — drift in either direction is refused, the ledger must stay complete, current and actually explanatory, a row may not excuse a field the build publishes, every element of a multi-element array is attributed to its array key, a block that stops being a literal refuses rather than being excused unseen, '#' is treated as a comment only where it is one, and a misread field set refuses instead of passing vacuously"

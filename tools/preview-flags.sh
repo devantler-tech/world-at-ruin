@@ -27,57 +27,57 @@ PREVIEW_FLAGS_FILE_DEFAULT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/previe
 # Prints one validated flag NAME per line. Returns non-zero, with the reason on
 # stderr, when the list cannot be trusted to configure a capture.
 read_preview_flags() {
-	local file="$1"
-	local line flag seen=' ' count=0
+  local file="$1"
+  local line flag seen=' ' count=0
 
-	if [ ! -f "$file" ]; then
-		printf 'preview-flags: no flag list at %s — the opt-in capture would photograph the default path\n' "$file" >&2
-		return 1
-	fi
+  if [ ! -f "$file" ]; then
+    printf 'preview-flags: no flag list at %s — the opt-in capture would photograph the default path\n' "$file" >&2
+    return 1
+  fi
 
-	# `|| [ -n "$line" ]` so a final line with no trailing newline is still read
-	# rather than silently dropped — a truncated list is a silent capture of the
-	# default path, which is the failure mode this guard exists for.
-	while IFS= read -r line || [ -n "$line" ]; do
-		# Strip a trailing carriage return so a CRLF-edited list does not turn
-		# every name into `WAR_FOO\r`, which fails the pattern below for a reason
-		# nobody can see in a diff.
-		line="${line%$'\r'}"
-		# Trim surrounding whitespace; an indented entry is a formatting choice,
-		# not a different flag.
-		line="${line#"${line%%[![:space:]]*}"}"
-		line="${line%"${line##*[![:space:]]}"}"
+  # `|| [ -n "$line" ]` so a final line with no trailing newline is still read
+  # rather than silently dropped — a truncated list is a silent capture of the
+  # default path, which is the failure mode this guard exists for.
+  while IFS= read -r line || [ -n "$line" ]; do
+    # Strip a trailing carriage return so a CRLF-edited list does not turn
+    # every name into `WAR_FOO\r`, which fails the pattern below for a reason
+    # nobody can see in a diff.
+    line="${line%$'\r'}"
+    # Trim surrounding whitespace; an indented entry is a formatting choice,
+    # not a different flag.
+    line="${line#"${line%%[![:space:]]*}"}"
+    line="${line%"${line##*[![:space:]]}"}"
 
-		case "$line" in
-		'' | '#'*) continue ;;
-		esac
+    case "$line" in
+    '' | '#'*) continue ;;
+    esac
 
-		flag="$line"
-		if ! [[ $flag =~ ^WAR_[A-Z0-9_]+$ ]]; then
-			printf 'preview-flags: %s: not a valid flag name: %s\n' "$file" "$flag" >&2
-			printf 'preview-flags: entries must match WAR_[A-Z0-9_]+ — one bare environment variable name per line\n' >&2
-			return 1
-		fi
+    flag="$line"
+    if ! [[ $flag =~ ^WAR_[A-Z0-9_]+$ ]]; then
+      printf 'preview-flags: %s: not a valid flag name: %s\n' "$file" "$flag" >&2
+      printf 'preview-flags: entries must match WAR_[A-Z0-9_]+ — one bare environment variable name per line\n' >&2
+      return 1
+    fi
 
-		# Duplicates are rejected rather than de-duplicated: the same flag listed
-		# twice means two edits disagreed about the set, and quietly collapsing
-		# them hides that.
-		case "$seen" in
-		*" $flag "*)
-			printf 'preview-flags: %s: %s listed more than once\n' "$file" "$flag" >&2
-			return 1
-			;;
-		esac
-		seen="$seen$flag "
+    # Duplicates are rejected rather than de-duplicated: the same flag listed
+    # twice means two edits disagreed about the set, and quietly collapsing
+    # them hides that.
+    case "$seen" in
+    *" $flag "*)
+      printf 'preview-flags: %s: %s listed more than once\n' "$file" "$flag" >&2
+      return 1
+      ;;
+    esac
+    seen="$seen$flag "
 
-		printf '%s\n' "$flag"
-		count=$((count + 1))
-	done <"$file"
+    printf '%s\n' "$flag"
+    count=$((count + 1))
+  done <"$file"
 
-	if [ "$count" -eq 0 ]; then
-		printf 'preview-flags: %s lists no flags — the opt-in capture would photograph the default path and report success\n' "$file" >&2
-		return 1
-	fi
+  if [ "$count" -eq 0 ]; then
+    printf 'preview-flags: %s lists no flags — the opt-in capture would photograph the default path and report success\n' "$file" >&2
+    return 1
+  fi
 }
 
 # check_preview_flag_consumers <client_dir> <flag>...
@@ -110,64 +110,64 @@ read_preview_flags() {
 # here-string is a redirect rather than a pipeline, so it sidesteps that without
 # a temp file to leak if `find` aborts under `errexit`.
 check_preview_flag_consumers() {
-	local client_dir="$1"
-	shift
-	local flag missing=0 executable_src
+  local client_dir="$1"
+  shift
+  local flag missing=0 executable_src
 
-	if [ ! -d "$client_dir" ]; then
-		printf 'preview-flags: no client tree at %s — cannot confirm any flag is consumed\n' "$client_dir" >&2
-		return 1
-	fi
+  if [ ! -d "$client_dir" ]; then
+    printf 'preview-flags: no client tree at %s — cannot confirm any flag is consumed\n' "$client_dir" >&2
+    return 1
+  fi
 
-	executable_src="$(find "$client_dir" -name '*.gd' -type f -exec awk '{sub(/#.*/, ""); print}' {} +)"
+  executable_src="$(find "$client_dir" -name '*.gd' -type f -exec awk '{sub(/#.*/, ""); print}' {} +)"
 
-	for flag in "$@"; do
-		if ! grep -qF "OS.get_environment(\"$flag\")" <<<"$executable_src"; then
-			printf 'preview-flags: %s is listed but no client script reads it\n' "$flag" >&2
-			printf 'preview-flags: expected an executable OS.get_environment("%s") under %s — a flag nothing consumes captures the DEFAULT world and still passes every check\n' "$flag" "$client_dir" >&2
-			missing=$((missing + 1))
-		fi
-	done
+  for flag in "$@"; do
+    if ! grep -qF "OS.get_environment(\"$flag\")" <<<"$executable_src"; then
+      printf 'preview-flags: %s is listed but no client script reads it\n' "$flag" >&2
+      printf 'preview-flags: expected an executable OS.get_environment("%s") under %s — a flag nothing consumes captures the DEFAULT world and still passes every check\n' "$flag" "$client_dir" >&2
+      missing=$((missing + 1))
+    fi
+  done
 
-	[ "$missing" -eq 0 ]
+  [ "$missing" -eq 0 ]
 }
 
 # Executed rather than sourced: emit the set in the requested shape.
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
-	mode="${1---env}"
-	file="${WAR_PREVIEW_FLAGS_FILE:-$PREVIEW_FLAGS_FILE_DEFAULT}"
+  mode="${1---env}"
+  file="${WAR_PREVIEW_FLAGS_FILE:-$PREVIEW_FLAGS_FILE_DEFAULT}"
 
-	# Resolved in FULL before anything is printed. The caller redirects this into
-	# the file it then sources and ships in the artifact, so a rejection halfway
-	# down the list must leave no output at all — a truncated set would export
-	# some treatments, photograph the rest on their default path, and look like a
-	# complete capture.
-	case "$mode" in
-	--names | --check | --check-consumers | --env) ;;
-	*)
-		printf 'usage: preview-flags.sh [--env|--names|--check|--check-consumers]\n' >&2
-		exit 2
-		;;
-	esac
+  # Resolved in FULL before anything is printed. The caller redirects this into
+  # the file it then sources and ships in the artifact, so a rejection halfway
+  # down the list must leave no output at all — a truncated set would export
+  # some treatments, photograph the rest on their default path, and look like a
+  # complete capture.
+  case "$mode" in
+  --names | --check | --check-consumers | --env) ;;
+  *)
+    printf 'usage: preview-flags.sh [--env|--names|--check|--check-consumers]\n' >&2
+    exit 2
+    ;;
+  esac
 
-	flags="$(read_preview_flags "$file")"
+  flags="$(read_preview_flags "$file")"
 
-	case "$mode" in
-	--check) ;;
-	# Deliberately NOT folded into --env, which the capture calls. The capture
-	# job is path-gated and can legitimately be skipped, whereas the test that
-	# calls this runs on every PR — so the earlier, cheaper job is the one that
-	# should catch a flag nothing reads. It also keeps the GPU step from
-	# depending on the client tree's layout.
-	--check-consumers)
-		# shellcheck disable=SC2086 # deliberate split: one argument per flag
-		check_preview_flag_consumers "$(dirname "$PREVIEW_FLAGS_FILE_DEFAULT")/../client" $flags
-		;;
-	--names) printf '%s\n' "$flags" ;;
-	# `NAME=1` lines, for a caller that sources this under `set -a`. The capture
-	# writes this straight into the artifact, so the record a reviewer opens is
-	# the same bytes that configured the run rather than a second description of
-	# it that can disagree.
-	--env) printf '%s\n' "$flags" | sed 's/$/=1/' ;;
-	esac
+  case "$mode" in
+  --check) ;;
+  # Deliberately NOT folded into --env, which the capture calls. The capture
+  # job is path-gated and can legitimately be skipped, whereas the test that
+  # calls this runs on every PR — so the earlier, cheaper job is the one that
+  # should catch a flag nothing reads. It also keeps the GPU step from
+  # depending on the client tree's layout.
+  --check-consumers)
+    # shellcheck disable=SC2086 # deliberate split: one argument per flag
+    check_preview_flag_consumers "$(dirname "$PREVIEW_FLAGS_FILE_DEFAULT")/../client" $flags
+    ;;
+  --names) printf '%s\n' "$flags" ;;
+  # `NAME=1` lines, for a caller that sources this under `set -a`. The capture
+  # writes this straight into the artifact, so the record a reviewer opens is
+  # the same bytes that configured the run rather than a second description of
+  # it that can disagree.
+  --env) printf '%s\n' "$flags" | sed 's/$/=1/' ;;
+  esac
 fi
