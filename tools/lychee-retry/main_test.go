@@ -109,6 +109,17 @@ func TestFundingPageDenialAllowsOneRetry(t *testing.T) {
 	}
 }
 
+// The retry compares the URL lychee checked, which is the remap's target.
+func TestFundingRetryMatchesTheRemappedURL(t *testing.T) {
+	config, err := os.ReadFile("../../.mega-linter.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(config), "/jscpd$ "+jscpdFundingURL+"'") {
+		t.Fatalf("the funding link must be remapped to %s, the URL that gets a retry", jscpdFundingURL)
+	}
+}
+
 func TestMissingValidatorFailsClosed(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	if _, err := check(nil, []string{"README.md"}); err == nil {

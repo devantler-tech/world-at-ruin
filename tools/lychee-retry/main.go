@@ -242,7 +242,8 @@ func writeLinkInput(targets []string) (string, error) {
 	return file.Name(), nil
 }
 
-const jscpdFundingURL = "https://opencollective.com/jscpd"
+// The funding link as checked, after the remap in .mega-linter.yml.
+const jscpdFundingURL = "https://opencollective.com/jscpd.json"
 
 func (entry link) retryable(attempt int) bool {
 	if entry.timedOut {
