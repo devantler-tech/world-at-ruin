@@ -7,6 +7,12 @@ on:
   pull_request:
   merge_group:
 
+# A newer PR run replaces the previous revision. Manual re-runs use their
+# own run ID so re-running an older revision cannot cancel the current one.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && github.run_attempt == '1' && format('war-ci-pr-{0}', github.event.pull_request.number) || format('war-ci-run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.run_attempt == '1' }}
+
 permissions:
   contents: read
 
@@ -1045,7 +1051,7 @@ jobs:
 
   client-scene-shards:
     name: Client scenes (${{ matrix.shard }})
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -1053,6 +1059,8 @@ jobs:
         shard: ["0", "1", "2"]
     env:
       SCENE_SHARD: ${{ matrix.shard }}
+      # SHA512-SUMS.txt entry for the Linux Arm64 editor of GODOT_VERSION.
+      GODOT_SHA512: dd59918da086bd49bde2f5450b5e567ff8650cbde9abbd7b8f4ca1197ff8c609baa38834666d032deafb47099078d7822279e2a0e06e5665745468f26533e7e2
     defaults:
       run:
         shell: bash --noprofile --norc tools/client-proof-step.sh {0}
@@ -1087,7 +1095,7 @@ jobs:
   client-scene-proof:
     name: Complete client scene union
     needs: [client-scene-shards]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 5
     outputs:
       complete: ${{ steps.proof.outputs.complete }}
@@ -1238,7 +1246,7 @@ jobs:
         id: capture-exported
         if: needs.detect-visual-changes.outputs.export_affecting == 'true'
         timeout-minutes: 15
-        uses: devantler-tech/world-at-ruin/.github/actions/capture-exported-head@009a71369e8e288fe94881dd3a25e1f04340177d
+        uses: devantler-tech/world-at-ruin/.github/actions/capture-exported-head@15fa9c14ba6a949b50eb3c69f1b268817f24294c
         with:
           archive-sha256: ${{ steps.export-client.outputs.archive-sha256 }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -1368,10 +1376,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    # Preserve the former reusable's per-invocation cancellation lane.
-    concurrency:
-      group: "lint-${{ github.repository }}-${{ github.ref }}-${{ github.workflow }}-false"
-      cancel-in-progress: true
     steps:
       - name: Harden runner
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
@@ -2760,13 +2764,13 @@ jobs:
     steps:
       - name: Capture the baked cloth comparison
         timeout-minutes: 15
-        uses: devantler-tech/world-at-ruin/.github/actions/capture-cloth-comparison@af247fdbd683c060ac00af436f98b9ca227906d7
+        uses: devantler-tech/world-at-ruin/.github/actions/capture-cloth-comparison@59c3369bf25047eac8144ef17315e1250f6df985
         with:
           mode: "off"
       - name: Capture the woven cloth default
         if: always() && !cancelled()
         timeout-minutes: 15
-        uses: devantler-tech/world-at-ruin/.github/actions/capture-cloth-comparison@af247fdbd683c060ac00af436f98b9ca227906d7
+        uses: devantler-tech/world-at-ruin/.github/actions/capture-cloth-comparison@59c3369bf25047eac8144ef17315e1250f6df985
         with:
           mode: "on"
 
@@ -2884,7 +2888,7 @@ jobs:
   ci-required-checks:
     name: CI - Required Checks
     timeout-minutes: 5
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     permissions:
       contents: read
       # aggregate-job-checks reads Actions metadata for check-workflow-startup.
@@ -2948,7 +2952,7 @@ jobs:
           CLOTH_RESULT: ${{ needs.frame-capture-cloth.result }}
           EVENT_NAME: ${{ github.event_name }}
         run: bash tools/client-proof-gate.sh
-      - uses: devantler-tech/.github/actions/aggregate-job-checks@b155208c9ede77fc0da9d390c30cdf8a18c9f5f6 # v26.12.20
+      - uses: devantler-tech/.github/actions/aggregate-job-checks@c1b899d8d7169adb849e3765f2722b7f19fec533 # v26.21.23
         with:
           check-workflow-startup: "true"
           # The capture jobs and detect-visual-changes are

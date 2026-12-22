@@ -195,8 +195,10 @@ the permanent blocking policy.
     runs the real HTTP controls against that adapter, its own lychee binary and the production
     config. The adapter uses native extraction, refuses extraction warnings, and deduplicates
     citations. Request timeouts, resets, Lychee connection failures and responses with HTTP
-    429, 500, 502, 503 or 504 share the same bounded budget. Persistent failures exhaust six
-    attempts. Healthy pages and 404s receive one request. The adapter rejects malformed,
+    429, 500, 502, 503 or 504 share the same bounded budget. An initial HTTP 403 from the jscpd
+    funding page gets one retry of the original URL. A repeated denial remains blocking.
+    Other persistent retryable failures exhaust six attempts. Healthy pages and 404s receive
+    one request. The adapter rejects malformed,
     incomplete or inconsistent reports. Local validation: run the two Go tests named in
     `.mega-linter.yml`, build the adapter, and set `LYCHEE_VALIDATOR` to that binary for the HTTP
     tests. Go and lychee are required; requests use a local fixture. Never accept an error status
@@ -205,6 +207,9 @@ the permanent blocking policy.
     remaps are refused until supported without replaying them.
   - `ci.yaml` (`pull_request` + `merge_group`) lints, tests and analyses. It is the gate on a
     change. Its required aggregate includes a reachable-vulnerability scan for both Go modules.
+    A new PR run cancels the previous initial CI run for that PR. Manual re-runs and
+    merge-group runs use their own run IDs, so they cannot cancel a different run.
+    `tools/local-lint-workflow.test.sh` verifies the concurrency and lint routing.
     Complete candidate sandbox and ordinary client proofs run in independent jobs with separate
     checkouts and private save seams. `CI - Required Checks` validates their evidence and then
     aggregates every required dependency within one five-minute job. Both workers must succeed

@@ -20,6 +20,7 @@ if ! jq -e '
 fi
 mutations=(
   '.jobs["ci-required-checks"].needs = ["client-ordinary"]'
+  '.jobs["ci-required-checks"]["runs-on"] = "ubuntu-latest"'
   '.jobs["ci-required-checks"].if = "false"'
   '.jobs["ci-required-checks"]["continue-on-error"] = true'
   '.jobs["ci-required-checks"].steps[3]["continue-on-error"] = true'
