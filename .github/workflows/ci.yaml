@@ -1246,7 +1246,7 @@ jobs:
         id: capture-exported
         if: needs.detect-visual-changes.outputs.export_affecting == 'true'
         timeout-minutes: 15
-        uses: devantler-tech/world-at-ruin/.github/actions/capture-exported-head@15fa9c14ba6a949b50eb3c69f1b268817f24294c
+        uses: devantler-tech/world-at-ruin/.github/actions/capture-exported-head@478d2aa9ad4429663f27d605c7e7f6b39789fdca
         with:
           archive-sha256: ${{ steps.export-client.outputs.archive-sha256 }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -1594,6 +1594,29 @@ jobs:
       - name: Exercise packaged defaults and real TLS admission
         run: bash tools/smoke-zone-container.sh world-at-ruin-zone:ci
 
+  nakama-native-contracts:
+    name: Nakama native profile contracts (${{ matrix.arch }})
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Prove native profile acceptance refuses partial observations
+        run: |
+          bash tools/nakama-native-harness.test.sh
+          bash tools/native-acceptance-workflow.test.sh
+          bash tools/issued-native-stability.test.sh
+          bash tools/issued-native-stability-workflow.test.sh
+
   nakama-native:
     name: Nakama native (${{ matrix.arch }}, ${{ matrix.profile }})
     timeout-minutes: 25
@@ -1612,12 +1635,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Prove native profile acceptance refuses partial observations
-        run: |
-          bash tools/nakama-native-harness.test.sh
-          bash tools/native-acceptance-workflow.test.sh
-          bash tools/issued-native-stability.test.sh
-          bash tools/issued-native-stability-workflow.test.sh
       - name: Build the explicitly experimental native bundle and acceptance image
         id: native-image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -2764,13 +2781,13 @@ jobs:
     steps:
       - name: Capture the baked cloth comparison
         timeout-minutes: 15
-        uses: devantler-tech/world-at-ruin/.github/actions/capture-cloth-comparison@59c3369bf25047eac8144ef17315e1250f6df985
+        uses: devantler-tech/world-at-ruin/.github/actions/capture-cloth-comparison@478d2aa9ad4429663f27d605c7e7f6b39789fdca
         with:
           mode: "off"
       - name: Capture the woven cloth default
         if: always() && !cancelled()
         timeout-minutes: 15
-        uses: devantler-tech/world-at-ruin/.github/actions/capture-cloth-comparison@59c3369bf25047eac8144ef17315e1250f6df985
+        uses: devantler-tech/world-at-ruin/.github/actions/capture-cloth-comparison@478d2aa9ad4429663f27d605c7e7f6b39789fdca
         with:
           mode: "on"
 
@@ -2914,6 +2931,7 @@ jobs:
         server-ci,
         gameserver-commit-trial,
         zone-container,
+        nakama-native-contracts,
         nakama-native,
         spire-native,
         owned-child-native,
@@ -2952,7 +2970,7 @@ jobs:
           CLOTH_RESULT: ${{ needs.frame-capture-cloth.result }}
           EVENT_NAME: ${{ github.event_name }}
         run: bash tools/client-proof-gate.sh
-      - uses: devantler-tech/.github/actions/aggregate-job-checks@c1b899d8d7169adb849e3765f2722b7f19fec533 # v26.21.23
+      - uses: devantler-tech/.github/actions/aggregate-job-checks@4440fc5c3d85d5f482ea982612238920f06c04e8 # v26.21.37
         with:
           check-workflow-startup: "true"
           # The capture jobs and detect-visual-changes are
@@ -2978,7 +2996,8 @@ jobs:
             ${{ needs.server-ci.result }}
             ${{ needs.gameserver-commit-trial.result }}
             ${{ needs.zone-container.result }}
-            ${{ needs.nakama-native.result }}
+            ${{ needs.nakama-native-contracts.result == 'success' && 'success' || 'failure' }}
+            ${{ needs.nakama-native.result == 'success' && 'success' || 'failure' }}
             ${{ needs.spire-native.result }}
             ${{ needs.owned-child-native.result == 'success' && 'success' || 'failure' }}
             ${{ needs.detect-visual-changes.result }}
