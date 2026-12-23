@@ -18,8 +18,8 @@ import (
 const (
 	canonicalArtifact                = "client-macos-universal"
 	canonicalArtifactPath            = "build/WorldAtRuin-${{ steps.version.outputs.version }}-macOS-universal.zip"
-	expectedAttachReleaseSHA256      = "88ceb911a76a139ee7686e49c56f2909434ef77aa36d6b8c0b61687f71c47f90"
-	expectedPublishReleaseSHA256     = "19224b78b549aa9bcb6ec56ea123b665c586ed0c69ddcb89da4517ea3770d848"
+	expectedAttachReleaseSHA256      = "3bca7d4b93fcad479491096fc33948f00fb0f4f46acbb38fa5d5416121f7a37b"
+	expectedPublishReleaseSHA256     = "eeeefd62087e2fa71fcc6970cf9d9b5024a76df29597f1a1e8fe6727d311a8c8"
 	attachReleaseJob                 = "attach-release"
 	publishReleaseJob                = "publish-release"
 	publishMacOSJob                  = "publish-macos"
