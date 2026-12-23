@@ -206,6 +206,15 @@ jobs:
           fi
           test -s "build/WorldAtRuin-${VERSION}-macOS-universal.zip"
 
+      - name: 📄 Add the open-source notices to the download
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          godot --headless --path client --script res://tools/engine_notices.gd -- "${PWD}/build/THIRD-PARTY-NOTICES.txt"
+          grep -q "Godot Engine contributors" build/THIRD-PARTY-NOTICES.txt
+          zip -jq "build/WorldAtRuin-${VERSION}-macOS-universal.zip" build/THIRD-PARTY-NOTICES.txt
+
       - name: 🚦 Verify the EXPORTED app boots AND reports the release version
         # Boot the shipped artifact, not the editor build. BOOT_OK is main.gd's
         # positive marker that the world actually built; asserting the version

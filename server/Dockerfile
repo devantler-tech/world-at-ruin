@@ -8,10 +8,15 @@ RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build -trimpath -buildvcs=false -o /out/zone ./cmd/zone \
     && CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build -trimpath -buildvcs=false -o /out/zoneprobe ./cmd/zoneprobe
+# Collect the license notices of every module in the binaries, plus the Go standard library's own.
+RUN go run github.com/google/go-licenses/v2@v2.0.1 save ./cmd/zone ./cmd/zoneprobe \
+      --ignore github.com/devantler-tech/world-at-ruin --save_path /out/licenses \
+    && cp "$(go env GOROOT)/LICENSE" /out/licenses/GO-LICENSE
 
 FROM scratch
 COPY --from=build /out/zone /zone
 COPY --from=build /out/zoneprobe /zoneprobe
+COPY --from=build /out/licenses /licenses
 # The probe needs normal public trust as well as its explicit fixture CA option.
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 USER 65532:65532
