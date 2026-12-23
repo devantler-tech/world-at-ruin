@@ -12,6 +12,15 @@ RUN CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build -trimpath -buildvcs=f
 RUN go run github.com/google/go-licenses/v2@v2.0.1 save ./cmd/zone ./cmd/zoneprobe \
       --ignore github.com/devantler-tech/world-at-ruin --save_path /out/licenses \
     && cp "$(go env GOROOT)/LICENSE" /out/licenses/GO-LICENSE
+# Fail the build when a module in any of the binaries has no notice.
+RUN for binary in /out/*; do \
+      [ -f "$binary" ] || continue; \
+      go version -m "$binary" > /tmp/modules || exit 1; \
+      while read -r kind module _; do \
+        [ "$kind" = dep ] || continue; \
+        [ -n "$(find "/out/licenses/$module" -type f 2>/dev/null)" ] || { echo "no license notice for $module"; exit 1; }; \
+      done < /tmp/modules; \
+    done
 
 FROM scratch
 COPY --from=build /out/zone /zone
