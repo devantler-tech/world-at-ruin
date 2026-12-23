@@ -15,17 +15,26 @@ func _init() -> void:
 		printerr("engine_notices: cannot write %s" % args[0])
 		quit(1)
 		return
-	file.store_string(
-		"World at Ruin is built with Godot Engine.\n\n%s\n" % Engine.get_license_text()
-	)
-	for component: Dictionary in Engine.get_copyright_info():
-		file.store_string("\n%s\n" % component["name"])
-		for part: Dictionary in component["parts"]:
-			for line: String in part["copyright"]:
-				file.store_string("  Copyright %s\n" % line)
-			file.store_string("  License: %s\n" % part["license"])
-	var licenses := Engine.get_license_info()
-	for name: String in licenses:
-		file.store_string("\n--- %s ---\n\n%s\n" % [name, licenses[name]])
+	# Flush before judging the write: a full disk can fail only then.
+	var stored := file.store_string(_notices())
+	file.flush()
+	if not stored or file.get_error() != OK:
+		printerr("engine_notices: incomplete write to %s" % args[0])
+		quit(1)
+		return
 	file.close()
 	quit(0)
+
+
+func _notices() -> String:
+	var text := "World at Ruin is built with Godot Engine.\n\n%s\n" % Engine.get_license_text()
+	for component: Dictionary in Engine.get_copyright_info():
+		text += "\n%s\n" % component["name"]
+		for part: Dictionary in component["parts"]:
+			for line: String in part["copyright"]:
+				text += "  Copyright %s\n" % line
+			text += "  License: %s\n" % part["license"]
+	var licenses := Engine.get_license_info()
+	for name: String in licenses:
+		text += "\n--- %s ---\n\n%s\n" % [name, licenses[name]]
+	return text
