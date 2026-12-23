@@ -57,8 +57,8 @@ github.com/alecthomas/units v0.0.0-20151022065526-2efee857e7cf/go.mod h1:ybxpYRF
 github.com/armon/circbuf v0.0.0-20150827004946-bbbad097214e/go.mod h1:3U/XgcO3hCbHZ8TKRvWD2dDTCfh9M9ya+I9JpbB7O8o=
 github.com/armon/go-metrics v0.0.0-20180917152333-f0300d1749da/go.mod h1:Q73ZrmVTwzkszR9V5SSuryQ31EELlFMUz1kKyl939pY=
 github.com/armon/go-radix v0.0.0-20180808171621-7fddfc383310/go.mod h1:ufUuZ+zHj4x4TnLV4JWEpy2hxWSpsRywHrMgIH9cCH8=
-github.com/aws/aws-sdk-go-v2 v1.50.0 h1:7nzUhcDVbRWXbHmOuPHVMVFI5NRILmEtHNSY3gMdoeY=
-github.com/aws/aws-sdk-go-v2 v1.50.0/go.mod h1:jfi83902qfTkliiBRHS2tIAbEwJddIeAH1Cfz+cjFYo=
+github.com/aws/aws-sdk-go-v2 v1.51.0 h1:YgeTMmAOHJmbxHhosw6etjGEKjceZZ82MsSBeSFJSMg=
+github.com/aws/aws-sdk-go-v2 v1.51.0/go.mod h1:mqpP5DVsc4MthqzeVMC+f2KBfAnF0wJxjw5FND0SMes=
 github.com/aws/aws-sdk-go-v2/internal/configsources v1.5.17 h1:vGpVYF/MpOuWbeeznUi4ZMu+95jRynbu3C2AItF81rE=
 github.com/aws/aws-sdk-go-v2/internal/configsources v1.5.17/go.mod h1:DzGXPtvefWkPJeuKuU75XKcWLlAkvNbrojYmT4DPNPU=
 github.com/aws/aws-sdk-go-v2/internal/endpoints/v2 v2.8.17 h1:k3CyGjg2nU8W4FXnQQY/4PWxMDAmhYd0GLDUkblHcKk=
@@ -69,8 +69,8 @@ github.com/aws/aws-sdk-go-v2/service/internal/accept-encoding v1.13.29 h1:1FLpyi
 github.com/aws/aws-sdk-go-v2/service/internal/accept-encoding v1.13.29/go.mod h1:vQfHGK4MWl8Z8dd7x9teEGMBTYG0QvSszARQyCkZKyE=
 github.com/aws/aws-sdk-go-v2/service/internal/endpoint-discovery v1.13.17 h1:uFeiVhLwBamXfz3tYYVC4of2TVARskJHNWe8vh90ugY=
 github.com/aws/aws-sdk-go-v2/service/internal/endpoint-discovery v1.13.17/go.mod h1:h7Izd0sV17zxfRSPcupEezbhb7aiOnN7iNOHep/Q4xs=
-github.com/aws/smithy-go v1.30.1 h1:iYSZVlE4m+O32f+sW1ukKNZQXWZkcaNu0xH1kefUQh4=
-github.com/aws/smithy-go v1.30.1/go.mod h1:YE2RhdIuDbA5E5bTdciG9KrW3+TiEONeUWCqxX9i1Fc=
+github.com/aws/smithy-go v1.31.0 h1:3UFIb1khhlIxojO6NfH6E8OpPISTXNKYv2aYAGxOW6A=
+github.com/aws/smithy-go v1.31.0/go.mod h1:YE2RhdIuDbA5E5bTdciG9KrW3+TiEONeUWCqxX9i1Fc=
 github.com/beorn7/perks v0.0.0-20180321164747-3a771d992973/go.mod h1:Dwedo/Wpr24TaqPxmxbtue+5NUziq4I4S80YR8gNf3Q=
 github.com/beorn7/perks v1.0.0/go.mod h1:KWe93zE9D1o94FZ5RNwFwVgaQK1VOXiVxmqh+CedLV8=
 github.com/bgentry/speakeasy v0.1.0/go.mod h1:+zsyZBPWlz7T6j88CTgSN5bM796AkVf0kBD4zp0CCIs=
