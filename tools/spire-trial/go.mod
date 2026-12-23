@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	github.com/devantler-tech/world-at-ruin/server v0.0.0
-	github.com/spiffe/go-spiffe/v2 v2.10.0
+	github.com/spiffe/go-spiffe/v2 v2.11.0
 	golang.org/x/sys v0.51.0
 	google.golang.org/grpc v1.86.0
 )
