@@ -2781,13 +2781,13 @@ jobs:
     steps:
       - name: Capture the baked cloth comparison
         timeout-minutes: 15
-        uses: devantler-tech/world-at-ruin/.github/actions/capture-cloth-comparison@59c3369bf25047eac8144ef17315e1250f6df985
+        uses: devantler-tech/world-at-ruin/.github/actions/capture-cloth-comparison@478d2aa9ad4429663f27d605c7e7f6b39789fdca
         with:
           mode: "off"
       - name: Capture the woven cloth default
         if: always() && !cancelled()
         timeout-minutes: 15
-        uses: devantler-tech/world-at-ruin/.github/actions/capture-cloth-comparison@59c3369bf25047eac8144ef17315e1250f6df985
+        uses: devantler-tech/world-at-ruin/.github/actions/capture-cloth-comparison@478d2aa9ad4429663f27d605c7e7f6b39789fdca
         with:
           mode: "on"
 
