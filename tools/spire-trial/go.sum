@@ -77,8 +77,8 @@ github.com/grpc-ecosystem/grpc-gateway/v2 v2.33.0 h1:5T5Ns3kMpWr+z3s5ZA0e7ljVyWN
 github.com/grpc-ecosystem/grpc-gateway/v2 v2.33.0/go.mod h1:oWNYw09cH8wl8fFgC5hKlBLxR4XfKy2KQpP8MJjeCcc=
 github.com/hashicorp/hcl v1.0.0 h1:0Anlzjpi4vEasTeNFn2mLJgTSwt0+6sfsiTG8qcWGx4=
 github.com/hashicorp/hcl v1.0.0/go.mod h1:E5yfLk+7swimpb2L/Alb/PJmXilQ/rhwaUYs4T20WEQ=
-github.com/heroiclabs/nakama-common v1.49.0 h1:12lavIxPU3Ep9ovRB8ZT0aT6138kal+1LYHIZO+1YlM=
-github.com/heroiclabs/nakama-common v1.49.0/go.mod h1:UVj7IzTJyDk48o7wKbJXQOTfxQJngsbg6sY/ekCRzs8=
+github.com/heroiclabs/nakama-common v1.50.0 h1:ydon/oIkbTUKCmzLq6FUvt5LMX4CtHU38vyByF3LHDQ=
+github.com/heroiclabs/nakama-common v1.50.0/go.mod h1:nwrbgSlglIFcXRDc8BB7pmd2jm2+5oJwG0BCgn47vaI=
 github.com/heroiclabs/nakama/v3 v3.42.0 h1:tuaMNceELSfN+QBWHp44rY0I+D5al+lRBlfSOFgczu8=
 github.com/heroiclabs/nakama/v3 v3.42.0/go.mod h1:2w4jE5uKPWxxbgG9ePuLo9IW0v+4HIJw2VsmyC6efoI=
 github.com/json-iterator/go v1.1.12 h1:PV8peI4a0ysnczrg+LtxykD8LfKY9ML6u2jnxaEnrnM=
