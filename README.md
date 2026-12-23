@@ -1,28 +1,31 @@
 # World at Ruin
 
-<img width="750" alt="image" src="https://github.com/user-attachments/assets/c637c97e-bf1c-4c2c-89f6-193943af4292" />
+**An open-world role-playing game built almost entirely by AI agents.** Watch it grow, or explore an
+early version yourself.
 
-A **source-available, cloud-native MMORPG built almost entirely by AI agents** — authored as code,
-built headlessly, and grown in public over years. This is the newest product of
-[devantler-tech](https://github.com/devantler-tech), a first-class member of the portfolio, and
-every visible change lands in the in-game dev log so progress can be watched by *playing*.
+![The ruin field at dusk: dunes, broken stones and a distant shrine under a low sun](docs/media/ruin-field.jpg)
 
-**The fiction:** a far-future world laid waste by a mystical disaster, now at rebirth. You wake in
-a cave with nothing but ragged clothes and bare hands, fight your way to the surface, and step into
-a barren world coming back to life — wasteland beside lush zones, new lifeforms and monsters,
-humanoids and aliens, iron swords beside laser blades. Medieval-futuristic, and the medieval feel
-wins.
+A mystical disaster has laid the world to waste, and it is only now coming back to life. You wake in a
+cave with ragged clothes and bare hands, and climb out into a land of ash, ruins and strange
+creatures. The style we are building towards mixes medieval and futuristic: iron swords beside laser
+blades.
 
-> **Status: pre-alpha — "Ashfall Reach".** You wake in the starter cave, shape your character
-> (body, face, equipment, skin — all persisted forward-only per the product law), and step out
-> into a procedurally generated ruin field: the Wardens' shrine, a seeded settlement, and
-> drifters in the open land. Ordinary play is local; combat and shared online progression are still
-> in development. Those arrive issue by issue via the
-> [roadmap](https://github.com/devantler-tech/world-at-ruin/issues?q=label%3Aroadmap); the
-> in-game dev log (`L`) is the precise changelog.
+![Torchlight on the layered rock of the starter cave](docs/media/starter-cave.jpg)
 
-**Want to see it without installing anything?** [Phase 0 — the taste gate](docs/phase-0/) has
-frames of the character and the cave, rendered from the running game.
+*Both pictures come from the running game, December 2026. Code generates the rock, the land and the
+creatures.*
+
+## What you can do today
+
+| You can | Still in development |
+|---|---|
+| Shape your character's body, face, skin and equipment | Combat |
+| Explore the starter cave, the ruins and a small settlement | Playing online with others |
+| See ash hounds at the wild edges of the land | Quests, rewards and lasting progress |
+| Read what changed in each version, inside the game | Windows and Linux versions |
+
+The goal is a full online role-playing game (MMORPG). It gets there issue by issue, on the public
+[roadmap](https://github.com/devantler-tech/world-at-ruin/issues?q=label%3Aroadmap).
 
 ## Play it
 
@@ -82,23 +85,8 @@ newest first — replaying after each build shows exactly what the agents grew.
 The [look-and-feel preview page](docs/previews/README.md) lists the available launch settings,
 comparison frames and the decisions still open.
 
-The ragged wrap has woven fibres, outward folds, a narrower waist and thinner
-closed edges. Leave the creator's wardrobe empty to inspect it. The angular cut,
-rigid panels, fraying and cloth motion still need work.
-[Geometry comparison frames](docs/evidence/issue-1273-soft-wrap/README.md)
-
-**Private server trial:** the owner can observe the developing server through the
-[verified localhost tunnel](docs/zone-tunnel.md). It shows scripted replicas with a
-separate temporary character; shared controls and online progression remain in development.
-
-**Allocator safety work:** the [inactive fence reference](server/internal/fencereference/README.md)
-has a runnable TLS allocation proof for requests that outlive their deadline.
-Production handoff still retains uncertain allocations until the real allocator
-can prove that they cannot commit later.
-The disabled [recovery-owner experiment](docs/adr/0039-reserve-one-acknowledged-recovery-owner.md)
-reserves a complete acknowledged drain for one fresh process. Lost replies and
-dead owners remain quarantined; this reservation does not yet recover barriers
-or release uncertain allocations.
+**Private server trial:** the owner can watch the developing server through the
+[verified localhost tunnel](docs/zone-tunnel.md). Shared play is still in development.
 
 ## What this is (and isn't)
 
