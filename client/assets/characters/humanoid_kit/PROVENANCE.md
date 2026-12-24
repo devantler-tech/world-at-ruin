@@ -91,14 +91,14 @@ Pieces (author attributions are courtesy — CC0 requires none):
 | `ruin_drake_helm` | hats02 `culturalibre_warrior_helmet` | culturalibre | CC0 |
 | `ashen_bindings` | gloves01 `culturalibre_hero-heroine_gloves_5` | culturalibre | CC0 |
 
-The first head-layer pair is intentionally exposed only through the guarded layered-outfit preview
-while its flat bake materials remain below the character-art bar. Baked GLB sha256:
+The first head-layer pair is offered to every player since #336. Its flat bake materials are still
+below the character-art bar. Baked GLB sha256:
 `relic_goggles` `66e0c8428c8e311a84dbd41e870e7d5f10bef59a4e776e1d5a68e3cd3093f41b`
 (3 882 096 bytes); `ruin_drake_helm`
 `dc2764375ea9d74eae03ed393cc140794fca89902e21d28d3ca74cd5075520b9`
 (526 004 bytes).
 
-`ashen_bindings` is the preview-only first hand-slot armor piece: a dark, rough, scalloped binding
+`ashen_bindings` is the first hand-slot armor piece: a dark, rough, scalloped binding
 that fits the early worn-light-armor tier without exposing a production writer before the retained
 reader release. Baked GLB sha256:
 `fdd81071ee4762321ca3ce8ce5701405d983640949ab927e4143e2cbfce215da`

@@ -25,17 +25,6 @@ const PRESETS := ["wanderer", "villager", "elder", "brute"]
 ## makes that safe expansion state representable and base-comparable in CI.
 const WRITER_VOCABULARY_PATH := "res://registries/character_writer_vocabulary.json"
 
-## Capability-2 reads baked in v0.50.0, so the contract release may expose this
-## preview. It remains deliberately opt-in until #336 replaces the raw controls
-## with an authored wardrobe surface suitable for every player.
-const LAYERED_OUTFIT_PICKERS_ENV := "WAR_LAYERED_OUTFIT_PICKERS"
-const LAYERED_OUTFIT_CAPABILITY := 2
-## The first head and hand pieces prove their authoring paths, but their flat
-## bake materials do not yet clear the character-art bar. Keep these new regions
-## on the same guarded preview as the raw layered controls; saved recipes remain
-## readable because this list gates origination only (#329, #544).
-const PREVIEW_ONLY_OUTFIT_REGIONS := ["head", "hands"]
-
 ## What each archetype is, in the player's terms. The recipes carry their own
 ## `comment`, but those are written for whoever maintains the kit ("first recipe
 ## on the gender/phenotype axes") — not for someone choosing a body.
@@ -286,18 +275,11 @@ func _build_panel() -> void:
 	# picker whose only entry is "none" is a row the player cannot use. Showing
 	# all thirteen would have added nine dead rows to a screen already faulted
 	# for reading as a debug panel (#227). Each region appears when a baked piece
-	# is activated in the production writer vocabulary, except a new below-bar
-	# region held behind the existing layered-outfit preview.
+	# is activated in the production writer vocabulary.
 	var equipment_registry := CharacterFactory.equipment_registry()
-	var layered_outfit := layered_outfit_pickers_enabled()
 	for slot: String in pickable_regions(equipment_registry):
-		if slot in PREVIEW_ONLY_OUTFIT_REGIONS and not layered_outfit:
-			continue
-		if layered_outfit:
-			for layer: String in pickable_layers(equipment_registry, slot):
-				_add_layer_outfit_picker(outfit, slot, layer)
-		else:
-			_add_region_outfit_picker(outfit, slot)
+		for layer: String in pickable_layers(equipment_registry, slot):
+			_add_layer_outfit_picker(outfit, slot, layer)
 	var skin := _add_section(content, "SKIN")
 	_add_skin_picker(skin)
 
@@ -533,34 +515,7 @@ func _add_shape_slider(into: Container, shape_name: String) -> void:
 	_shape_sliders[shape_name] = slider
 
 
-## The contract-stage opt-in for the independent layer controls. Empty, unset
-## and every value except literal `1` fail closed; the capability check prevents
-## an older expansion build from activating the writer through the same flag.
-static func layered_outfit_pickers_enabled() -> bool:
-	return UpdateManifest.SAVE_CAPABILITY_WRITES >= LAYERED_OUTFIT_CAPABILITY \
-		and OS.get_environment(LAYERED_OUTFIT_PICKERS_ENV) == "1"
-
-
-## The shipped default: one region picker. A layered recipe is shown through
-## its outermost piece and made read-only because this control cannot honestly
-## represent both layers at once. It also cannot originate a layered list.
-func _add_region_outfit_picker(into: Container, slot: String) -> void:
-	var row := _new_labeled_row(into, CreatorNames.label(slot))
-	var picker := OptionButton.new()
-	picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	CreatorNames.add_choice(picker, "", "Nothing")
-	for piece_name: String in _pieces_in_slot(CharacterFactory.equipment_registry(), slot):
-		_add_garment_choice(picker, piece_name)
-	picker.item_selected.connect(func(index: int) -> void:
-		if _syncing:
-			return
-		_set_recipe_region_equipment(slot, CreatorNames.saved_name_at(picker, index))
-		_player.set_character(_recipe))
-	row.add_child(picker)
-	_outfit_pickers[slot] = picker
-
-
-## Opt-in preview: one OptionButton per recipe-addressable (region, layer) pair.
+## One OptionButton per recipe-addressable (region, layer) pair.
 ## "Nothing" plus every production-activated piece that fits there. A region may
 ## carry clothing with armour over it, so collapsing the pair to one picker
 ## hides the inner piece and makes a valid layered recipe impossible to edit
@@ -729,23 +684,8 @@ func _set_recipe_bone(field: String, key: String, value: float) -> void:
 ## Equipment entered the recipe format at version 2 and skin at version 3, so
 ## a recipe only claims the newest version its fields need — older saves stay
 ## untouched at their own version.
-func _set_recipe_region_equipment(slot: String, piece_name: String) -> void:
-	if not _recipe.has("equipment"):
-		_recipe["equipment"] = {}
-	if piece_name == "":
-		_recipe["equipment"].erase(slot)
-	else:
-		# The default picker speaks for the whole region. It intentionally writes
-		# one plain name and is disabled whenever a layered value is loaded.
-		_recipe["equipment"][slot] = piece_name
-	if _recipe["equipment"].is_empty():
-		_recipe.erase("equipment")
-	_restamp_version()
-
-
-## Contract-stage mutation. The opt-in production controls reach this only after
-## v0.50.0 has baked capability-2 reads; the focused UI test proves each edit
-## leaves every untouched layer byte-identical.
+## Puts a piece on one layer of a region, or takes it off. The focused UI test
+## proves each edit leaves every untouched layer byte-identical.
 func _set_recipe_equipment(slot: String, layer: String, piece_name: String) -> void:
 	if not _recipe.has("equipment"):
 		_recipe["equipment"] = {}
@@ -807,16 +747,6 @@ func _worn_by_layer(slot: String) -> Dictionary:
 	return out
 
 
-## The outermost piece worn on a region — what the default single picker shows.
-func _outermost(slot: String) -> String:
-	var worn := _worn_by_layer(slot)
-	var shown := ""
-	for layer: String in CharacterFactory.LAYERS:
-		if layer in worn:
-			shown = worn[layer]
-	return shown
-
-
 func _restamp_version() -> void:
 	if int(_recipe.get("version", 0)) > CharacterFactory.RECIPE_WRITE_VERSION:
 		return
@@ -835,8 +765,7 @@ func _restamp_version() -> void:
 
 
 ## Does any region hold more than one piece? Saving must not downgrade the
-## version out from under the layered list form the contract-stage panel edits
-## and the default panel preserves read-only.
+## version out from under the layered list form.
 func _uses_layered_equipment() -> bool:
 	for slot: String in (_recipe.get("equipment", {}) as Dictionary):
 		if _recipe["equipment"][slot] is Array:
@@ -863,15 +792,9 @@ func _sync_sliders_from_recipe() -> void:
 		(_bone_sliders[spec[0]] as HSlider).value = _recipe.get(spec[1], {}).get(spec[2], 1.0)
 	for slot: String in _outfit_pickers:
 		var worn := _worn_by_layer(slot)
-		var controls: Variant = _outfit_pickers[slot]
-		if controls is Dictionary:
-			for layer: String in (controls as Dictionary):
-				var layer_picker: OptionButton = controls[layer]
-				CreatorNames.select_saved_name(layer_picker, String(worn.get(layer, "")))
-		else:
-			var picker := controls as OptionButton
-			CreatorNames.select_saved_name(picker, _outermost(slot))
-			picker.disabled = worn.size() > 1
+		var pickers: Dictionary = _outfit_pickers[slot]
+		for layer: String in pickers:
+			CreatorNames.select_saved_name(pickers[layer], String(worn.get(layer, "")))
 	if _skin_picker != null:
 		CreatorNames.select_saved_name(_skin_picker, String(_recipe.get("skin", "")))
 	_syncing = false

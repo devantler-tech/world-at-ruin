@@ -39,7 +39,6 @@ fi
 if [ "$FIRST_RUN" = "true" ]; then
   WAR_SHOT_DIR="${RUNNER_TEMP}/shots-base" \
     WAR_SCENARIO=first_run \
-    WAR_LAYERED_OUTFIT_PICKERS=1 \
     WAR_SAVE_PATH="${RUNNER_TEMP}/no_such_save_base.json" \
     WAR_VAULT_PATH="${RUNNER_TEMP}/no_such_save_base_vault.json" \
     WAR_BOOT_RECOVERY_PATH="${RUNNER_TEMP}/no_such_save_base_recovery.json" \
