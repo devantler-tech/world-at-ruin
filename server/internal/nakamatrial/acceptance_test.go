@@ -61,7 +61,7 @@ func TestLockedBundleLoadsAndRejectsMismatch(t *testing.T) {
 		t.Fatal("deliberately mismatched plugin missing")
 	}
 	refused := f.launch(map[string]string{}, bad, 10, false)
-	if refused.err == nil || !strings.Contains(refused.log.String(), "plugin") {
+	if refused.err == nil || !strings.Contains(refused.log.String(), "plugin was built with a different version of package") {
 		t.Fatal("native runtime did not reject incompatible plugin")
 	}
 }

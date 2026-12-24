@@ -45,6 +45,8 @@ RUN case "$RUNTIME_PROFILE" in \
       github.com/devantler-tech/world-at-ruin/server/internal/nakamatrial
 
 FROM source AS build
+# The last command below makes a plugin that Nakama must refuse. Without inlining, its copy of
+# Nakama's own runtime package differs from the server's. That rebuilds only what depends on it.
 RUN mkdir -p /out \
     && bash /source/tools/prepare-native-controlplane.sh /out/controlplane \
     && go -C /source/tools/gameserver-commit-trial test -mod=readonly -trimpath -buildvcs=false ./cmd/nativefixture \
@@ -64,7 +66,8 @@ RUN build_profile="$RUNTIME_PROFILE"; if [ "$build_profile" = issued-spire ]; th
       -c -o /out/native-trial.test github.com/devantler-tech/world-at-ruin/server/internal/nakamatrial \
     && mkdir /out/bundle/mismatched-modules \
     && go build -mod=readonly -modfile="$graph" -trimpath -buildvcs=false \
-      -race -buildmode=plugin -o /out/bundle/mismatched-modules/world_at_ruin.so ./cmd/nakama
+      -gcflags=github.com/heroiclabs/nakama-common/runtime=-l \
+      -buildmode=plugin -o /out/bundle/mismatched-modules/world_at_ruin.so ./cmd/nakama
 RUN mkdir -p /opt/spire \
     && if [ "$RUNTIME_PROFILE" = issued-spire ]; then \
       case "$TARGETARCH" in \
