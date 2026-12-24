@@ -242,7 +242,7 @@ It publishes a **contract, not a delivery**: what this build reads, writes and s
 would tell a client where to *fetch* something is withheld, and each omission is **load-bearing**:
 
 - **`pack.full` / `pack.deltas`** — there is no pack. This doc defines `pack.full` as a mountable
-  cumulative `.pck`, but CD builds and publishes a macOS `.app` ZIP (one export preset, no `patches=`).
+  cumulative `.pck`, but CD builds and publishes a macOS `.app` ZIP (no preset declares `patches=`).
   Recording that ZIP would make it pass `RollbackSelection.is_wellformed`, so a recovery after a failed
   pack update could select it and hand an **application archive to the pack-mount path**, which cannot
   restore anything. Withheld until child 3 produces a real pack artifact.
