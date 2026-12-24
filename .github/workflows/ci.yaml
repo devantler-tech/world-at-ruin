@@ -1618,13 +1618,15 @@ jobs:
           bash tools/issued-native-stability-workflow.test.sh
 
   nakama-native:
-    name: Nakama native (${{ matrix.arch }}, ${{ matrix.profile }})
+    name: Nakama native (${{ matrix.arch }}, ${{ matrix.profile }}, ${{ matrix.part }})
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
         arch: [amd64, arm64]
         profile: [native, issued, issued-spire]
+        # The checks do not need the image, so they run beside it.
+        part: [checks, acceptance]
         include:
           - arch: amd64
             runner: ubuntu-latest
@@ -1635,7 +1637,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Test the native runtime and scan it for vulnerabilities
+        if: matrix.part == 'checks'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: server/Dockerfile.nakama-native
+          target: checks
+          build-args: |
+            EXPERIMENTAL=true
+            RUNTIME_PROFILE=${{ matrix.profile }}
       - name: Build the explicitly experimental native bundle and acceptance image
+        if: matrix.part == 'acceptance'
         id: native-image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -1647,6 +1660,7 @@ jobs:
           load: true
           tags: world-at-ruin-nakama-native:ci
       - name: Exercise the actual packaged runtime against disposable PostgreSQL
+        if: matrix.part == 'acceptance'
         env:
           NATIVE_PROFILE: ${{ matrix.profile }}
           IMAGE_ID: ${{ steps.native-image.outputs.imageid }}
