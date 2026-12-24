@@ -1528,6 +1528,8 @@ func _build_shrine() -> void:
 
 	_brazier_mesh = MeshInstance3D.new()
 	_brazier_mesh.mesh = ShrineArt.fire(WORLD_SEED)
+	# Fire gives light; it must not shade the bowl from the lamp just above it.
+	_brazier_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var ember := StandardMaterial3D.new()
 	ember.albedo_color = COL_EMBER
 	ember.emission_enabled = true
