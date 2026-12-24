@@ -441,7 +441,8 @@ jobs:
           mkdir app
           case "${PLATFORM}" in
             Windows)
-              unzip -q "build/WorldAtRuin-${VERSION}-Windows-x86_64.zip" -d app
+              # The archive tool that ships with Windows; the runner has no unzip.
+              "${SYSTEMROOT}/System32/tar.exe" -xf "build/WorldAtRuin-${VERSION}-Windows-x86_64.zip" -C app
               GAME=app/WorldAtRuin.exe ;;
             Linux)
               tar -xzf "build/WorldAtRuin-${VERSION}-Linux-x86_64.tar.gz" -C app
