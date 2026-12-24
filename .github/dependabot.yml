@@ -18,6 +18,16 @@ updates:
       # for a nested module path, so Dependabot can never update it. It is moved
       # on purpose, together with the change to server/nakama-issued-runtime.
       - dependency-name: "github.com/devantler-tech/world-at-ruin/server/nakama-issued-runtime"
+      # The server's tests use Agones client code that does not compile with the Kubernetes
+      # 0.38 libraries, up to Agones 1.63.0 (#1958). `go build` passes; `go vet ./...` shows
+      # it. Remove this hold once that passes. Patch and security updates still arrive.
+      - dependency-name: "k8s.io/*"
+        update-types: ["version-update:semver-minor"]
+    groups:
+      # These libraries are released together and should move together.
+      kubernetes:
+        patterns:
+          - "k8s.io/*"
 
   # The explicitly experimental issued runtime has independent module locks.
   - package-ecosystem: gomod
