@@ -1489,20 +1489,26 @@ func _build_shrine() -> void:
 	rng.seed = WORLD_SEED + 7
 	var stone := _masonry_material(COL_STONE.lightened(0.08))
 
+	# A monolith is one stone, so its material lays no courses across it.
+	var monolith := _masonry_material(COL_STONE.lightened(0.08))
+	monolith.set_shader_parameter("course_height", 50.0)
+	monolith.set_shader_parameter("block_length", 50.0)
+	monolith.set_shader_parameter("joint_width", 0.0005)
+
 	# Ring of seven monoliths facing the flame.
 	for i in 7:
 		var angle := TAU * i / 7.0
 		var pos := Vector3(cos(angle) * 6.0, 0, sin(angle) * 6.0)
-		var mesh := BoxMesh.new()
-		mesh.size = Vector3(0.9, rng.randf_range(2.6, 3.4), 0.5)
-		var body := _solid(mesh, stone)
+		var size := Vector3(0.9, rng.randf_range(2.6, 3.4), 0.5)
+		var mesh := WornRock.build(size, WORLD_SEED * 7 + i, Vector3.ZERO, 1.0, true)
+		var body := _solid(mesh, monolith)
 		# Yaw is geometric, not drawn, so computing it before seating leaves the
 		# rng stream untouched. The ±0.05 rad tilt is too small to move a
 		# footprint and is applied after, as before.
 		var yaw := -angle + PI / 2.0
 		var fp := _world_polygon(_footprint_polygon(mesh, Vector3(0.0, yaw, 0.0)), pos.x, pos.z)
 		var seat := _footprint_ground(fp)
-		body.position = Vector3(pos.x, seat.x + mesh.size.y / 2.0 - 0.2, pos.z)
+		body.position = Vector3(pos.x, seat.x + size.y / 2.0 - 0.2, pos.z)
 		body.rotation.y = yaw
 		body.rotation.x = rng.randf_range(-0.05, 0.05)
 		shrine.add_child(body)
@@ -1513,10 +1519,7 @@ func _build_shrine() -> void:
 	# The mesh is built FIRST so the footprint is derived from it rather than
 	# hand-copied: a literal here would silently drift from bottom_radius and
 	# reintroduce, for the pedestal alone, the very defect this seating fixes.
-	var pedestal_mesh := CylinderMesh.new()
-	pedestal_mesh.top_radius = 0.7
-	pedestal_mesh.bottom_radius = 0.9
-	pedestal_mesh.height = 1.0
+	var pedestal_mesh := ShrineArt.hearth()
 	var pedestal_fp := _world_polygon(_footprint_polygon(pedestal_mesh, Vector3.ZERO), 0.0, 0.0)
 	var ground := _footprint_ground(pedestal_fp).x
 	var pedestal := _solid(pedestal_mesh, stone)
@@ -1524,17 +1527,14 @@ func _build_shrine() -> void:
 	shrine.add_child(pedestal)
 
 	_brazier_mesh = MeshInstance3D.new()
-	var flame := SphereMesh.new()
-	flame.radius = 0.32
-	flame.height = 0.64
-	_brazier_mesh.mesh = flame
+	_brazier_mesh.mesh = ShrineArt.fire(WORLD_SEED)
 	var ember := StandardMaterial3D.new()
 	ember.albedo_color = COL_EMBER
 	ember.emission_enabled = true
 	ember.emission = COL_EMBER
 	ember.emission_energy_multiplier = 1.8
 	_brazier_mesh.set_surface_override_material(0, ember)
-	_brazier_mesh.position = Vector3(0, ground + 1.25, 0)
+	_brazier_mesh.position = Vector3(0, ground + 0.8, 0)
 	shrine.add_child(_brazier_mesh)
 
 	_brazier_light = OmniLight3D.new()

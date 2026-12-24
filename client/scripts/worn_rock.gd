@@ -1,6 +1,7 @@
-class_name EntranceRock
+class_name WornRock
 extends RefCounted
-## The fallen slabs that frame the starter cave's mouth.
+## Weathered stone: the fallen slabs that frame the starter cave's mouth and the
+## standing stones of the Wardens' shrine.
 ##
 ## Each one starts as a box of the authored size and only ever loses material:
 ## corners break off, beds weather back at different rates and the top tapers.
@@ -11,18 +12,21 @@ extends RefCounted
 ## cave's own shader draws both as one stone, in the region they stand in.
 
 ## Edge length of a surface cell, in metres. Fine enough for a ledge to cast its
-## own shadow, coarse enough that all eight rocks stay near 36,000 triangles.
+## own shadow, coarse enough that the cave mouth's eight rocks stay near 36,000 triangles.
 const CELL := 0.11
 ## The hull's baked stone tint. Alpha is its sky exposure: 0 is cave wall and 1 is
 ## weathered outside. Between the two, the cave's coloured beds still show, as
 ## they do on the hull right beside these rocks.
 const TINT := Color(0.50, 0.44, 0.36, 0.6)
 const CHIPS := 9
+## The share of a standing rock's height over which its foot gives way to wear.
+const FOOT := 0.3
 const BEDS_PER_METRE := 2.6
 
 
+## A [param standing] rock was set upright by hands: it keeps its full, flat foot.
 static func build(size: Vector3, rock_seed: int, region_rock_delta := Vector3.ZERO,
-		region_ash_value := 1.0) -> ArrayMesh:
+		region_ash_value := 1.0, standing := false) -> ArrayMesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = rock_seed
 	var chips := _chips(rng, size)
@@ -54,7 +58,10 @@ static func build(size: Vector3, rock_seed: int, region_rock_delta := Vector3.ZE
 						if not seen.has(at):
 							seen[at] = verts.size()
 							var unit := Vector3(at) / Vector3(cells) - Vector3.ONE * 0.5
-							verts.append(_weather(unit * size, size, chips, beds, noise))
+							var worn := _weather(unit * size, size, chips, beds, noise)
+							if standing:
+								worn = (unit * size).lerp(worn, smoothstep(0.0, FOOT, unit.y + 0.5))
+							verts.append(worn)
 						quad.append(seen[at])
 					# Godot's front faces are clockwise.
 					if side == 1:

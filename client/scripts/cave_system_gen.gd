@@ -47,6 +47,7 @@ const TERRAIN_HEIGHT_RANGE := 32.0
 const WALL_NOISE := 0.55 ## Low-frequency wall undulation amplitude.
 const HULL_ROCK := 3.0 ## Massif wall thickness around the carved voids.
 
+const ROCK_SHADER := preload("res://shaders/cave_rock.gdshader")
 const COL_ROCK_LIGHT := Color(0.56, 0.42, 0.27)
 const COL_ROCK_DARK := Color(0.33, 0.24, 0.16)
 const COL_SEDIMENT := Color(0.52, 0.44, 0.33)
@@ -1007,7 +1008,7 @@ func rebuild(terrain_h: Callable = func(_x: float, _z: float) -> float: return 0
 	last_layout = lay
 
 	var mat := ShaderMaterial.new()
-	mat.shader = load("res://shaders/cave_rock.gdshader")
+	mat.shader = ROCK_SHADER
 	mesh.surface_set_material(0, mat)
 
 	var mi := MeshInstance3D.new()
@@ -1262,9 +1263,9 @@ func _entrance_rock(terrain_material: Callable, at: Vector2, size: Vector3, inde
 		var sample: Dictionary = terrain_material.call(at.x, at.y)
 		delta = sample.get(&"region_rock_delta", delta) as Vector3
 		ash = sample.get(&"region_ash_value", ash) as float
-	var mesh := EntranceRock.build(size, seed_value * 31 + index, delta, ash)
+	var mesh := WornRock.build(size, seed_value * 31 + index, delta, ash)
 	var rock := ShaderMaterial.new()
-	rock.shader = load("res://shaders/cave_rock.gdshader")
+	rock.shader = ROCK_SHADER
 	mesh.surface_set_material(0, rock)
 	var body := StaticBody3D.new()
 	body.name = "EntranceRock%d" % index
