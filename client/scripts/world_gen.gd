@@ -1517,7 +1517,7 @@ func _build_shrine() -> void:
 	# flame, light, interact handle) so they keep their fixed relative offsets;
 	# it is the pedestal's own footprint that decides it.
 	# The mesh is built FIRST so the footprint is derived from it rather than
-	# hand-copied: a literal here would silently drift from bottom_radius and
+	# hand-copied: a literal here would silently drift from the hearth's foot and
 	# reintroduce, for the pedestal alone, the very defect this seating fixes.
 	var pedestal_mesh := ShrineArt.hearth()
 	var pedestal_fp := _world_polygon(_footprint_polygon(pedestal_mesh, Vector3.ZERO), 0.0, 0.0)

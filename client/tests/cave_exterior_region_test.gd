@@ -200,7 +200,8 @@ func _test_entrance_rock_follows_the_region(world: WorldGen) -> void:
 
 
 ## How far an entrance rock is shifted from the baseline stone, carried per vertex
-## the way the hull carries it. Every vertex must agree, because a rock is sampled where it stands.
+## the way the hull carries it. Every vertex must agree, because a rock is sampled
+## where it stands.
 ## Anything unreadable comes back non-finite, so it fails rather than being skipped.
 func _entrance_rock_delta(rock: MeshInstance3D) -> Vector3:
 	var arrays := rock.mesh.surface_get_arrays(0)
