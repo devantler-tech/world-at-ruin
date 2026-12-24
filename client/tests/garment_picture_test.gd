@@ -68,6 +68,7 @@ func _check_menus() -> String:
 	# The portraits come first, then one garment picture for each frame.
 	var portrait := ArchetypePortrait.new()
 	portrait.setup("wanderer")
+	add_child(portrait)
 	creator._portraits.append(portrait)
 	creator.call("_process", 0.0)
 	if not portrait.is_realized or _pictures_taken(creator) != 0:
