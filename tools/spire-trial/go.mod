@@ -10,7 +10,7 @@ require (
 )
 
 require (
-	agones.dev/agones v1.62.0 // indirect
+	agones.dev/agones v1.63.0 // indirect
 	github.com/Microsoft/go-winio v0.6.4 // indirect
 	github.com/coder/websocket v1.8.16 // indirect
 	github.com/go-jose/go-jose/v4 v4.1.9 // indirect
