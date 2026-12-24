@@ -176,24 +176,16 @@ func _test_entrance_rock_follows_the_region(world: WorldGen) -> void:
 			continue
 		for sub in (child as Node).get_children():
 			var mi := sub as MeshInstance3D
-			if mi == null or not (mi.mesh is BoxMesh):
-				continue
-			var mat := mi.get_surface_override_material(0) as StandardMaterial3D
-			if mat == null:
+			if mi == null or mi.mesh == null:
 				continue
 			var w: Vector3 = to_world * (child as Node3D).position
 			var at: Dictionary = world.ground_material_at(w.x, w.z)
 			var delta: Vector3 = at[&"region_rock_delta"]
-			var want := Color(
-				maxf(0.0, CaveSystemGen.BOULDER_ALBEDO.r + delta.x),
-				maxf(0.0, CaveSystemGen.BOULDER_ALBEDO.g + delta.y),
-				maxf(0.0, CaveSystemGen.BOULDER_ALBEDO.b + delta.z))
+			var carried := _entrance_rock_delta(mi)
 			checked += 1
-			if absf(mat.albedo_color.r - want.r) > EPS \
-					or absf(mat.albedo_color.g - want.g) > EPS \
-					or absf(mat.albedo_color.b - want.b) > EPS:
-				_fail("entrance rock at %s carries %s, not the region's %s" %
-					[w, mat.albedo_color, want])
+			if not carried.is_finite() or (carried - delta).length() > EPS * 2.0:
+				_fail("entrance rock at %s carries the shift %s, not the region's %s" %
+					[w, carried, delta])
 				return
 			if delta.length() > EPS:
 				shifted += 1
@@ -205,6 +197,27 @@ func _test_entrance_rock_follows_the_region(world: WorldGen) -> void:
 	if shifted == 0:
 		_fail("all %d entrance rocks carry the baseline colour — none followed its region"
 			% checked)
+
+
+## How far an entrance rock is shifted from the baseline stone. A plain box says
+## it in its material colour; a shaped rock says it per vertex, the way the hull
+## does. Every vertex must agree, because a rock is sampled where it stands.
+## Anything unreadable comes back non-finite, so it fails rather than being skipped.
+func _entrance_rock_delta(rock: MeshInstance3D) -> Vector3:
+	var painted := rock.get_surface_override_material(0) as StandardMaterial3D
+	if painted != null:
+		return Vector3(painted.albedo_color.r, painted.albedo_color.g, painted.albedo_color.b) \
+			- Vector3(0.41, 0.36, 0.3)
+	var arrays := rock.mesh.surface_get_arrays(0)
+	if arrays[Mesh.ARRAY_TEX_UV] == null or arrays[Mesh.ARRAY_TEX_UV2] == null:
+		return Vector3.INF
+	var uv := arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+	var uv2 := arrays[Mesh.ARRAY_TEX_UV2] as PackedVector2Array
+	var first := Vector3(uv[0].x, uv[0].y, uv2[0].x)
+	for i in uv.size():
+		if not first.is_equal_approx(Vector3(uv[i].x, uv[i].y, uv2[i].x)):
+			return Vector3.INF
+	return first
 
 
 ## LAW 3c — the "no region data" sentinel cannot collide with a real region.
