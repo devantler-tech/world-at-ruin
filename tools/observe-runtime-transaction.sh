@@ -86,16 +86,17 @@ done <"$state/plan"
 if [ "$count" -eq 0 ]; then exit 1; fi
 # APT fetches one archive at a time from this slow service, so fetch the planned ones side by side
 # first. This is only a head start: APT fetches whatever is missing here, and every archive must
-# still pass each check below. The time limit keeps one stuck file from using up the build deadline.
+# still pass each check below. The time limit keeps one stuck file from using up the build deadline,
+# and the file limit (in KiB, rounded up) stops an answer that is larger than planned.
 early="$state/early"
 mkdir -m 0755 "$early"
 # As its owner, the unprivileged _apt user does the downloading here too, and not root.
 chown _apt "$early"
 # shellcheck disable=SC2016 # The inner shell expands its own arguments.
 while IFS=$'\t' read -r uri name bytes hash; do
-  printf '%s\0' "$uri" "$name" "SHA256:$hash"
-done <"$state/requests" | timeout -k 5 180 xargs -0 -n 3 -P 8 bash -c \
-  '"$0" -qq download-file "$3" "$1/$4" "$5" && mv "$1/$4" "$2/$4"' "$apt_helper" "$early" "$cache" ||
+  printf '%s\0' "$uri" "$name" "SHA256:$hash" "$((bytes / 1024 + 1))"
+done <"$state/requests" | timeout -k 5 180 xargs -0 -n 4 -P 8 bash -c \
+  'ulimit -f "$6" && "$0" -qq download-file "$3" "$1/$4" "$5" && mv "$1/$4" "$2/$4"' "$apt_helper" "$early" "$cache" ||
   echo 'some archives were not fetched early; APT fetches them now' >&2
 if ! "$@" --download-only -o "$cache_option"; then exit 1; fi
 while IFS=$'\t' read -r uri name bytes hash; do

@@ -145,6 +145,7 @@ set -euo pipefail
 case "${TRANSACTION_TEST_CASE:-good}" in
   early-failed) printf ba > "$4"; exit 100;;
   early-corrupt) printf evil > "$4";;
+  early-oversized) head -c 65536 /dev/zero > "$4"; touch "$TRANSACTION_TEST_STATE/oversized-accepted";;
   *) cp "$TRANSACTION_TEST_STATE/payload" "$4";;
 esac
 HELPER
@@ -193,10 +194,15 @@ export PATH="$state/bin:$PATH"
 TMPDIR="$state/work" WAR_TRUSTED_RUNTIME_ORIGIN_TEST=1 WAR_APT_LISTS_DIR="$state" bash "$state/observe.sh" 0 locked apt-get install -y --no-install-recommends foo=1.0
 [ -f "$state/installed" ] && [ ! -f "$state/report" ]
 [ -f "$state/used-early" ] && [ -f "$state/early-limited" ]
-# APT fetches an archive itself when the early fetch failed, and nothing of that attempt is left.
-rm "$state/installed" "$state/install-attempted" "$state/trace" "$state/used-early"
-TMPDIR="$state/work" WAR_TRUSTED_RUNTIME_ORIGIN_TEST=1 WAR_APT_LISTS_DIR="$state" TRANSACTION_TEST_CASE=early-failed bash "$state/observe.sh" 0 locked apt-get install -y --no-install-recommends foo=1.0
-[ -f "$state/installed" ] && [ ! -f "$state/used-early" ]
+# APT fetches an archive itself when the early fetch failed or the answer was larger than planned,
+# and nothing of that attempt is left.
+rm "$state/used-early"
+for early in early-failed early-oversized; do
+  rm "$state/installed" "$state/install-attempted" "$state/trace"
+  TMPDIR="$state/work" WAR_TRUSTED_RUNTIME_ORIGIN_TEST=1 WAR_APT_LISTS_DIR="$state" TRANSACTION_TEST_CASE="$early" bash "$state/observe.sh" 0 locked apt-get install -y --no-install-recommends foo=1.0
+  [ -f "$state/installed" ] && [ ! -f "$state/used-early" ]
+done
+[ ! -f "$state/oversized-accepted" ]
 [ "$(grep -c foo=1.0 "$state/trace")" -eq 3 ]
 [ "$(grep -c -- --no-download "$state/trace")" -eq 1 ]
 # The selected path must finish its observation before the no-download install.
