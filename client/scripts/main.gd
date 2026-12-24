@@ -69,9 +69,7 @@ var _volumetrics_on := false
 ## readable pixels under `--headless`, so this list is the only headless-
 ## verifiable record of where the air was thickened (the foliage lesson).
 var _hollow_fog: Array[Dictionary] = []
-## The built pool nodes, index-aligned with [member _hollow_fog], and empty
-## wherever the pools were placed but not built. Held so [method _process] can
-## drift them (#233) without searching the tree every frame.
+## The built pool nodes. Empty when the renderer cannot build volumetric fog.
 var _hollow_fog_volumes: Array[FogVolume] = []
 ## The live environment, held so [method _track_cave_atmosphere] can retune the
 ## ash's height pooling as the view moves under rock and back out.
@@ -175,9 +173,8 @@ func freeze_first_run_backdrop_animation() -> bool:
 	if world == null or world.freeze_capture_animation() <= 0:
 		return false
 	_hollow_fog_time = WorldGen.CAPTURE_ANIMATION_TIME
-	for i in _hollow_fog_volumes.size():
-		HollowFog.apply_drift(
-			_hollow_fog_volumes[i], _hollow_fog[i], _hollow_fog_time)
+	for volume: FogVolume in _hollow_fog_volumes:
+		HollowFog.apply_drift(volume, _hollow_fog_time)
 	set_process(false)
 	return true
 
@@ -1146,8 +1143,8 @@ func _drift_hollow_fog(delta: float) -> void:
 	if _hollow_fog_volumes.is_empty():
 		return
 	_hollow_fog_time += delta
-	for i in _hollow_fog_volumes.size():
-		HollowFog.apply_drift(_hollow_fog_volumes[i], _hollow_fog[i], _hollow_fog_time)
+	for volume: FogVolume in _hollow_fog_volumes:
+		HollowFog.apply_drift(volume, _hollow_fog_time)
 
 
 ## Retunes the ash's downward pooling for wherever the view is this frame, so

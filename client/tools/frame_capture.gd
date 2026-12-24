@@ -867,21 +867,18 @@ static func freeze_light_response_animation() -> void:
 	Engine.time_scale = 0.0
 
 
-## Captures the opted-in intra-pool density field from the player's own
+## Captures the intra-pool density field from the player's own
 ## vantage. All scene animation is frozen for every frame; only the production
 ## HollowFog clock advances between the controls and moved state. That makes
 ## the reported signal attributable to the ash field, not foliage or torches.
 ##
 ## Run windowed with all save seams redirected:
-##   WAR_ASH_FIELD_DRIFT=1 WAR_SCENARIO=ash_motion \
+##   WAR_SCENARIO=ash_motion \
 ##     WAR_SHOT_DIR=/tmp/ash-motion WAR_SAVE_PATH=/tmp/probe_save.json \
 ##     WAR_VAULT_PATH=/tmp/probe_vault.json \
 ##     WAR_BOOT_RECOVERY_PATH=/tmp/probe_recovery.json \
 ##     godot --path client res://tools/frame_capture.tscn
 func _capture_ash_motion(dir: String, main: Node, cam: Camera3D) -> void:
-	if not HollowFog.field_drift_enabled():
-		_fail("ash_motion requires WAR_ASH_FIELD_DRIFT=1 — refusing to photograph the settled whole-pool path")
-		return
 	var placements: Array = main.call("hollow_fog_placements")
 	if placements.is_empty():
 		_fail("ash_motion: the shipped world placed no hollow ash pool")

@@ -29,7 +29,6 @@ given, saved characters must keep their shape and equipment.
 | Preview | Launch setting | Retirement issue | Waiting since | Decision due |
 |---|---|---|---|---|
 | [Layered outfit pickers](#layered-outfit-pickers) | `WAR_LAYERED_OUTFIT_PICKERS` | [#336](https://github.com/devantler-tech/world-at-ruin/issues/336) | 2026-07-22 | — |
-| [Drifting ash](#drifting-ash) | `WAR_ASH_FIELD_DRIFT` | [#577](https://github.com/devantler-tech/world-at-ruin/issues/577) | 2026-07-29 | — |
 | [Regional exposed stone](#regional-exposed-stone) | `WAR_REGION_STONE` | [#1287](https://github.com/devantler-tech/world-at-ruin/issues/1287) | 2026-10-08 | 2026-11-07 |
 
 "Waiting since" is the day the retirement issue was opened.
@@ -54,28 +53,6 @@ armour pieces.
 > The reserved controls still use raw registry names and text-only rows.
 
 > #227 delivers player-facing wardrobe labels and authored visual choices for every exposed layer control.
-
-**Decide:** flip on · iterate (name the gap) · remove.
-
-## Drifting ash
-
-**Launch setting:** `WAR_ASH_FIELD_DRIFT=1`. **Retires through:**
-[#577](https://github.com/devantler-tech/world-at-ruin/issues/577).
-
-**What the player sees change:** the ash lying in each hollow moves and thins in patches
-with the wind, instead of the whole pool swelling as one mass.
-
-| Held still | After two seconds | After four seconds |
-|---|---|---|
-| ![Ash with the field clock held](../evidence/issue-328-ash-motion/ash-motion-control-1.png) | ![Ash field at two seconds](../evidence/issue-328-ash-motion/ash-motion-phase-04.png) | ![Ash field at four seconds](../evidence/issue-328-ash-motion/ash-motion-phase-08.png) |
-
-[All eight phases, the controls and the measurements](../evidence/issue-328-ash-motion/README.md)
-
-**Still unfinished, from #577:**
-
-> The measured field motion is quoted against the maximum same-run control-pair floor and a maintainer accepts the result against the exact named moving and still references.
-
-> The ash preserves readable terrain and silhouettes, no longer reads as one broad exposure shift, and shows no unacceptable froxel banding, temporal smearing, or supported-GPU performance regression.
 
 **Decide:** flip on · iterate (name the gap) · remove.
 

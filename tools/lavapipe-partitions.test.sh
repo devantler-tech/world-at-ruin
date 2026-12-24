@@ -25,7 +25,7 @@ fixture() {
       echo 'VOLUMETRICS on — R32_Uint atomic storage image supported'
       echo 'BOOT_OK vdev'
       echo 'Vulkan 1.4.318 - Forward+ - Using Device #0: llvmpipe (LLVM 20.1.2, 256 bits)'
-      echo 'HOLLOW FOG on — 3 ash pools with whole-pool density swell'
+      echo 'HOLLOW FOG on — 3 ash pools with spatial field drift'
       printf 'CAPTURED %s -> fixture (1600x900)\nCAPTURE PASS — 1 vantages written to fixture\n' "$view"
     } >"$cell/capture-lavapipe.log"
   done
