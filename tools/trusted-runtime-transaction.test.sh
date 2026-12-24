@@ -158,6 +158,7 @@ cat >"$state/bin/timeout" <<'TIMEOUT'
 #!/usr/bin/env bash
 set -euo pipefail
 [ "$1 $2 $3" = '-k 5 180' ]
+touch "$TRANSACTION_TEST_STATE/early-limited"
 exec "${@:4}"
 TIMEOUT
 cat >"$state/bin/dpkg-query" <<'QUERY'
@@ -191,7 +192,7 @@ export PATH="$state/bin:$PATH"
 # Both selections enforce the reviewed archive set; off publishes no diagnostic.
 TMPDIR="$state/work" WAR_TRUSTED_RUNTIME_ORIGIN_TEST=1 WAR_APT_LISTS_DIR="$state" bash "$state/observe.sh" 0 locked apt-get install -y --no-install-recommends foo=1.0
 [ -f "$state/installed" ] && [ ! -f "$state/report" ]
-[ -f "$state/used-early" ]
+[ -f "$state/used-early" ] && [ -f "$state/early-limited" ]
 # APT fetches an archive itself when the early fetch failed, and nothing of that attempt is left.
 rm "$state/installed" "$state/install-attempted" "$state/trace" "$state/used-early"
 TMPDIR="$state/work" WAR_TRUSTED_RUNTIME_ORIGIN_TEST=1 WAR_APT_LISTS_DIR="$state" TRANSACTION_TEST_CASE=early-failed bash "$state/observe.sh" 0 locked apt-get install -y --no-install-recommends foo=1.0
