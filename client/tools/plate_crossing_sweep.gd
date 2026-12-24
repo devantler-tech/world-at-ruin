@@ -32,12 +32,7 @@ var _world: WorldGen
 
 
 func _ready() -> void:
-	OS.set_environment("WAR_GROUND_PLATES", "1")
-	_world = WorldGen.new()
-	add_child(_world)
-	OS.unset_environment("WAR_GROUND_PLATES")
-	for _i in 3:
-		await get_tree().physics_frame
+	await _prepare_crossing_world()
 	var cases := _cases()
 	if cases.is_empty():
 		print("CROSSING FAIL — no lip qualified; is the overlay built?")
@@ -71,6 +66,15 @@ func _ready() -> void:
 			step, total_stalls, total_runs, 100.0 * total_stalls / maxf(total_runs, 1.0),
 			", ".join(by_angle)])
 	get_tree().quit(0)
+
+
+func _prepare_crossing_world() -> void:
+	OS.set_environment("WAR_GROUND_PLATES", "1")
+	_world = WorldGen.new()
+	add_child(_world)
+	OS.unset_environment("WAR_GROUND_PLATES")
+	for _i in 3:
+		await get_tree().physics_frame
 
 
 ## The sampled lips: a top, one of its edges, and the outward direction.
@@ -149,7 +153,7 @@ func _clear(from: Vector2, to: Vector2) -> bool:
 	return true
 
 
-func _walk(from: Vector2, to: Vector2, sprint: bool, step: float) -> bool:
+func _crossing_player(from: Vector2, to: Vector2, step: float) -> Player:
 	var player := Player.new()
 	add_child(player)
 	player.ground_height_provider = _world.walkable_height_at
@@ -158,6 +162,11 @@ func _walk(from: Vector2, to: Vector2, sprint: bool, step: float) -> bool:
 	player.face_toward(Vector3(to.x, player.global_position.y, to.y))
 	for _i in 6:
 		await get_tree().physics_frame
+	return player
+
+
+func _walk(from: Vector2, to: Vector2, sprint: bool, step: float) -> bool:
+	var player := await _crossing_player(from, to, step)
 	Input.action_press("move_forward")
 	if sprint:
 		Input.action_press("sprint")

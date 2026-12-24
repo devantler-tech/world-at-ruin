@@ -22,8 +22,8 @@ import (
 	"unicode/utf8"
 )
 
-const adoptionRevision = "afd354c2987d92b89156d7bd96ddc34f7172bb8a"
-const scannerVersion = "cpd 5.0.16"
+const adoptionRevision = "4aac026bd2f45e8c6af59238c8fc55bb9238850e"
+const scannerVersion = "jscpd 5.4.2"
 const cleanupOwner = 276
 
 // A frozen reference is a historical copy kept byte-for-byte as a compatibility
@@ -37,9 +37,18 @@ const frozenReferenceReason = "Frozen version-4 save-reader reference; changing 
 // a coverage excess is copied text, not a cut.
 var cutToken = regexp.MustCompile(`^(?:[A-Za-z_][A-Za-z0-9_]{0,63}|[0-9]{1,64}|[^A-Za-z0-9_\s])$`)
 
-// Hash of the generated catalog from the independently measured adoption tree.
-// Neither an absent base file nor the adoption SHA permits an invented baseline.
-const adoptionCatalogSHA = "2acbd35b5aec09ce46e1797987dd7b32fcefe41449ef1526c0e32ccb6d4889d7"
+// Go repeats a requirement in every module that needs it, so go.mod lines cannot
+// be shared the way code can. moduleVersion and moduleToolchain match the parts of
+// a line that an update moves; moduleSyntax is a line that names no dependency.
+var (
+	moduleVersion   = regexp.MustCompile(`\sv[0-9]+\.[0-9]+\.[0-9]+\S*`)
+	moduleToolchain = regexp.MustCompile(`^(go|toolchain)\s+\S+$`)
+	moduleSyntax    = regexp.MustCompile(`^(?:|[()]|[a-z]+ \()$`)
+)
+
+// Hash of the catalog measured by jscpd 5.4.2 on the exact protected adoption
+// tree. Later bases must compare against their checked-in catalog.
+const adoptionCatalogSHA = "ed84e8493f2f6f70471879a8957bed5988f118e31a4efb296b93ff4f8510ae63"
 
 //go:embed formats.json
 var formatData []byte
@@ -179,7 +188,7 @@ func settings(path string) (string, error) {
 		Arguments       []string       `json:"arguments"`
 		SourceSelection string         `json:"sourceSelection"`
 		FormatsSHA      string         `json:"formatsSHA256"`
-	}{Config: config, Arguments: []string{"--no-gitignore"}, SourceSelection: "tracked-readable-unsuppressed-v1", FormatsSHA: digest(formatData)})
+	}{Config: config, Arguments: []string{"--no-gitignore"}, SourceSelection: "tracked-readable-unsuppressed-v2", FormatsSHA: digest(formatData)})
 	return digest(data), err
 }
 
@@ -282,6 +291,10 @@ func generate(reportPath, configPath, catalogPath string) error {
 	entries := make(map[string]entry)
 	for _, copy := range *r.Duplicates {
 		e := identity(copy)
+		if modulePair(e) {
+			// check judges these against the base files, never by a catalog entry.
+			continue
+		}
 		if _, known := previous[e.Key]; !known && update && frozenPair(e.Files) {
 			// A split of an existing frozen-reference clone is accepted by
 			// check's base proof, never by a new catalog entry.
@@ -359,15 +372,15 @@ func check(reportPath, catalogPath, basePath, configPath, ownerPath, revision, b
 		return fmt.Errorf("detection settings changed")
 	}
 	var previous map[string]entry
-	if basePath == "" {
-		if revision != adoptionRevision {
-			return fmt.Errorf("catalog bootstrap requires exact adoption revision")
-		}
+	if revision == adoptionRevision {
 		data, err := json.Marshal(c)
 		if err != nil || digest(append(data, '\n')) != adoptionCatalogSHA {
 			return fmt.Errorf("catalog bootstrap requires the exact reviewed adoption catalog")
 		}
 	} else {
+		if basePath == "" {
+			return fmt.Errorf("catalog bootstrap requires exact adoption revision")
+		}
 		var base catalog
 		base, previous, err = readCatalog(basePath)
 		if err != nil {
@@ -411,6 +424,12 @@ func check(reportPath, catalogPath, basePath, configPath, ownerPath, revision, b
 	split := make(map[pair]bool)
 	for _, copy := range *r.Duplicates {
 		e := identity(copy)
+		if modulePair(e) {
+			if !moduleSharedAtBase(copy, revision) {
+				return unaccepted(copy)
+			}
+			continue
+		}
 		observed[e.Key]++
 		if observed[e.Key] > accepted[e.Key].Occurrences {
 			ok, err := splitAtBase(copy, previous, baseScan, revision)
@@ -418,7 +437,7 @@ func check(reportPath, catalogPath, basePath, configPath, ownerPath, revision, b
 				return err
 			}
 			if !ok {
-				return fmt.Errorf("unaccepted clone: %s:%d and %s:%d; share the code and regenerate the shrinking catalog", copy.First.Name, copy.First.Start, copy.Second.Name, copy.Second.Start)
+				return unaccepted(copy)
 			}
 			// Accepted by the base scan, not by this identity's catalog entry.
 			observed[e.Key]--
@@ -455,9 +474,88 @@ func check(reportPath, catalogPath, basePath, configPath, ownerPath, revision, b
 	return nil
 }
 
+// unaccepted names both sides of a clone that nothing accepts.
+func unaccepted(copy clone) error {
+	return fmt.Errorf("unaccepted clone: %s:%d and %s:%d; share the code and regenerate the shrinking catalog", copy.First.Name, copy.First.Start, copy.Second.Name, copy.Second.Start)
+}
+
 // frozenPair reports whether either file of a clone pair is a frozen reference.
 func frozenPair(files [2]string) bool {
 	return strings.HasPrefix(files[0], frozenReferencePrefix) || strings.HasPrefix(files[1], frozenReferencePrefix)
+}
+
+// modulePair reports whether a clone joins two go.mod files.
+func modulePair(e entry) bool {
+	return e.Format == "go-module" && filepath.Base(e.Files[0]) == "go.mod" && filepath.Base(e.Files[1]) == "go.mod"
+}
+
+// moduleLines returns a go.mod file's lines without versions or trailing comments.
+func moduleLines(data []byte) []string {
+	lines := strings.Split(string(data), "\n")
+	for i, line := range lines {
+		line = strings.TrimSpace(line)
+		if at := strings.Index(line, "//"); at > 0 {
+			line = strings.TrimSpace(line[:at])
+		}
+		line = moduleVersion.ReplaceAllString(line, " VERSION")
+		lines[i] = moduleToolchain.ReplaceAllString(line, "$1 VERSION")
+	}
+	return lines
+}
+
+// moduleSharedAtBase accepts a clone between two go.mod files only when both files
+// already held every dependency line in it at the base revision, at any version and
+// at least as often as now. The files are compared, not an earlier scan: a bump in
+// one module splits a shared block, and the same bump in its sibling makes the block
+// whole again without adding anything to it. A first or last line that differs is
+// only partly inside the clone, so it is not a shared dependency. Anything that
+// cannot be read is refused.
+func moduleSharedAtBase(copy clone, revision string) bool {
+	if !revisionPattern.MatchString(revision) {
+		return false
+	}
+	sides := [2]location{copy.First, copy.Second}
+	var blocks [2][]string
+	var head, base [2]map[string]int
+	for i, side := range sides {
+		current, err := os.ReadFile(side.Name)
+		before, ok := atRevision(revision, side.Name)
+		if err != nil || !ok {
+			return false
+		}
+		lines := moduleLines(current)
+		if side.Start < 1 || side.End < side.Start || side.End > len(lines) {
+			return false
+		}
+		blocks[i] = lines[side.Start-1 : side.End]
+		head[i], base[i] = make(map[string]int), make(map[string]int)
+		for _, line := range lines {
+			head[i][line]++
+		}
+		for _, line := range moduleLines(before) {
+			base[i][line]++
+		}
+	}
+	if len(blocks[0]) != len(blocks[1]) {
+		return false
+	}
+	shared := 0
+	for n, line := range blocks[0] {
+		if line != blocks[1][n] {
+			if n == 0 || n == len(blocks[0])-1 {
+				continue
+			}
+			return false
+		}
+		if moduleSyntax.MatchString(line) {
+			continue
+		}
+		if head[0][line] > base[0][line] || head[1][line] > base[1][line] {
+			return false
+		}
+		shared++
+	}
+	return shared > 0
 }
 
 // splitAtBase accepts an uncatalogued clone between one live file and one
@@ -764,7 +862,10 @@ func scan(scanner, output, configPath string) error {
 
 // stageSources copies readable tracked language sources without ignore-file suppression.
 func stageSources(ctx context.Context, configPath string) (stage string, counts map[string]int, err error) {
-	var formats map[string]string
+	var formats struct {
+		Extensions map[string]string `json:"extensions"`
+		Names      map[string]string `json:"names"`
+	}
 	if err = json.Unmarshal(formatData, &formats); err != nil {
 		return "", nil, err
 	}
@@ -829,8 +930,10 @@ func stageSources(ctx context.Context, configPath string) (stage string, counts 
 		}
 		// Known binary assets are not language inputs. For other paths, read
 		// before language detection so unreadability cannot erase shebangs.
-		ext := strings.TrimPrefix(filepath.Ext(name), ".")
-		format := formats[ext]
+		format := formats.Names[base]
+		if ext := filepath.Ext(base); format == "" && ext != base {
+			format = formats.Extensions[strings.TrimPrefix(ext, ".")]
+		}
 		if format == "" && info.Size() > 1048576 {
 			file, openErr := os.Open(name)
 			if openErr != nil {

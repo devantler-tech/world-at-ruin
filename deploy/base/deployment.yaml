@@ -54,11 +54,13 @@ spec:
             - name: zone-tls
               containerPort: 8443
           resources:
+            # The autoscaler lowers the request to what the server uses and keeps
+            # the ratio, so a wide ratio leaves room for short bursts. The namespace quota is 1 CPU.
             requests:
               cpu: 100m
               memory: 64Mi
             limits:
-              cpu: 500m
+              cpu: "1"
               memory: 256Mi
           securityContext:
             runAsNonRoot: true

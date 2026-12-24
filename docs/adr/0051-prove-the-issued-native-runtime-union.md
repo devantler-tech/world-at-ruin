@@ -22,7 +22,7 @@ Both plugin entries share the server initialization entrypoint. Normal builds
 retain the build-tag exclusion of admission/custody probe dependencies. The
 separate issued entry contains the SDK; ordinary and legacy native graphs do
 not gain it. Existing native acceptance runs unchanged against the new union
-on both supported Linux architectures, alongside a race-built mismatched
+on both supported Linux architectures, alongside a mismatched
 plugin that must refuse loading.
 
 The issued entry has a default-off diagnostic SDK probe. Absent or false

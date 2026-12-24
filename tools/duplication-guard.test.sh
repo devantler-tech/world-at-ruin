@@ -78,6 +78,32 @@ if "$tmp_dir/guard" scan "$scanner" "$tmp_dir/removed" "$tmp_dir/config.json" >"
   exit 1
 fi
 grep -q 'fresh report directory' "$tmp_dir/stale.log"
+
+# A conventional filename must be staged, tokenized and checked as Go module
+# source even though the extension alone does not identify a Go module.
+mkdir -p modules/alpha modules/beta
+module_requirements() {
+  printf 'go 1.27\n\nrequire (\n'
+  for i in $(seq 1 12); do printf '  example.com/dependency%d v1.2.%d\n' "$i" "$i"; done
+  printf ')\n'
+}
+{
+  printf 'module example.com/alpha\n\n'
+  module_requirements
+} >modules/alpha/go.mod
+{
+  printf 'module example.com/beta\n\n'
+  module_requirements
+} >modules/beta/go.mod
+git add modules/alpha/go.mod modules/beta/go.mod
+"$tmp_dir/guard" scan "$scanner" "$tmp_dir/modules" "$tmp_dir/config.json" >>"$tmp_dir/scan.log" 2>&1
+jq -e '."go-module" == 2' "$tmp_dir/modules/selected-source-counts.json" >/dev/null
+if run_check "$tmp_dir/modules" >"$tmp_dir/modules.log" 2>&1; then
+  echo 'TEST FAIL — actual new Go module duplicate passed' >&2
+  exit 1
+fi
+grep -q 'unaccepted clone:.*go\.mod:.*and .*go\.mod:' "$tmp_dir/modules.log"
+
 # A frozen-reference split through the real scanner: an edit inside the live
 # copy passes only against the base scan, and new copying still fails.
 frozen_body() {
@@ -292,4 +318,70 @@ if "$tmp_dir/guard" check "$tmp_dir/sameline-head/jscpd-report.json" "$tmp_dir/s
   exit 1
 fi
 grep -q 'more often' "$tmp_dir/sameline.log"
-echo 'TEST PASS — real pinned scanner rejects added clones and stale entries; cleanup and frozen-reference splits pass'
+
+# A dependency update through the real scanner. Dependabot moves one module per
+# pull request, so a shared block first splits and later becomes whole again.
+# Both pass; text the two modules did not already share still fails.
+mkdir "$tmp_dir/bumps"
+cd "$tmp_dir/bumps"
+git init --quiet
+write_module() { # directory, version of dependency 12, extra dependency line
+  mkdir -p "$1"
+  {
+    printf 'module example.com/%s\n\ngo 1.27.5\n\nrequire (\n' "$1"
+    for i in $(seq 1 24); do
+      if [ "$i" = 12 ]; then
+        printf '\texample.com/dependency12 %s // indirect\n' "$2"
+        [ -z "${3:-}" ] || printf '\t%s\n' "$3"
+      else
+        printf '\texample.com/dependency%d v1.2.%d // indirect\n' "$i" "$i"
+      fi
+    done
+    printf ')\n'
+  } >"$1/go.mod"
+}
+bump_commit() {
+  git add .
+  git -c commit.gpgsign=false -c user.name=fixture -c user.email=fixture@example.invalid commit --quiet -m "$1"
+}
+bump_check() { # name: checks the working tree against HEAD
+  git add .
+  "$tmp_dir/guard" scan "$scanner" "$tmp_dir/bump-$1" "$tmp_dir/config.json" >>"$tmp_dir/scan.log" 2>&1
+  "$tmp_dir/guard" check "$tmp_dir/bump-$1/jscpd-report.json" "$tmp_dir/bump-catalog.json" \
+    "$tmp_dir/bump-catalog.json" "$tmp_dir/config.json" "$tmp_dir/owner.json" "$(git rev-parse HEAD)" ''
+}
+bump_refused() { # name, reason
+  if bump_check "$1" >"$tmp_dir/bump-$1.log" 2>&1; then
+    echo "TEST FAIL — $2 passed" >&2
+    exit 1
+  fi
+  grep -q 'unaccepted clone:.*go\.mod:.*and .*go\.mod:' "$tmp_dir/bump-$1.log"
+}
+clones_in() { jq '.duplicates | length' "$tmp_dir/bump-$1/jscpd-report.json"; }
+write_module alpha v1.2.12
+write_module beta v1.2.12
+bump_commit base
+"$tmp_dir/guard" scan "$scanner" "$tmp_dir/bump-base" "$tmp_dir/config.json" >>"$tmp_dir/scan.log" 2>&1
+"$tmp_dir/guard" generate "$tmp_dir/bump-base/jscpd-report.json" "$tmp_dir/config.json" "$tmp_dir/bump-catalog.json"
+[ "$(clones_in base)" = 1 ]
+bump_check unchanged
+write_module alpha v1.3.0
+bump_check one-module
+[ "$(clones_in one-module)" = 2 ] # the block really split
+bump_commit 'one module moved'
+write_module beta v1.3.0
+bump_check sibling
+[ "$(clones_in sibling)" = 1 ] # and really became whole again
+bump_commit 'sibling moved'
+write_module alpha v2.0.0-20261222101500-0123456789ab
+write_module beta v2.0.0-20261222101500-0123456789ab
+bump_check both-modules
+bump_commit 'both moved'
+write_module gamma v2.0.0-20261222101500-0123456789ab
+bump_refused new-module 'a dependency block copied into a new Go module'
+git rm --cached --quiet gamma/go.mod
+rm -r gamma
+write_module alpha v1.3.0 'example.com/added v1.0.0 // indirect'
+write_module beta v1.3.0 'example.com/added v1.0.0 // indirect'
+bump_refused new-dependency 'a dependency newly shared by two Go modules'
+echo 'TEST PASS — real pinned scanner rejects added clones and stale entries; cleanup, frozen-reference splits and Go module version bumps pass'

@@ -686,20 +686,6 @@ func _ready() -> void:
 			_fail("vantage '%s' is a uniform frame (luma spread %.4f) — nothing rendered" %
 				[vantage_name, spread])
 			return
-		var out := "%s/%s.png" % [dir, vantage_name]
-		var err := img.save_png(out)
-		if err != OK:
-			_fail("could not write %s (error %d)" % [out, err])
-			return
-		# Report the captured size against the size the project actually ships.
-		# A hosted runner's display often cannot realise the configured window,
-		# so frames arrive smaller than the game does — and apparent scale of
-		# fine detail (material grain especially) changes with it. Silently
-		# accepting the clamped size would let a reviewer judge a material at a
-		# resolution no player uses, so the mismatch is stated on every frame.
-		var note := _size_note(img)
-		print("CAPTURED %s -> %s (%dx%d, luma spread %.3f)%s" %
-			[vantage_name, out, img.get_width(), img.get_height(), spread, note])
 		# Which ground the camera stands on. The regions are a palette difference
 		# the haze flattens with distance, so a reviewer comparing two frames needs
 		# the frame itself to say which region it is, rather than reading it back
@@ -709,7 +695,8 @@ func _ready() -> void:
 		if world_for_region != null:
 			ground = String(world_for_region.region_name_at(
 				cam.global_position.x, cam.global_position.z))
-		_write_note(dir, vantage_name, img, note, ground)
+		if not _write_vantage_frame(dir, vantage_name, img, spread, ground):
+			return
 
 		# The frame is saved; now prove the terrain actually CONTRIBUTED to it
 		# rather than merely being present, visible, ahead and drawable — the
@@ -1343,15 +1330,8 @@ func _capture_cave(cam: Camera3D, dir: String, main: Node, world_plan: Array[Str
 			_fail("vantage '%s' is a near-uniform frame (luma spread %.4f) — black cave or a camera inside rock" %
 				[vantage_name, spread])
 			return -1
-		var out := "%s/%s.png" % [dir, vantage_name]
-		var err := img.save_png(out)
-		if err != OK:
-			_fail("could not write %s (error %d)" % [out, err])
+		if not _write_vantage_frame(dir, vantage_name, img, spread):
 			return -1
-		var cave_note := _size_note(img)
-		print("CAPTURED %s -> %s (%dx%d, luma spread %.3f)%s" %
-			[vantage_name, out, img.get_width(), img.get_height(), spread, cave_note])
-		_write_note(dir, vantage_name, img, cave_note)
 		captured += 1
 	return captured
 
@@ -1440,16 +1420,9 @@ func _capture_mouth(cam: Camera3D, dir: String, main: Node) -> int:
 		_fail("vantage '%s' is a uniform frame (luma spread %.4f) — nothing rendered" %
 			[vantage_name, spread])
 		return -1
-	var out := "%s/%s.png" % [dir, vantage_name]
-	var err := img.save_png(out)
-	if err != OK:
-		_fail("could not write %s (error %d)" % [out, err])
+	var region := String(world.region_name_at(cam.global_position.x, cam.global_position.z))
+	if not _write_vantage_frame(dir, vantage_name, img, spread, region):
 		return -1
-	var note := _size_note(img)
-	print("CAPTURED %s -> %s (%dx%d, luma spread %.3f)%s" %
-		[vantage_name, out, img.get_width(), img.get_height(), spread, note])
-	_write_note(dir, vantage_name, img, note,
-		String(world.region_name_at(cam.global_position.x, cam.global_position.z)))
 	return 1
 
 
@@ -3339,12 +3312,7 @@ func _capture_replication(dir: String, main: Node) -> void:
 		centroid += Vector3(float(e["x"]), float(e["y"]), float(e["z"])) / ReplicaView.MM_PER_M
 	centroid /= float(entities.size())
 
-	var cam := Camera3D.new()
-	cam.far = 400.0
-	cam.fov = 55.0
-	get_tree().root.add_child(cam)
-	cam.global_position = centroid + REPLICATION_CAM_OFFSET
-	cam.look_at(Vector3(centroid.x, centroid.y + REPLICATION_LOOK_HEIGHT_M, centroid.z), Vector3.UP)
+	var cam := _replication_camera(centroid)
 	for i in SETTLE_FRAMES:
 		# Re-assert every frame: the player's own camera can otherwise take back
 		# `current` and we would silently capture the wrong view.
@@ -3558,12 +3526,7 @@ func _capture_mob_chase(dir: String, main: Node) -> void:
 		(float(first_mob["y"]) + float(first_target["y"])) * 0.5 / ReplicaView.MM_PER_M,
 		(float(first_mob["z"]) + float(first_target["z"])) * 0.5 / ReplicaView.MM_PER_M,
 	)
-	var cam := Camera3D.new()
-	cam.far = 400.0
-	cam.fov = 55.0
-	get_tree().root.add_child(cam)
-	cam.global_position = centroid + REPLICATION_CAM_OFFSET
-	cam.look_at(Vector3(centroid.x, centroid.y + REPLICATION_LOOK_HEIGHT_M, centroid.z), Vector3.UP)
+	var cam := _replication_camera(centroid)
 
 	var previous_distance2 := -1
 	var cast_position := Vector2i()
@@ -3660,6 +3623,17 @@ func _mob_chase_entities(store: ReplicaStore, ids: Array) -> Array:
 		state["id"] = id
 		out.append(state)
 	return out
+
+
+## Frame both replay scenarios at the same offset from their own population.
+func _replication_camera(centroid: Vector3) -> Camera3D:
+	var cam := Camera3D.new()
+	cam.far = 400.0
+	cam.fov = 55.0
+	get_tree().root.add_child(cam)
+	cam.global_position = centroid + REPLICATION_CAM_OFFSET
+	cam.look_at(Vector3(centroid.x, centroid.y + REPLICATION_LOOK_HEIGHT_M, centroid.z), Vector3.UP)
+	return cam
 
 
 ## The committed population, validated as a wire snapshot before it is trusted.
@@ -3817,6 +3791,22 @@ func _designate_replica_points(cam: Camera3D, view: ReplicaView, entities: Array
 					continue
 				out.append(Vector2i(cam.unproject_position(world)))
 	return out
+
+
+## World vantages report the captured size against the shipping size because a
+## hosted display may clamp the window and change the apparent scale of detail.
+func _write_vantage_frame(
+		dir: String, frame_name: String, img: Image, spread: float, ground: String = "") -> bool:
+	var out := "%s/%s.png" % [dir, frame_name]
+	var err := img.save_png(out)
+	if err != OK:
+		_fail("could not write %s (error %d)" % [out, err])
+		return false
+	var note := _size_note(img)
+	print("CAPTURED %s -> %s (%dx%d, luma spread %.3f)%s" %
+		[frame_name, out, img.get_width(), img.get_height(), spread, note])
+	_write_note(dir, frame_name, img, note, ground)
+	return true
 
 
 ## Write one captured frame and its note, failing the capture if the file did

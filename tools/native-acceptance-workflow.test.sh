@@ -12,18 +12,62 @@ if ! grep -Fxq "    && go -C /source/tools/gameserver-commit-trial test -mod=rea
   echo 'FAIL: native fixture test and build must share their reproducible compilation flags' >&2
   exit 1
 fi
+# CI builds this stage for every check, so nothing in it may go missing.
+cat >"$scratch/checks" <<'STAGE'
+FROM source AS checks
+RUN GOBIN=/out go install golang.org/x/vuln/cmd/govulncheck@v1.7.0
+RUN case "$RUNTIME_PROFILE" in \
+      native) graph=nakama-runtime/go.mod; tags=war_native_trial ;; \
+      issued|issued-spire) cd nakama-issued-runtime; graph=go.mod; tags=war_native_trial,war_issued_trial; \
+        if [ "$RUNTIME_PROFILE" = issued-spire ]; then tags="$tags,war_issued_spire"; fi; \
+        go test -race -mod=readonly ./cmd/nakama \
+        && go vet -tags="$tags" -mod=readonly ./cmd/nakama || exit 1 ;; \
+      *) exit 1 ;; \
+    esac \
+    && GOFLAGS="-mod=readonly -modfile=$graph" /out/govulncheck -tags "$tags" \
+      github.com/heroiclabs/nakama/v3 ./cmd/nakama \
+    && GOFLAGS="-mod=readonly -modfile=$graph" /out/govulncheck -tags "$tags" -test \
+      github.com/devantler-tech/world-at-ruin/server/internal/nakamatrial \
+    && go test -mod=readonly -modfile="$graph" -tags="$tags" \
+      github.com/devantler-tech/world-at-ruin/server/internal/nakamacapabilityprobe \
+      github.com/devantler-tech/world-at-ruin/server/internal/nakamazonecustodyprobe \
+    && go vet -mod=readonly -modfile="$graph" -tags="$tags" \
+      github.com/devantler-tech/world-at-ruin/server/internal/nakamatrial
+
+STAGE
+if ! diff "$scratch/checks" <(sed -n '/^FROM source AS checks$/,/^$/p' "$root/server/Dockerfile.nakama-native"); then
+  echo 'FAIL: the native checks changed; review them and update this copy' >&2
+  exit 1
+fi
+if ! grep -Fxq 'COPY --from=build /source/server/nakamalease/testdata/golden_lease_v4.json ./nakamalease/testdata/' \
+  "$root/server/Dockerfile.nakama-native"; then
+  echo 'FAIL: native acceptance image must include the historical lease fixture' >&2
+  exit 1
+fi
 yq -o=json '.' "$root/.github/workflows/ci.yaml" >"$scratch/base.json"
 # shellcheck disable=SC2016 # Mutation expressions, not shell interpolation.
 mutations=(
   'del(.jobs["nakama-native"])'
   '.jobs["ci-required-checks"].needs |= map(select(. != "nakama-native"))'
+  'del(.jobs["nakama-native-contracts"])'
+  '.jobs["ci-required-checks"].needs |= map(select(. != "nakama-native-contracts"))'
+  '.jobs["ci-required-checks"].steps[-1].with["job-results"] |= sub("needs.nakama-native-contracts.result[^}]*";"needs.nakama-native-contracts.result ")'
+  '.jobs["ci-required-checks"].steps[-1].with["job-results"] |= sub("needs.nakama-native.result[^}]*";"needs.nakama-native.result ")'
+  '.jobs["nakama-native-contracts"].strategy.matrix.include |= map(select(.arch == "amd64"))'
+  '.jobs["nakama-native-contracts"].if="false"'
+  '.jobs["nakama-native-contracts"].steps[1].run="true"'
   '.jobs["nakama-native"].strategy.matrix.arch=["amd64"]'
   '.jobs["nakama-native"].strategy.matrix.profile=["native","issued-spire"]'
   '.jobs["nakama-native"].strategy.matrix.profile=["native","issued"]'
+  '.jobs["nakama-native"].strategy.matrix.part=["checks"]'
+  '.jobs["nakama-native"].strategy.matrix.part=["acceptance"]'
   '.jobs["nakama-native"].strategy["fail-fast"]=true'
   '.jobs["nakama-native"].if="false"'
   '.jobs["nakama-native"]["continue-on-error"]=true'
-  '.jobs["nakama-native"].steps[1].run="true"'
+  '.jobs["nakama-native"].steps[1].if="false"'
+  '.jobs["nakama-native"].steps[1]["continue-on-error"]=true'
+  '.jobs["nakama-native"].steps[1].with.target="source"'
+  '.jobs["nakama-native"].steps[1].with["cache-from"]="type=gha"'
   '.jobs["nakama-native"].steps[2].if="false"'
   '.jobs["nakama-native"].steps[2].with["cache-from"]="type=gha"'
   '.jobs["nakama-native"].steps[2].with["build-args"]="EXPERIMENTAL=false"'

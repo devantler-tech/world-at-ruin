@@ -114,9 +114,9 @@ func _fail(message: String) -> void:
 func _check_enter_and_units() -> bool:
 	var view := _mounted_view()
 	var store := ReplicaStore.new()
-	if not _apply(store, _snapshot_result(10, 1, [
-		_entity(2, 1500, 0, -2500, 300),
-		_entity(3, -750, 1250, 0, 400),
+	if not _apply(store, StreamFixtureSupport.snapshot_result(10, 1, [
+		StreamFixtureSupport.entity(2, 1500, 0, -2500, 300),
+		StreamFixtureSupport.entity(3, -750, 1250, 0, 400),
 	])):
 		return false
 	view.sync(store)
@@ -171,7 +171,7 @@ func _check_move_tracks() -> bool:
 		return false
 	view.sync(store)
 	var before := view.marker_for(2).position
-	if not _apply(store, _delta_result(11, [], [_entity(2, 9000, 0, 4000, 300)], [])):
+	if not _apply(store, StreamFixtureSupport.delta_result(11, [], [StreamFixtureSupport.entity(2, 9000, 0, 4000, 300)], [])):
 		return false
 	view.sync(store)
 
@@ -198,7 +198,7 @@ func _check_leave_removes_immediately() -> bool:
 	if _failed:
 		return false
 	view.sync(store)
-	if not _apply(store, _delta_result(11, [], [], [2])):
+	if not _apply(store, StreamFixtureSupport.delta_result(11, [], [], [2])):
 		return false
 	view.sync(store)
 
@@ -250,7 +250,7 @@ func _check_radius_resizes() -> bool:
 	if _failed:
 		return false
 	view.sync(store)
-	if not _apply(store, _delta_result(11, [], [_entity(2, 100, 0, 0, 550)], [])):
+	if not _apply(store, StreamFixtureSupport.delta_result(11, [], [StreamFixtureSupport.entity(2, 100, 0, 0, 550)], [])):
 		return false
 	view.sync(store)
 
@@ -270,7 +270,7 @@ func _check_capsule_fit() -> bool:
 	var view := _mounted_view()
 	var store := ReplicaStore.new()
 	var wide_mm := int(ReplicaView.MARKER_HEIGHT_M * ReplicaView.MM_PER_M)  # radius = full nominal height
-	if not _apply(store, _snapshot_result(10, 1, [_entity(2, 0, 0, 0, wide_mm)])):
+	if not _apply(store, StreamFixtureSupport.snapshot_result(10, 1, [StreamFixtureSupport.entity(2, 0, 0, 0, wide_mm)])):
 		return false
 	view.sync(store)
 
@@ -332,8 +332,8 @@ func _check_render_cap_accepts_boundary() -> bool:
 	var store := ReplicaStore.new()
 	var entities: Array = []
 	for id: int in range(2, ReplicaView.MAX_VISIBLE_ENTITIES + 2):
-		entities.append(_entity(id, id, 0, 0, 300))
-	if not _apply(store, _snapshot_result(10, 1, entities)):
+		entities.append(StreamFixtureSupport.entity(id, id, 0, 0, 300))
+	if not _apply(store, StreamFixtureSupport.snapshot_result(10, 1, entities)):
 		return false
 	view.sync(store)
 
@@ -346,9 +346,9 @@ func _check_render_cap_accepts_boundary() -> bool:
 	for id: int in range(2, ReplicaView.MAX_VISIBLE_ENTITIES + 2):
 		marker_ids[id] = view.marker_for(id).get_instance_id()
 
-	entities.append(_entity(ReplicaView.MAX_VISIBLE_ENTITIES + 2, 0, 0, 0, 300))
+	entities.append(StreamFixtureSupport.entity(ReplicaView.MAX_VISIBLE_ENTITIES + 2, 0, 0, 0, 300))
 	store = ReplicaStore.new()
-	if not _apply(store, _snapshot_result(11, 1, entities)):
+	if not _apply(store, StreamFixtureSupport.snapshot_result(11, 1, entities)):
 		return false
 	view.sync(store)
 
@@ -362,9 +362,9 @@ func _check_render_cap_accepts_boundary() -> bool:
 			return false
 
 	var recovered_entities: Array = entities.slice(0, ReplicaView.MAX_VISIBLE_ENTITIES)
-	recovered_entities[0] = _entity(2, 9000, 0, 0, 300)
+	recovered_entities[0] = StreamFixtureSupport.entity(2, 9000, 0, 0, 300)
 	store = ReplicaStore.new()
-	if not _apply(store, _snapshot_result(12, 1, recovered_entities)):
+	if not _apply(store, StreamFixtureSupport.snapshot_result(12, 1, recovered_entities)):
 		return false
 	view.sync(store)
 	if not _positions_match(view.marker_for(2).position, Vector3(9.0, 0.0, 0.0)):
@@ -390,8 +390,8 @@ func _check_render_cap_skips_first_oversized_table() -> bool:
 	# Observer 1 is intentionally absent: the store correctly refuses snapshots
 	# that list the observing player among remote replicas.
 	for id: int in range(2, ReplicaView.MAX_VISIBLE_ENTITIES + 3):
-		entities.append(_entity(id, id, 0, 0, 300))
-	if not _apply(store, _snapshot_result(10, 1, entities)):
+		entities.append(StreamFixtureSupport.entity(id, id, 0, 0, 300))
+	if not _apply(store, StreamFixtureSupport.snapshot_result(10, 1, entities)):
 		return false
 	view.sync(store)
 
@@ -411,7 +411,7 @@ func _check_placement_is_world_absolute() -> bool:
 	var view := _mounted_view()
 	view.position = Vector3(10.0, 5.0, -3.0)
 	var store := ReplicaStore.new()
-	if not _apply(store, _snapshot_result(10, 1, [_entity(2, 1500, 0, -2500, 300)])):
+	if not _apply(store, StreamFixtureSupport.snapshot_result(10, 1, [StreamFixtureSupport.entity(2, 1500, 0, -2500, 300)])):
 		return false
 	view.sync(store)
 
@@ -448,21 +448,9 @@ func _positions_match(got: Vector3, want: Vector3) -> bool:
 	return is_equal_approx(got.x, want.x) and is_equal_approx(got.y, want.y) and is_equal_approx(got.z, want.z)
 
 
-func _snapshot_result(tick: int, observer: int, entities: Array) -> Dictionary:
-	return {"ok": true, "kind": WireCodec.KIND_SNAPSHOT, "snapshot": {"tick": tick, "observer": observer, "entities": entities}}
-
-
-func _delta_result(tick: int, entered: Array, moved: Array, left: Array) -> Dictionary:
-	return {"ok": true, "kind": WireCodec.KIND_SNAPSHOT_DELTA, "delta": {"tick": tick, "entered": entered, "moved": moved, "left": left}}
-
-
-func _entity(id: int, x: int, y: int, z: int, radius: int) -> Dictionary:
-	return {"id": id, "x": x, "y": y, "z": z, "radius": radius}
-
-
 ## A store with a known base: observer 1 at tick 10, entities 2 and 3.
 func _based_store() -> ReplicaStore:
 	var store := ReplicaStore.new()
-	if not _apply(store, _snapshot_result(10, 1, [_entity(2, 100, 0, 0, 300), _entity(3, 200, 0, 0, 400)])):
+	if not _apply(store, StreamFixtureSupport.snapshot_result(10, 1, [StreamFixtureSupport.entity(2, 100, 0, 0, 300), StreamFixtureSupport.entity(3, 200, 0, 0, 400)])):
 		return null
 	return store

@@ -126,7 +126,7 @@ actual="$(shasum -a 512 "${scratch}/envtest.tar.gz")"
 }
 tar -xzf "${scratch}/envtest.tar.gz" -C "${scratch}"
 agones_version="$(go -C "${root}/server" list -m -f '{{.Version}}' agones.dev/agones)"
-[ "${agones_version}" = v1.62.0 ] || {
+[ "${agones_version}" = v1.63.0 ] || {
   echo 'Review the trial CRD pin with the Agones upgrade' >&2
   exit 1
 }

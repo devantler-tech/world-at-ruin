@@ -11,6 +11,9 @@ order. These are first-party game frames scaled for the sheet.
 
 ![Previous and standard ash, three frozen controls, and eight moving phases](ash-motion.jpg)
 
+The maintainer reviewed this comparison and chose to ship the new version on
+[24 December 2026](https://github.com/devantler-tech/monorepo/issues/5595).
+
 The maximum difference between identical frozen controls was 0.0004 mean
 absolute RGB. At four seconds the moving field differed from every control by
 at least 0.0068, with 25.83% of pixels changing. In the central foreground,

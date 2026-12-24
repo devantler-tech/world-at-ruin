@@ -27,7 +27,7 @@ func TestCitationRoundTripPreservesEntities(t *testing.T) {
 	verify(source)
 	for _, makeInput := range []func() (string, error){
 		func() (string, error) { return extract(nil, []string{source}) },
-		func() (string, error) { return retryInput(want) },
+		func() (string, error) { return retryInput(map[string]bool{want: true}) },
 	} {
 		path, err := makeInput()
 		if err != nil {
@@ -66,6 +66,57 @@ func TestValidatorReportsFailClosed(t *testing.T) {
 				t.Fatalf("report accepted=%t, want=%t: %v", err == nil, !test.wantError, err)
 			}
 		})
+	}
+}
+
+func TestRetryableNetworkReport(t *testing.T) {
+	tests := []struct {
+		name string
+		code int
+		text string
+		want bool
+	}{
+		{"Linux reset", 0, "Network error: Network error: Connection reset by peer (os error 104)", true},
+		{"other network error", 0, "Network error: invalid peer certificate", false},
+		{"HTTP denial", 403, "Network error: Connection reset by peer (os error 104)", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var observation link
+			observation.Status.Code = tt.code
+			observation.Status.Text = tt.text
+			if got := observation.retryable(0); got != tt.want {
+				t.Fatalf("retryable() = %t, want %t", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestFundingPageDenialAllowsOneRetry(t *testing.T) {
+	observation := link{URL: jscpdFundingURL}
+	observation.Status.Code = 403
+	if !observation.retryable(0) || observation.retryable(1) {
+		t.Fatal("the funding page must get one retry after a denial")
+	}
+	observation.URL = "https://opencollective.com/another-collective"
+	if observation.retryable(0) {
+		t.Fatal("another funding page's denial must remain terminal")
+	}
+	observation.URL = jscpdFundingURL
+	observation.Status.Code = 404
+	if observation.retryable(0) {
+		t.Fatal("a missing funding page must remain terminal")
+	}
+}
+
+// The retry compares the URL lychee checked, which is the remap's target.
+func TestFundingRetryMatchesTheRemappedURL(t *testing.T) {
+	config, err := os.ReadFile("../../.mega-linter.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(config), "/jscpd$ "+jscpdFundingURL+"'") {
+		t.Fatalf("the funding link must be remapped to %s, the URL that gets a retry", jscpdFundingURL)
 	}
 }
 

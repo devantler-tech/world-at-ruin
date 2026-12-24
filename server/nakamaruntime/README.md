@@ -399,8 +399,9 @@ both `github.com/heroiclabs/nakama/v3` and `./cmd/nakama`, plus the tagged nativ
 trial package, and run `go mod download -modfile=nakama-runtime/go.mod` to retain
 checksums for every selected platform dependency. Never edit generated sums or
 substitute the ordinary graph for the full runtime graph. The container build
-checks that dependency download leaves both lock files byte-identical and scans
-the full native server/plugin for reachable vulnerabilities.
+checks that dependency download leaves both lock files byte-identical. Add
+`--target checks` to that build to run the native tests and scan the full native
+server/plugin for reachable vulnerabilities, as CI does beside the acceptance test.
 
 ### Identity SDK runtime compatibility
 

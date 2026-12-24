@@ -2,8 +2,8 @@
   "name": "world-at-ruin-duplication-check",
   "private": true,
   "version": "1.0.0",
-  "description": "The exact scanner used by MegaLinter 10.1.0",
+  "description": "The exact copy-paste detector used by MegaLinter 10.2.0",
   "devDependencies": {
-    "jscpd": "5.0.16"
+    "jscpd": "5.4.2"
   }
 }

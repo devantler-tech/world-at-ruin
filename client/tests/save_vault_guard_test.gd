@@ -80,7 +80,7 @@ func _ready() -> void:
 		_fail("no golden_vault_v*.json fixtures found in %s" % DATA_DIR)
 		return
 
-	var shipped := _shipped_versions()
+	var shipped := LedgerTestSupport.integer_versions(SHIPPED_VERSIONS)
 	if shipped.is_empty():
 		_fail("shipped_vault_versions.txt is missing, empty, or malformed — the forward-only ledger must exist")
 		return
@@ -237,7 +237,7 @@ func _check_fixture(version: int, path: String) -> String:
 ## Every shipped attunement name — from the fixtures AND from the append-only
 ## ledger — must still be recognised by this build. "" when the law holds.
 func _check_live_names(fixtures: Dictionary) -> String:
-	var ledger := _shipped_attunements()
+	var ledger := LedgerTestSupport.names(SHIPPED_ATTUNEMENTS)
 	if ledger.is_empty():
 		return "shipped_attunements.txt is missing or empty — the forward-only live-name ledger must exist"
 	for name: String in ledger:
@@ -271,21 +271,6 @@ func _check_live_names(fixtures: Dictionary) -> String:
 				return ("golden_vault_v%d.json carries '%s' but it is missing from "
 					+ "shipped_attunements.txt — the ledger must anchor every shipped name") % [version, name]
 	return ""
-
-
-## The append-only live-name ledger as an array of names; empty when unreadable.
-func _shipped_attunements() -> Array:
-	var file := FileAccess.open(SHIPPED_ATTUNEMENTS, FileAccess.READ)
-	if file == null:
-		return []
-	var names := []
-	while not file.eof_reached():
-		var line := file.get_line().strip_edges()
-		if line.is_empty() or line.begins_with("#"):
-			continue
-		names.append(line)
-	file.close()
-	return names
 
 
 ## Every discovery id a production writer can originate must be ledgered, and
@@ -455,30 +440,9 @@ func _discover_fixtures() -> Variant:
 	return fixtures
 
 
-## The append-only ledger as a sorted int array; empty when unreadable or when
-## it carries no version at all (both are failures for the caller).
-func _shipped_versions() -> Array:
-	var file := FileAccess.open(SHIPPED_VERSIONS, FileAccess.READ)
-	if file == null:
-		return []
-	var versions := []
-	while not file.eof_reached():
-		var line := file.get_line().strip_edges()
-		if line.is_empty() or line.begins_with("#"):
-			continue
-		if not line.is_valid_int():
-			return []
-		versions.append(int(line))
-	file.close()
-	versions.sort()
-	return versions
-
-
 func _fail(message: String) -> void:
 	_cleanup_probe()
-	push_error(message)
-	print("TEST FAIL — %s" % message)
-	get_tree().quit(1)
+	PersistenceTestSupport.fail(get_tree(), message)
 
 
 func _exit_tree() -> void:
