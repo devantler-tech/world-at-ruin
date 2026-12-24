@@ -114,7 +114,10 @@ const HALF := WorldGen.SIZE / 2.0
 ## inside `ashflats` and did not move at all — `region_landform_test` arm 2
 ## measures its eased core at 0.000000 mm.
 ## The ordinary cave-foot talus contributes its cosmetic batch to the world hash.
-const GOLDEN_FINGERPRINT := "fff18976"
+## (#1969): the rocks at the cave mouth and the shrine's stones, hearth and fire are
+## shaped instead of plain boxes, a cylinder and a ball.
+## Their places and angles did not move.
+const GOLDEN_FINGERPRINT := "99faea81"
 
 
 
