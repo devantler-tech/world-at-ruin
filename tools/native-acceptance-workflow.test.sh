@@ -12,19 +12,32 @@ if ! grep -Fxq "    && go -C /source/tools/gameserver-commit-trial test -mod=rea
   echo 'FAIL: native fixture test and build must share their reproducible compilation flags' >&2
   exit 1
 fi
-# Every check has to be in the stage that CI builds for them.
-checks=$(sed -n '/^FROM source AS checks$/,/^FROM source AS build$/p' "$root/server/Dockerfile.nakama-native")
-# shellcheck disable=SC2016 # Literal text of the Dockerfile.
-for check in 'go test -race -mod=readonly ./cmd/nakama' \
-  'go vet -tags="$tags" -mod=readonly ./cmd/nakama' \
-  '/out/govulncheck -tags "$tags" ' '/out/govulncheck -tags "$tags" -test ' \
-  'internal/nakamacapabilityprobe' 'internal/nakamazonecustodyprobe' \
-  'go vet -mod=readonly -modfile="$graph" -tags="$tags"'; do
-  if ! grep -Fq -- "$check" <<<"$checks"; then
-    echo "FAIL: the native checks must include $check" >&2
-    exit 1
-  fi
-done
+# CI builds this stage for every check, so nothing in it may go missing.
+if ! diff - <(sed -n '/^FROM source AS checks$/,/^$/p' "$root/server/Dockerfile.nakama-native") <<'STAGE'; then
+FROM source AS checks
+RUN GOBIN=/out go install golang.org/x/vuln/cmd/govulncheck@v1.7.0
+RUN case "$RUNTIME_PROFILE" in \
+      native) graph=nakama-runtime/go.mod; tags=war_native_trial ;; \
+      issued|issued-spire) cd nakama-issued-runtime; graph=go.mod; tags=war_native_trial,war_issued_trial; \
+        if [ "$RUNTIME_PROFILE" = issued-spire ]; then tags="$tags,war_issued_spire"; fi; \
+        go test -race -mod=readonly ./cmd/nakama \
+        && go vet -tags="$tags" -mod=readonly ./cmd/nakama || exit 1 ;; \
+      *) exit 1 ;; \
+    esac \
+    && GOFLAGS="-mod=readonly -modfile=$graph" /out/govulncheck -tags "$tags" \
+      github.com/heroiclabs/nakama/v3 ./cmd/nakama \
+    && GOFLAGS="-mod=readonly -modfile=$graph" /out/govulncheck -tags "$tags" -test \
+      github.com/devantler-tech/world-at-ruin/server/internal/nakamatrial \
+    && go test -mod=readonly -modfile="$graph" -tags="$tags" \
+      github.com/devantler-tech/world-at-ruin/server/internal/nakamacapabilityprobe \
+      github.com/devantler-tech/world-at-ruin/server/internal/nakamazonecustodyprobe \
+    && go vet -mod=readonly -modfile="$graph" -tags="$tags" \
+      github.com/devantler-tech/world-at-ruin/server/internal/nakamatrial
+
+STAGE
+  echo 'FAIL: the native checks changed; review them and update this copy' >&2
+  exit 1
+fi
 if ! grep -Fxq 'COPY --from=build /source/server/nakamalease/testdata/golden_lease_v4.json ./nakamalease/testdata/' \
   "$root/server/Dockerfile.nakama-native"; then
   echo 'FAIL: native acceptance image must include the historical lease fixture' >&2
