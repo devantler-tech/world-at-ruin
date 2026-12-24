@@ -13,7 +13,7 @@ if ! grep -Fxq "    && go -C /source/tools/gameserver-commit-trial test -mod=rea
   exit 1
 fi
 # CI builds this stage for every check, so nothing in it may go missing.
-if ! diff - <(sed -n '/^FROM source AS checks$/,/^$/p' "$root/server/Dockerfile.nakama-native") <<'STAGE'; then
+cat >"$scratch/checks" <<'STAGE'
 FROM source AS checks
 RUN GOBIN=/out go install golang.org/x/vuln/cmd/govulncheck@v1.7.0
 RUN case "$RUNTIME_PROFILE" in \
@@ -35,6 +35,7 @@ RUN case "$RUNTIME_PROFILE" in \
       github.com/devantler-tech/world-at-ruin/server/internal/nakamatrial
 
 STAGE
+if ! diff "$scratch/checks" <(sed -n '/^FROM source AS checks$/,/^$/p' "$root/server/Dockerfile.nakama-native"); then
   echo 'FAIL: the native checks changed; review them and update this copy' >&2
   exit 1
 fi
