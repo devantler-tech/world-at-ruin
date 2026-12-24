@@ -314,7 +314,7 @@ the permanent blocking policy.
     event.** CD publishes the draft as its final step. Because semantic-release pushes the tag
     *before* creating the draft, CD polls for the draft (after the build, so it has normally
     appeared long since) and fails closed if it never does.
-  - `cd.yaml` (`push: tags: v*`) production-builds the macOS client, **stamps the release
+  - `cd.yaml` (`push: tags: v*`) production-builds the macOS, Windows and Linux clients, **stamps the release
     version** into `config/version` and `DevLog.VERSION` at build time — and, on a full-history
     checkout, rewrites any dev-log entry still carrying the placeholder version `"next"` to the
     first release containing the commit that added it (`tools/devlog-stamp.sh`, #518; a stable
@@ -322,7 +322,10 @@ the permanent blocking policy.
     stamping; the release tree passes both dev-log storage and entry validation. None of these
     stamps is committed back. It verifies the exported app
     boots reporting `BOOT_OK v<version>` (the proof the stamp reached the shipped binary), and
-    hands the zip to a checkout-free attachment job. The build job is read-only; only the
+    hands the zip to a checkout-free attachment job. The same job exports the **Windows and Linux
+    early versions** from the same stamped tree, and `verify-desktop` boots each one, without a
+    screen, on its own system before `attach-release` may add it. A build that does not boot stops
+    the whole release, so a game change must work on all three. The build job is read-only; only the
     checkout-free attachment and final publication jobs receive `contents: write`, and the
     attachment job alone may upload assets. Neither checks out project code, so project code never
     shares a runner with a release-write token. `workflow_dispatch` with a `tag` input re-runs it

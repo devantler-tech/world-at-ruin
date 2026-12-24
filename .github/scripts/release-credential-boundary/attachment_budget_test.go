@@ -27,8 +27,12 @@ func TestAttachReleaseRetainsRecoveryBudget(t *testing.T) {
 	if err := os.Mkdir(bin, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(work, "build", "WorldAtRuin-1.2.3-macOS-universal.zip"), nil, 0o600); err != nil {
-		t.Fatal(err)
+	for _, name := range []string{
+		"WorldAtRuin-1.2.3-macOS-universal.zip", "WorldAtRuin-1.2.3-Windows-x86_64.zip", "WorldAtRuin-1.2.3-Linux-x86_64.tar.gz",
+	} {
+		if err := os.WriteFile(filepath.Join(work, "build", name), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
 	writeAttachmentExecutable(t, filepath.Join(bin, "sleep"), `#!/bin/bash
 set -euo pipefail
@@ -40,6 +44,9 @@ set -euo pipefail
 if [[ "$1" != release ]]; then exit 99; fi
 if [[ "$2" == upload ]]; then
   mode=upload; limit=5
+  for file in WorldAtRuin-1.2.3-macOS-universal.zip WorldAtRuin-1.2.3-Windows-x86_64.zip WorldAtRuin-1.2.3-Linux-x86_64.tar.gz; do
+    [[ " $* " == *" build/$file "* ]] || exit 98
+  done
 elif [[ "$2" == view && "$*" == *"--json tagName"* ]]; then
   mode=wait; limit=30
 elif [[ "$2" == view && "$*" == *"--json isDraft"* ]]; then
@@ -102,16 +109,18 @@ if [[ "$mode" == state ]]; then printf 'true\n'; fi
 	// download-artifact 8.0.2's pinned named-artifact path has three metadata
 	// RPCs, each admitting 120s cumulative retry sleeps, and four 5s blob sleeps.
 	// Its metadata cap is per RPC, not a whole-action execution deadline.
-	const metadataWait = 3 * 120 * time.Second
-	const blobWait = 4 * 5 * time.Second
+	// The job downloads two named artifacts, one after the other.
+	const downloads = 2
+	const metadataWait = downloads * 3 * 120 * time.Second
+	const blobWait = downloads * 4 * 5 * time.Second
 	maximumWait := inlineWait + metadataWait + blobWait
-	if maximumWait != 905*time.Second || maximumWait <= 15*time.Minute {
+	if maximumWait != 1285*time.Second || maximumWait <= 15*time.Minute {
 		t.Fatalf("15-minute control did not reproduce exhaustion: %s", maximumWait)
 	}
 	// The previous pinned downloader's three metadata RPCs slept <106s in
 	// total. Preserve the old job's remaining allowance for real work; neither
 	// this model nor the finite job deadline promises bounded remote latency.
-	previousWorkAllowance := 15*time.Minute - inlineWait - blobWait - 106*time.Second
+	previousWorkAllowance := 15*time.Minute - inlineWait - blobWait/downloads - 106*time.Second
 	minutes, ok := job["timeout-minutes"].(int)
 	if !ok || time.Duration(minutes)*time.Minute < maximumWait+previousWorkAllowance {
 		t.Fatalf("attachment deadline %v minutes cannot retain %s retry waits plus the previous %s work allowance", job["timeout-minutes"], maximumWait, previousWorkAllowance)

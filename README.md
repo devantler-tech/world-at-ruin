@@ -22,15 +22,21 @@ creatures.*
 | Shape your character's body, face, skin and equipment | Combat |
 | Explore the starter cave, the ruins and a small settlement | Playing online with others |
 | See ash hounds at the wild edges of the land | Quests, rewards and lasting progress |
-| Read what changed in each version, inside the game | Windows and Linux versions |
+| Read what changed in each version, inside the game | Finished Windows and Linux versions |
 
 The goal is a full online role-playing game (MMORPG). It gets there issue by issue, on the public
 [roadmap](https://github.com/devantler-tech/world-at-ruin/issues?q=label%3Aroadmap).
 
 ## Play it
 
-**macOS only for now** — one universal build covers Apple Silicon and Intel, and needs macOS 11 or
-newer. Windows and Linux builds aren't exported yet.
+| Your computer | How to get the game |
+|---|---|
+| macOS 11 or newer, Apple Silicon or Intel | [Homebrew](#macos) |
+| Windows, 64-bit Intel or AMD | [Early version](#windows-and-linux-early-versions) |
+| Linux, 64-bit Intel or AMD | [Early version](#windows-and-linux-early-versions) |
+| Anything else, or you want to change the game | [Run it from source](#run-it-from-source) |
+
+### macOS
 
 **Homebrew** installs the published macOS build and supplies upgrades. Before installing, decide
 whether you trust this publisher: the build is ad-hoc signed, not notarized. The cask checks the
@@ -48,21 +54,39 @@ brew install --cask world-at-ruin
 
 From then on `brew upgrade --cask world-at-ruin` installs available cask updates.
 
-Manual GitHub Release downloads are not currently supported. The build is ad-hoc signed rather
+Manual downloads of the macOS build are not currently supported. The build is ad-hoc signed rather
 than notarized, so macOS will quarantine it; do not clear that quarantine yourself on an unverified
 download. Use the Homebrew cask above: it verifies the pinned release checksum, then removes
 quarantine for those verified bytes. Or run the game from source below.
 
-**Or run it from source** — install [Godot **4.7.2**](https://godotengine.org/download/archive/)
+### Windows and Linux: early versions
+
+Every new release has these two files on the
+[releases page](https://github.com/devantler-tech/world-at-ruin/releases/latest):
+
+- **Windows:** download the file ending in `Windows-x86_64.zip`, extract it and open `WorldAtRuin.exe`.
+- **Linux:** download the file ending in `Linux-x86_64.tar.gz`, extract it and run `./WorldAtRuin.x86_64`.
+
+**They are early versions.** Each one is started automatically, without a screen, before it is released.
+How they look and run on real machines is not proven yet, so please
+[tell us what you see](https://github.com/devantler-tech/world-at-ruin/issues/new/choose).
+
+The Windows build is not signed, so Windows may warn that it does not know the publisher. Continue only
+if you trust this project; otherwise run the game from source. To update, download the newest release
+again. Your character is saved outside the game folder and stays.
+
+### Run it from source
+
+Install [Godot **4.7.2**](https://godotengine.org/download/archive/)
 (the version used by CI), and make its executable available as `godot`. Check `godot --version`
 before continuing; a package manager may supply a different version. On macOS you can use
 `/Applications/Godot.app/Contents/MacOS/Godot` in place of `godot`.
 
-Run these commands in a terminal. Importing the project first creates the local asset cache:
-
 The bare `godot --path client` launch uses your regular character saves. For development or a
 disposable trial, follow the [isolated save setup in CONTRIBUTING.md](CONTRIBUTING.md#run-the-client-with-disposable-saves)
 before launching, so a test cannot change your regular character.
+
+Run these commands in a terminal. Importing the project first creates the local asset cache:
 
 ```sh
 git clone https://github.com/devantler-tech/world-at-ruin.git

@@ -236,6 +236,30 @@ jobs:
             exit 1
           fi
 
+      - name: 🪟 Export the Windows and Linux early versions
+        # From the SAME stamped and imported tree as the macOS build, so every
+        # download of a release holds the same game. The pinned templates
+        # already contain both platforms. This job cannot run either build; the
+        # verify-desktop job boots each one on its own system.
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          COPYFILE_DISABLE: "1" # keep macOS metadata files out of the Linux archive
+        run: |
+          set -euo pipefail
+          mkdir -p build/windows build/linux
+          godot --headless --export-release "Windows" "${PWD}/build/windows/WorldAtRuin.exe" --path client 2>&1 | tee export-windows.log
+          godot --headless --export-release "Linux" "${PWD}/build/linux/WorldAtRuin.x86_64" --path client 2>&1 | tee export-linux.log
+          if grep -qE "SCRIPT ERROR|^ERROR" export-windows.log export-linux.log; then
+            echo "::error::Errors during export"; exit 1
+          fi
+          test -s build/windows/WorldAtRuin.exe
+          test -s build/linux/WorldAtRuin.x86_64
+          chmod +x build/linux/WorldAtRuin.x86_64
+          cp build/THIRD-PARTY-NOTICES.txt build/windows/
+          cp build/THIRD-PARTY-NOTICES.txt build/linux/
+          (cd build/windows && zip -q "../WorldAtRuin-${VERSION}-Windows-x86_64.zip" WorldAtRuin.exe THIRD-PARTY-NOTICES.txt)
+          tar -C build/linux -czf "build/WorldAtRuin-${VERSION}-Linux-x86_64.tar.gz" WorldAtRuin.x86_64 THIRD-PARTY-NOTICES.txt
+
       - name: 🧾 Record the artifact checksum
         id: sha
         env:
@@ -362,16 +386,89 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+      - name: 📎 Hand over the Windows and Linux builds
+        # A separate artifact, so the one GHCR receives still holds exactly the
+        # canonical macOS zip.
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: client-desktop-early
+          path: |
+            build/WorldAtRuin-${{ steps.version.outputs.version }}-Windows-x86_64.zip
+            build/WorldAtRuin-${{ steps.version.outputs.version }}-Linux-x86_64.tar.gz
+          if-no-files-found: error
+          retention-days: 1
+
+  verify-desktop:
+    name: 🚦 Boot the ${{ matrix.platform }} build
+    # Starts each finished download on the system it is made for, before the
+    # release may carry it. It runs without a screen, so it proves the game
+    # starts and builds the world, not how it looks.
+    needs: [publish-macos]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: Windows
+            runner: windows-latest
+          - platform: Linux
+            runner: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    permissions:
+      contents: read # run the finished build without a release-write token
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: 🛡️ Harden runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - name: 📎 Receive the Windows and Linux builds
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: client-desktop-early
+          path: build
+
+      - name: 🚦 Verify the build boots AND reports the release version
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}
+        run: |
+          set -euo pipefail
+          VERSION="${TAG#v}"
+          mkdir app
+          case "${PLATFORM}" in
+            Windows)
+              unzip -q "build/WorldAtRuin-${VERSION}-Windows-x86_64.zip" -d app
+              GAME=app/WorldAtRuin.exe ;;
+            Linux)
+              tar -xzf "build/WorldAtRuin-${VERSION}-Linux-x86_64.tar.gz" -C app
+              GAME=app/WorldAtRuin.x86_64 ;;
+            *) echo "::error::unknown platform '${PLATFORM}'"; exit 1 ;;
+          esac
+          test -s app/THIRD-PARTY-NOTICES.txt
+          "./${GAME}" --headless --quit-after 60 2>&1 | tee boot.log
+          if grep -qE "SCRIPT ERROR|^ERROR" boot.log; then
+            echo "::error::Errors booting the ${PLATFORM} build"; exit 1
+          fi
+          if ! grep -q "BOOT_OK v${VERSION} " boot.log; then
+            echo "::error::the ${PLATFORM} build did not report BOOT_OK v${VERSION}"
+            exit 1
+          fi
+
   attach-release:
-    name: 📤 Attach macOS build to release
+    name: 📤 Attach the builds to the release
     # This job is the credential boundary between repo-controlled build/runtime
     # code and the release-write token. It never checks out or executes the tag;
-    # it only receives the inert build artifact and attaches it to the draft.
-    needs: [publish-macos]
+    # it only receives the inert build artifacts and attaches them to the draft.
+    needs: [publish-macos, verify-desktop]
     runs-on: ubuntu-latest
-    # Three artifact metadata RPCs may each wait 120 s before the retained
-    # draft/upload retries. Keep their full recovery budget and prior I/O headroom.
-    timeout-minutes: 20
+    # Each of the two downloads has three artifact metadata RPCs that may wait
+    # 120 s, before the retained draft/upload retries. Keep their full recovery
+    # budget and prior I/O headroom.
+    timeout-minutes: 30
     permissions:
       contents: write # attach the completed artifact to the draft release
     steps:
@@ -384,6 +481,12 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: client-macos-universal
+          path: build
+
+      - name: 📎 Receive the Windows and Linux builds
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: client-desktop-early
           path: build
 
       - name: ⏳ Wait for the draft release to exist
@@ -440,30 +543,34 @@ jobs:
           fi
 
           ASSET="build/WorldAtRuin-${TAG#v}-macOS-universal.zip"
-          if [ ! -f "${ASSET}" ]; then
-            echo "::error::${ASSET} does not exist — the build job did not hand off the expected artifact."
-            exit 1
-          fi
+          WINDOWS_ASSET="build/WorldAtRuin-${TAG#v}-Windows-x86_64.zip"
+          LINUX_ASSET="build/WorldAtRuin-${TAG#v}-Linux-x86_64.tar.gz"
+          for file in "${ASSET}" "${WINDOWS_ASSET}" "${LINUX_ASSET}"; do
+            if [ ! -f "${file}" ]; then
+              echo "::error::${file} does not exist — the build job did not hand off the expected artifact."
+              exit 1
+            fi
+          done
 
           # Retain the release-upload retry budget: a transient upload failure
           # strands an otherwise-complete immutable release as a draft.
           ATTEMPTS=5
           DELAY=15
           for attempt in $(seq 1 "${ATTEMPTS}"); do
-            if gh release upload "${TAG}" "${ASSET}" \
+            if gh release upload "${TAG}" "${ASSET}" "${WINDOWS_ASSET}" "${LINUX_ASSET}" \
               --repo "${GITHUB_REPOSITORY}" --clobber; then
               if [ "${attempt}" -gt 1 ]; then
-                echo "uploaded ${ASSET} to ${TAG} on attempt ${attempt}/${ATTEMPTS}"
+                echo "uploaded the builds to ${TAG} on attempt ${attempt}/${ATTEMPTS}"
               fi
               exit 0
             fi
             if [ "${attempt}" -lt "${ATTEMPTS}" ]; then
-              echo "attempt ${attempt}/${ATTEMPTS} to upload ${ASSET} failed; retrying in ${DELAY}s"
+              echo "attempt ${attempt}/${ATTEMPTS} to upload the builds failed; retrying in ${DELAY}s"
               sleep "${DELAY}"
               DELAY=$((DELAY * 2))
             fi
           done
-          echo "::error::failed to attach ${ASSET} to ${TAG} after ${ATTEMPTS} attempts. Nothing was published; ${TAG} is still a draft."
+          echo "::error::failed to attach the builds to ${TAG} after ${ATTEMPTS} attempts. Nothing was published; ${TAG} is still a draft."
           exit 1
 
   publish-ghcr:
@@ -1040,6 +1147,7 @@ jobs:
     needs:
       [
         publish-macos,
+        verify-desktop,
         attach-release,
         publish-ghcr,
         verify-ghcr-public,
@@ -1051,6 +1159,7 @@ jobs:
         with:
           job-results: >-
             ${{ needs.publish-macos.result }}
+            ${{ needs.verify-desktop.result }}
             ${{ needs.attach-release.result }}
             ${{ needs.publish-ghcr.result }}
             ${{ needs.verify-ghcr-public.result }}

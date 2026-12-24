@@ -20,7 +20,7 @@ class_name UpdateManifest
 ##
 ##   * `pack.full` / `pack.deltas` — there is no pack. The ADR defines `pack.full`
 ##     as a mountable cumulative `.pck`, but CD builds and publishes a macOS
-##     `.app` ZIP (one export preset, no `patches=`). Recording that ZIP here
+##     `.app` ZIP (no preset declares `patches=`). Recording that ZIP here
 ##     would make it pass [RollbackSelection.is_wellformed], so a recovery after a
 ##     failed pack update could select it and hand an APPLICATION ARCHIVE to the
 ##     pack-mount path, which cannot restore anything. Omitted until the pack
@@ -173,7 +173,7 @@ static func build(sequence: Variant, not_after: Variant, protocol_min: Variant, 
 	#
 	# The ADR keeps the shell version independent of the pack, because a native
 	# shell and a content pack are meant to ship separately. That split does not
-	# exist yet: `export_presets.cfg` has one preset and no `patches=`, so the
+	# exist yet: no preset in `export_presets.cfg` declares `patches=`, so each
 	# shell and the pack ARE one artifact and honestly carry one version.
 	#
 	# True today, false the moment the pack pipeline lands (ADR child 3). A

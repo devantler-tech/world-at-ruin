@@ -1,0 +1,10 @@
+{
+  "version": "next",
+  "date": "2026-12-24",
+  "title": "Early versions for Windows and Linux",
+  "notes": [
+    "Each release now has a download for Windows and one for Linux, beside the macOS build. They hold the same game.",
+    "They are early versions: each one is started without a screen before release, so its look and speed on real machines are not proven yet.",
+    "To update on Windows or Linux, download the newest release again. Your character stays saved on your computer."
+  ]
+}

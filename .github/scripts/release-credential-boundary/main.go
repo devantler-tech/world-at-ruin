@@ -18,11 +18,14 @@ import (
 const (
 	canonicalArtifact                = "client-macos-universal"
 	canonicalArtifactPath            = "build/WorldAtRuin-${{ steps.version.outputs.version }}-macOS-universal.zip"
-	expectedAttachReleaseSHA256      = "3bca7d4b93fcad479491096fc33948f00fb0f4f46acbb38fa5d5416121f7a37b"
+	desktopArtifact                  = "client-desktop-early"
+	desktopArtifactPaths             = "build/WorldAtRuin-${{ steps.version.outputs.version }}-Windows-x86_64.zip\nbuild/WorldAtRuin-${{ steps.version.outputs.version }}-Linux-x86_64.tar.gz\n"
+	expectedAttachReleaseSHA256      = "2ba629dbf85ebcbd5bd929efd8338bfa300d9a7255e2bfc04b104e40949a8d6e"
 	expectedPublishReleaseSHA256     = "eeeefd62087e2fa71fcc6970cf9d9b5024a76df29597f1a1e8fe6727d311a8c8"
 	attachReleaseJob                 = "attach-release"
 	publishReleaseJob                = "publish-release"
 	publishMacOSJob                  = "publish-macos"
+	verifyDesktopJob                 = "verify-desktop"
 	publishGHCRJob                   = "publish-ghcr"
 	requiredChecksJob                = "cd-required-checks"
 	releaseUploadAssetBinding        = `ASSET="build/WorldAtRuin-${TAG#v}-macOS-universal.zip"`
@@ -131,15 +134,35 @@ func (workflow *workflow) validate() error {
 	if !hasArtifactAction(publishMacOS, "actions/upload-artifact@", canonicalArtifact, canonicalArtifactPath) {
 		return errors.New("publish-macos must upload the canonical client workflow artifact")
 	}
+	if !hasArtifactAction(publishMacOS, "actions/upload-artifact@", desktopArtifact, desktopArtifactPaths) {
+		return errors.New("publish-macos must upload the Windows and Linux builds as their own workflow artifact")
+	}
+
+	verifyDesktop, err := workflow.job(verifyDesktopJob)
+	if err != nil {
+		return err
+	}
+	if !hasExactPermissions(verifyDesktop, "contents", "read") {
+		return errors.New("verify-desktop must set only contents: read")
+	}
+	if containsSecretReference(verifyDesktop) {
+		return errors.New("verify-desktop must not consume repository secrets")
+	}
+	if !hasArtifactAction(verifyDesktop, "actions/download-artifact@", desktopArtifact, "build") {
+		return errors.New("verify-desktop must boot the builds that attach-release publishes")
+	}
+	if _, exists := verifyDesktop["continue-on-error"]; exists {
+		return errors.New("verify-desktop must block the release when a build does not boot")
+	}
 
 	attachRelease, err := workflow.job(attachReleaseJob)
 	if err != nil {
 		return err
 	}
-	if !reflect.DeepEqual(attachRelease["needs"], []any{publishMacOSJob}) {
-		return errors.New("attach-release must wait only for publish-macos")
+	if !reflect.DeepEqual(attachRelease["needs"], []any{publishMacOSJob, verifyDesktopJob}) {
+		return errors.New("attach-release must wait only for publish-macos and verify-desktop")
 	}
-	if attachRelease["timeout-minutes"] != 20 {
+	if attachRelease["timeout-minutes"] != 30 {
 		return errors.New("attach-release timeout must cover the fail-closed retry budget")
 	}
 	if !hasExactPermissions(attachRelease, "contents", "write") {
@@ -147,6 +170,9 @@ func (workflow *workflow) validate() error {
 	}
 	if !hasArtifactAction(attachRelease, "actions/download-artifact@", canonicalArtifact, "build") {
 		return errors.New("attach-release must download the canonical client artifact into build")
+	}
+	if !hasArtifactAction(attachRelease, "actions/download-artifact@", desktopArtifact, "build") {
+		return errors.New("attach-release must download the Windows and Linux builds into build")
 	}
 	if !jobRunText(attachRelease, "gh release upload") {
 		return errors.New("attach-release must own the release upload")
