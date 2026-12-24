@@ -115,9 +115,9 @@ const HALF := WorldGen.SIZE / 2.0
 ## measures its eased core at 0.000000 mm.
 ## The ordinary cave-foot talus contributes its cosmetic batch to the world hash.
 const GOLDEN_FINGERPRINT := "fff18976"
-## #1969 shapes the rocks at the cave mouth. The trusted test pins both builds
-## while the boxes are replaced.
-const SHAPED_ROCKS_FINGERPRINT := "467147a6"
+## #1969 shapes the stone at the cave mouth and the shrine. The trusted test pins
+## both builds while the plain shapes are replaced.
+const SHAPED_ROCKS_FINGERPRINT := "99faea81"
 
 
 
@@ -143,7 +143,7 @@ func _ready() -> void:
 
 	# 1b. DETERMINISM — the whole world matches the committed golden (cross-boot).
 	var expected := GOLDEN_FINGERPRINT
-	if ResourceLoader.exists("res://scripts/entrance_rock.gd"):
+	if ResourceLoader.exists("res://scripts/worn_rock.gd"):
 		expected = SHAPED_ROCKS_FINGERPRINT
 	if expected == "__RECORD__":
 		print("RECORD world golden: %s" % fp1)
