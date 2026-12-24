@@ -324,17 +324,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "64c6e294b402a68567e686f99cec364206123c97eb1f9aeabb19c2022b623d9c",
-      "format": "gdscript",
-      "files": [
-        "client/scripts/character_factory.gd",
-        "client/tests/historical/character_factory_v4.gd"
-      ],
-      "fragmentSHA256": "1484cbeadc5039a30fa4cf7538db0688100c6d776b1647e3d547f4bc8221ed9a",
-      "occurrences": 1,
-      "reason": "Frozen version-4 save-reader reference; changing it would erase the historical compatibility oracle."
-    },
-    {
       "identitySHA256": "64ccd9794fbc750148dfeadf9dbc8bea8ed2b56d6fac7c01ae88953fccfd8bb0",
       "format": "go",
       "files": [
@@ -388,17 +377,6 @@
       "fragmentSHA256": "09b76d10797c706ccde86c2f34fde587606e9f15c117882578f0d2c033d820e9",
       "occurrences": 1,
       "cleanupIssue": 276
-    },
-    {
-      "identitySHA256": "79ad090c6c83bd83c4f6f9f982603d13b59494c6f3a5650b0efac53f9d7bae9d",
-      "format": "gdscript",
-      "files": [
-        "client/scripts/character_factory.gd",
-        "client/tests/historical/character_factory_v4.gd"
-      ],
-      "fragmentSHA256": "0dfa08eccc7bbe261ff1a0706592b2f312234e45c51b35a4b264f93dd7f7e457",
-      "occurrences": 1,
-      "reason": "Frozen version-4 save-reader reference; changing it would erase the historical compatibility oracle."
     },
     {
       "identitySHA256": "8023740b81a03741ea276b68e2a2b3716c55d00b470d8a8955b2b37e16d599f8",

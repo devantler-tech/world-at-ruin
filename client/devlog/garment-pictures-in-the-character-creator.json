@@ -1,0 +1,10 @@
+{
+  "version": "next",
+  "date": "2026-12-24",
+  "title": "See your clothes before you choose them",
+  "notes": [
+    "Each piece of clothing in the character creator now has a picture beside its name.",
+    "The pictures are drawn from the clothes themselves, so they always match what you put on.",
+    "Skin tones are still chosen by name. Head pieces, gloves and separate armour layers are still not offered."
+  ]
+}

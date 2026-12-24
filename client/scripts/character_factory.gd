@@ -452,20 +452,31 @@ static func _is_occluded(piece_name: String, worn_in_region: Dictionary, pieces:
 	return false
 
 
-static func _equip_piece(skeleton: Skeleton3D, body_mesh: MeshInstance3D, piece_name: String, shapes: Dictionary) -> void:
-	var piece: Dictionary = equipment_registry()["pieces"][piece_name]
-	var packed: PackedScene = load(EQUIPMENT_DIR + String(piece["scene"]))
+## One piece's own mesh, lifted out of its scene and worn by nobody. Null, with
+## an error, when the kit does not hold it.
+static func garment_mesh(piece_name: String) -> MeshInstance3D:
+	var piece: Dictionary = equipment_registry()["pieces"].get(piece_name, {})
+	var packed: PackedScene = load(EQUIPMENT_DIR + String(piece.get("scene", "")))
 	if packed == null:
-		push_error("CharacterFactory: equipment scene missing: %s" % piece["scene"])
-		return
+		push_error("CharacterFactory: equipment scene missing: %s" % piece_name)
+		return null
 	var scene := packed.instantiate() as Node3D
 	var piece_mesh := find_skinned_mesh(find_skeleton(scene))
 	if piece_mesh == null:
 		push_error("CharacterFactory: no skinned mesh in equipment scene %s" % piece["scene"])
 		scene.free()
-		return
+		return null
 	piece_mesh.get_parent().remove_child(piece_mesh)
 	piece_mesh.owner = null
+	scene.free()
+	return piece_mesh
+
+
+static func _equip_piece(skeleton: Skeleton3D, body_mesh: MeshInstance3D, piece_name: String, shapes: Dictionary) -> void:
+	var piece: Dictionary = equipment_registry()["pieces"][piece_name]
+	var piece_mesh := garment_mesh(piece_name)
+	if piece_mesh == null:
+		return
 	piece_mesh.name = EQUIP_PREFIX + piece_name
 	if piece_name == "loincloth_ragged":
 		piece_mesh.set_meta(RaggedDrape.SOURCE_META, piece_mesh.mesh)
@@ -475,7 +486,6 @@ static func _equip_piece(skeleton: Skeleton3D, body_mesh: MeshInstance3D, piece_
 		if source != null:
 			piece_mesh.set_surface_override_material(0, RaggedCloth.material(source))
 	skeleton.add_child(piece_mesh)
-	scene.free()
 	for shape_name: String in shapes:
 		var idx := piece_mesh.find_blend_shape_by_name(shape_name)
 		if idx >= 0:
