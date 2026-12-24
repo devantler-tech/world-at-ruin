@@ -52,8 +52,6 @@ const COL_ROCK_DARK := Color(0.33, 0.24, 0.16)
 const COL_SEDIMENT := Color(0.52, 0.44, 0.33)
 const COL_EMBER := Color(1.0, 0.55, 0.18)
 const COL_FLAME_CORE := Color(1.0, 0.87, 0.48) ## Hotter inner cone.
-## Entrance rock on the BASELINE region, shifted per region by `_boulder_material`.
-const BOULDER_ALBEDO := Color(0.41, 0.36, 0.3)
 const COL_IRON := Color(0.16, 0.15, 0.15) ## Bracket, collar.
 const COL_WOOD := Color(0.2, 0.13, 0.08) ## Shaft.
 const COL_PITCH := Color(0.09, 0.07, 0.06) ## Soaked head wrapping.
@@ -1226,10 +1224,10 @@ func _place_boulders(lay: Dictionary, terrain_h: Callable,
 	# The PORTAL: the massif's own arch is the lintel; two jamb slabs lean at
 	# the doorway's shoulders, flanking boulders scatter outward — a stone
 	# doorway in a hillside, the reference grammar.
-	var jamb_left := _slab(
-		_boulder_material(terrain_material, mouth.x + 1.4, 3.3), Vector3(2.0, 4.6, 1.6))
-	var jamb_right := _slab(
-		_boulder_material(terrain_material, mouth.x + 1.4, -3.3), Vector3(2.0, 4.4, 1.6))
+	var jamb_left := _entrance_rock(
+		terrain_material, Vector2(mouth.x + 1.4, 3.3), Vector3(2.0, 4.6, 1.6), 0)
+	var jamb_right := _entrance_rock(
+		terrain_material, Vector2(mouth.x + 1.4, -3.3), Vector3(2.0, 4.4, 1.6), 1)
 	var ground_l: float = terrain_h.call(mouth.x + 1.4, 3.3)
 	var ground_r: float = terrain_h.call(mouth.x + 1.4, -3.3)
 	jamb_left.position = Vector3(mouth.x + 1.4, ground_l + 1.7, 3.3)
@@ -1242,45 +1240,39 @@ func _place_boulders(lay: Dictionary, terrain_h: Callable,
 		Vector3(mouth.x + 3.4, 0.0, -4.4), Vector3(mouth.x + 5.4, 0.0, -3.4),
 		Vector3(mouth.x - 0.8, 0.0, 4.8), Vector3(mouth.x - 0.8, 0.0, -4.8),
 	]
-	for spot in spots:
+	for i in spots.size():
+		var spot := spots[i]
 		var size := Vector3(rng.randf_range(1.3, 2.2), rng.randf_range(1.8, 3.2), rng.randf_range(1.1, 1.9))
 		var at := spot + Vector3(rng.randf_range(-0.4, 0.4), 0.0, rng.randf_range(-0.3, 0.3))
 		var ground: float = terrain_h.call(at.x, at.z)
-		var boulder := _slab(_boulder_material(terrain_material, at.x, at.z), size)
+		var boulder := _entrance_rock(terrain_material, Vector2(at.x, at.z), size, 2 + i)
 		# A third buried, leaning like a fallen slab.
 		boulder.position = Vector3(at.x, ground + size.y * 0.32, at.z)
 		boulder.rotation = Vector3(rng.randf_range(-0.28, 0.1), rng.randf_range(0.0, TAU), rng.randf_range(-0.25, 0.25))
 
 
-## Entrance rock, shifted to the region it stands in by the same difference the
-## hull uses, so the two read as one stone. With no world to ask (the standalone
-## taste scene) the difference is zero and the authored colour ships unchanged.
-func _boulder_material(terrain_material: Callable, x: float, z: float) -> StandardMaterial3D:
-	var albedo := BOULDER_ALBEDO
+## One entrance rock, drawn by the hull's own shader and carrying the region it
+## stands in by the same per-vertex difference the hull uses, so the two read as
+## one stone. With no world to ask (the standalone taste scene) the difference is
+## zero and the authored colour ships unchanged.
+func _entrance_rock(terrain_material: Callable, at: Vector2, size: Vector3, index: int) -> StaticBody3D:
+	var delta := Vector3.ZERO
+	var ash := 1.0
 	if terrain_material.is_valid():
-		var sample: Dictionary = terrain_material.call(x, z)
-		var delta: Vector3 = sample.get(&"region_rock_delta", Vector3.ZERO) as Vector3
-		# Clamped both ways: an albedo is a reflectance, so neither end is
-		# meaningful outside 0..1. Inert for every shipped region — the widest
-		# shift lands at 0.52 — and there so a future palette cannot push the
-		# entrance rock out of range silently.
-		albedo = Color(
-			clampf(albedo.r + delta.x, 0.0, 1.0),
-			clampf(albedo.g + delta.y, 0.0, 1.0),
-			clampf(albedo.b + delta.z, 0.0, 1.0))
-	return _flat(albedo, 0.95)
-
-
-func _slab(rock: StandardMaterial3D, size: Vector3) -> StaticBody3D:
+		var sample: Dictionary = terrain_material.call(at.x, at.y)
+		delta = sample.get(&"region_rock_delta", delta) as Vector3
+		ash = sample.get(&"region_ash_value", ash) as float
+	var mesh := EntranceRock.build(size, seed_value * 31 + index, delta, ash)
+	var rock := ShaderMaterial.new()
+	rock.shader = load("res://shaders/cave_rock.gdshader")
+	mesh.surface_set_material(0, rock)
 	var body := StaticBody3D.new()
+	body.name = "EntranceRock%d" % index
 	var mi := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = size
-	mi.mesh = box
-	mi.set_surface_override_material(0, rock)
+	mi.mesh = mesh
 	body.add_child(mi)
 	var col := CollisionShape3D.new()
-	col.shape = box.create_convex_shape()
+	col.shape = mesh.create_convex_shape()
 	body.add_child(col)
 	add_child(body)
 	_built.append(body)

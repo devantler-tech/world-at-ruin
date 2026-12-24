@@ -114,10 +114,9 @@ const HALF := WorldGen.SIZE / 2.0
 ## inside `ashflats` and did not move at all — `region_landform_test` arm 2
 ## measures its eased core at 0.000000 mm.
 ## The ordinary cave-foot talus contributes its cosmetic batch to the world hash.
-const GOLDEN_FINGERPRINT := "fff18976"
-## #1969 shapes the rocks at the cave mouth. The trusted test pins both builds
-## while the boxes are replaced.
-const SHAPED_ROCKS_FINGERPRINT := "467147a6"
+## (#1969): the eight rocks at the cave mouth are shaped stone instead of boxes.
+## Their places, sizes and angles did not move.
+const GOLDEN_FINGERPRINT := "467147a6"
 
 
 
@@ -142,14 +141,11 @@ func _ready() -> void:
 		return
 
 	# 1b. DETERMINISM — the whole world matches the committed golden (cross-boot).
-	var expected := GOLDEN_FINGERPRINT
-	if ResourceLoader.exists("res://scripts/entrance_rock.gd"):
-		expected = SHAPED_ROCKS_FINGERPRINT
-	if expected == "__RECORD__":
+	if GOLDEN_FINGERPRINT == "__RECORD__":
 		print("RECORD world golden: %s" % fp1)
-	elif fp1 != expected:
+	elif fp1 != GOLDEN_FINGERPRINT:
 		_fail("world fingerprint %s != golden %s — the world changed (intended? update the golden) or a boot-varying source crept in" %
-			[fp1, expected])
+			[fp1, GOLDEN_FINGERPRINT])
 		return
 
 	# 2. RUIN KEEP-OUTS and exact count.
