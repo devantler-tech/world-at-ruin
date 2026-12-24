@@ -154,6 +154,12 @@ set -euo pipefail
 [ "$#" = 2 ] && [ "$1" = _apt ] && [ -d "$2" ]
 touch "$2/.apt-owned"
 CHOWN
+cat >"$state/bin/timeout" <<'TIMEOUT'
+#!/usr/bin/env bash
+set -euo pipefail
+[ "$1 $2 $3" = '-k 5 180' ]
+exec "${@:4}"
+TIMEOUT
 cat >"$state/bin/dpkg-query" <<'QUERY'
 #!/usr/bin/env bash
 set -euo pipefail
