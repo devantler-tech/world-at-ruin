@@ -44,6 +44,7 @@ sed -e "s|expected=/tmp/expected-packages.tsv|expected=$state/expected|" \
   -e "s|origin_helper=/tmp/trusted-runtime-origin|origin_helper=$state/origin-helper|" \
   -e "s|archive_helper=/tmp/trusted-runtime-archives|archive_helper=$state/archive-helper|" \
   -e "s|archive_expected=/tmp/expected-archives.json|archive_expected=$state/archive-expectation.json|" \
+  -e "s|apt_helper=/usr/lib/apt/apt-helper|apt_helper=$state/bin/apt-helper|" \
   "$root/tools/observe-runtime-transaction.sh" >"$state/observe.sh"
 cat >"$state/bin/apt-get" <<'APT'
 #!/usr/bin/env bash
@@ -102,7 +103,12 @@ elif [[ "$*" = *--print-uris* ]]; then
 elif [[ "$*" = *--download-only* ]]; then
   mkdir "$cache/partial"
   : > "$cache/lock"
-  cp "$TRANSACTION_TEST_STATE/payload" "$cache/foo.deb"
+  # Like APT, keep an archive of the right size that is already there.
+  if [ -e "$cache/foo.deb" ]; then
+    touch "$TRANSACTION_TEST_STATE/used-early"
+  else
+    cp "$TRANSACTION_TEST_STATE/payload" "$cache/foo.deb"
+  fi
   case "$mode" in
     corrupt) printf evil > "$cache/foo.deb";;
     truncated) printf bad > "$cache/foo.deb";;
@@ -129,6 +135,25 @@ else
   touch "$TRANSACTION_TEST_STATE/installed"
 fi
 APT
+cat >"$state/bin/apt-helper" <<'HELPER'
+#!/usr/bin/env bash
+set -euo pipefail
+[ "$#" = 5 ] && [ "$1 $2" = '-qq download-file' ]
+[ "$3" = https://snapshot.ubuntu.com/test/foo.deb ]
+[ "$5" = "SHA256:$TRANSACTION_TEST_HASH" ]
+[ -e "$(dirname "$4")/.apt-owned" ]
+case "${TRANSACTION_TEST_CASE:-good}" in
+  early-failed) printf ba > "$4"; exit 100;;
+  early-corrupt) printf evil > "$4";;
+  *) cp "$TRANSACTION_TEST_STATE/payload" "$4";;
+esac
+HELPER
+cat >"$state/bin/chown" <<'CHOWN'
+#!/usr/bin/env bash
+set -euo pipefail
+[ "$#" = 2 ] && [ "$1" = _apt ] && [ -d "$2" ]
+touch "$2/.apt-owned"
+CHOWN
 cat >"$state/bin/dpkg-query" <<'QUERY'
 #!/usr/bin/env bash
 set -euo pipefail
@@ -160,6 +185,11 @@ export PATH="$state/bin:$PATH"
 # Both selections enforce the reviewed archive set; off publishes no diagnostic.
 TMPDIR="$state/work" WAR_TRUSTED_RUNTIME_ORIGIN_TEST=1 WAR_APT_LISTS_DIR="$state" bash "$state/observe.sh" 0 locked apt-get install -y --no-install-recommends foo=1.0
 [ -f "$state/installed" ] && [ ! -f "$state/report" ]
+[ -f "$state/used-early" ]
+# APT fetches an archive itself when the early fetch failed, and nothing of that attempt is left.
+rm "$state/installed" "$state/install-attempted" "$state/trace" "$state/used-early"
+TMPDIR="$state/work" WAR_TRUSTED_RUNTIME_ORIGIN_TEST=1 WAR_APT_LISTS_DIR="$state" TRANSACTION_TEST_CASE=early-failed bash "$state/observe.sh" 0 locked apt-get install -y --no-install-recommends foo=1.0
+[ -f "$state/installed" ] && [ ! -f "$state/used-early" ]
 [ "$(grep -c foo=1.0 "$state/trace")" -eq 3 ]
 [ "$(grep -c -- --no-download "$state/trace")" -eq 1 ]
 # The selected path must finish its observation before the no-download install.
@@ -196,7 +226,7 @@ fi
 [ ! -f "$state/downloaded" ] && [ ! -f "$state/install-attempted" ]
 # No private archive/cache state may survive the helper's successful exit.
 [ -z "$(find "$state/work" -mindepth 1 -print)" ]
-for refusal in archive-expectation linked-expectation empty-plan malformed-plan oversized-plan storage-budget credential-uri unterminated-plan duplicate-plan failed-plan failed-download corrupt truncated missing extra linked hardlinked partial-cache missing-lock linked-partial failed-baseline failed-metadata failed-hash wrong-tuple changed-baseline failed-target-reader untrusted-target missing-inrelease linked-index partial-stanza duplicate-field ambiguous-source conflicting-source effective-origin-mismatch origin-tuple-mismatch origin-digest-substitution missing-offline output-link; do
+for refusal in archive-expectation linked-expectation empty-plan malformed-plan oversized-plan storage-budget credential-uri unterminated-plan duplicate-plan failed-plan failed-download early-corrupt corrupt truncated missing extra linked hardlinked partial-cache missing-lock linked-partial failed-baseline failed-metadata failed-hash wrong-tuple changed-baseline failed-target-reader untrusted-target missing-inrelease linked-index partial-stanza duplicate-field ambiguous-source conflicting-source effective-origin-mismatch origin-tuple-mismatch origin-digest-substitution missing-offline output-link; do
   rm -f "$state/installed" "$state/install-attempted" "$state/trace" "$state/downloaded" "$state/report"
   rm -f "$state/archive-expectation.json"
   cp "$state/archive-expectation.base.json" "$state/archive-expectation.json"
@@ -227,4 +257,4 @@ for refusal in archive-expectation linked-expectation empty-plan malformed-plan 
   esac
   [ -z "$(find "$state/work" -mindepth 1 -print)" ]
 done
-printf '%s\n' 'runtime transaction: reviewed archives, bounded proposal bootstrap, authenticated origin join and 40 refusal controls passed'
+printf '%s\n' 'runtime transaction: reviewed archives, bounded proposal bootstrap, authenticated origin join and 41 refusal controls passed'

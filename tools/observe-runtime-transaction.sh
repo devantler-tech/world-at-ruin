@@ -14,6 +14,7 @@ out=/usr/share/war-trusted-runtime/transaction.tsv
 origin_helper=/tmp/trusted-runtime-origin
 archive_helper=/tmp/trusted-runtime-archives
 archive_expected=/tmp/expected-archives.json
+apt_helper=/usr/lib/apt/apt-helper
 if [ ! -f "$expected" ] || [ -L "$expected" ]; then exit 1; fi
 if [ ! -x "$origin_helper" ] || [ -L "$origin_helper" ]; then exit 1; fi
 if [ ! -x "$archive_helper" ] || [ -L "$archive_helper" ]; then exit 1; fi
@@ -83,6 +84,19 @@ while IFS= read -r row; do
   if [ "$count" -gt 1024 ] || [ "$total" -gt 268435456 ]; then exit 1; fi
 done <"$state/plan"
 if [ "$count" -eq 0 ]; then exit 1; fi
+# APT fetches one archive at a time from this slow service, so fetch the planned ones side by side
+# first. This is only a head start: APT fetches whatever is missing here, and every archive must
+# still pass each check below.
+early="$state/early"
+mkdir -m 0755 "$early"
+# As its owner, the unprivileged _apt user does the downloading here too, and not root.
+chown _apt "$early"
+# shellcheck disable=SC2016 # The inner shell expands its own arguments.
+while IFS=$'\t' read -r uri name bytes hash; do
+  printf '%s\0' "$uri" "$name" "SHA256:$hash"
+done <"$state/requests" | xargs -0 -n 3 -P 8 bash -c \
+  '"$0" -qq download-file "$3" "$1/$4" "$5" && mv "$1/$4" "$2/$4"' "$apt_helper" "$early" "$cache" ||
+  echo 'some archives were not fetched early; APT fetches them now' >&2
 if ! "$@" --download-only -o "$cache_option"; then exit 1; fi
 while IFS=$'\t' read -r uri name bytes hash; do
   archive="$cache/$name"
