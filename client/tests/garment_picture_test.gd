@@ -65,13 +65,23 @@ func _check_menus() -> String:
 	for index in range(1, picker.item_count):
 		if picker.get_item_icon(index) == null:
 			return "%s has no picture in its menu" % CreatorNames.saved_name_at(picker, index)
-	var taken := 0
-	while creator.take_next_garment_picture():
-		taken += 1
-		if taken > picker.item_count:
-			return "the creator never stops taking pictures"
-	if taken != picker.item_count - 1:
-		return "took %d pictures for %d garments" % [taken, picker.item_count - 1]
+	# The portraits come first, then one garment picture for each frame.
+	var portrait := ArchetypePortrait.new()
+	portrait.setup("wanderer")
+	creator._portraits.append(portrait)
+	creator.call("_process", 0.0)
+	if not portrait.is_realized or _pictures_taken(creator) != 0:
+		return "a garment picture was taken before the portraits were done"
+	for frame in range(1, picker.item_count + 1):
+		creator.call("_process", 0.0)
+		if _pictures_taken(creator) != mini(frame, picker.item_count - 1):
+			return "frame %d left %d pictures taken" % [frame, _pictures_taken(creator)]
+	portrait.free()
 	host.free()
 	creator.free()
 	return ""
+
+
+func _pictures_taken(creator: CharacterCreator) -> int:
+	return creator._garment_pictures.filter(
+		func(picture: GarmentPicture) -> bool: return picture.is_taken).size()
