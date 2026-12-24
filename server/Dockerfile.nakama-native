@@ -1,7 +1,7 @@
 # Explicit disposable acceptance image; this is not a production deployment target.
 FROM golang:1.27.5@sha256:69a66737734b5ce5a8fd0d5f4a6f2cfa052d4c5771d9617947b0603680551deb AS acceptance-base
 
-FROM acceptance-base AS build
+FROM acceptance-base AS source
 ARG EXPERIMENTAL=false
 ARG RUNTIME_PROFILE=native
 ARG TARGETARCH
@@ -22,17 +22,11 @@ COPY server/ ./
 COPY tools/nakama-runtime-build/ /source/tools/nakama-runtime-build/
 COPY tools/gameserver-commit-trial/ /source/tools/gameserver-commit-trial/
 COPY tools/prepare-native-controlplane.sh /source/tools/prepare-native-controlplane.sh
-RUN mkdir -p /out \
-    && bash /source/tools/prepare-native-controlplane.sh /out/controlplane \
-    && go -C /source/tools/gameserver-commit-trial test -mod=readonly -trimpath -buildvcs=false ./cmd/nativefixture \
-    && go -C /source/tools/gameserver-commit-trial build -mod=readonly -trimpath -buildvcs=false -o /out/gameserver-fixture ./cmd/nativefixture
-RUN CGO_ENABLED=0 go build -mod=readonly -trimpath -buildvcs=false -o /out/zone ./cmd/zone \
- && sha256sum /out/zone > /out/zone.sha256
+
+# CI builds this stage in a job of its own, beside the image. An image build leaves it out.
+FROM source AS checks
 RUN GOBIN=/out go install golang.org/x/vuln/cmd/govulncheck@v1.7.0
-RUN build_profile="$RUNTIME_PROFILE"; if [ "$build_profile" = issued-spire ]; then build_profile=issued; fi; \
-    go run ../tools/nakama-runtime-build/main.go ../tools/nakama-runtime-build/build.go \
-      -experimental -profile "$build_profile" -source . -output /out/bundle \
-    && case "$RUNTIME_PROFILE" in \
+RUN case "$RUNTIME_PROFILE" in \
       native) graph=nakama-runtime/go.mod; tags=war_native_trial ;; \
       issued|issued-spire) cd nakama-issued-runtime; graph=go.mod; tags=war_native_trial,war_issued_trial; \
         if [ "$RUNTIME_PROFILE" = issued-spire ]; then tags="$tags,war_issued_spire"; fi; \
@@ -48,7 +42,24 @@ RUN build_profile="$RUNTIME_PROFILE"; if [ "$build_profile" = issued-spire ]; th
       github.com/devantler-tech/world-at-ruin/server/internal/nakamacapabilityprobe \
       github.com/devantler-tech/world-at-ruin/server/internal/nakamazonecustodyprobe \
     && go vet -mod=readonly -modfile="$graph" -tags="$tags" \
-      github.com/devantler-tech/world-at-ruin/server/internal/nakamatrial \
+      github.com/devantler-tech/world-at-ruin/server/internal/nakamatrial
+
+FROM source AS build
+RUN mkdir -p /out \
+    && bash /source/tools/prepare-native-controlplane.sh /out/controlplane \
+    && go -C /source/tools/gameserver-commit-trial test -mod=readonly -trimpath -buildvcs=false ./cmd/nativefixture \
+    && go -C /source/tools/gameserver-commit-trial build -mod=readonly -trimpath -buildvcs=false -o /out/gameserver-fixture ./cmd/nativefixture
+RUN CGO_ENABLED=0 go build -mod=readonly -trimpath -buildvcs=false -o /out/zone ./cmd/zone \
+ && sha256sum /out/zone > /out/zone.sha256
+RUN build_profile="$RUNTIME_PROFILE"; if [ "$build_profile" = issued-spire ]; then build_profile=issued; fi; \
+    go run ../tools/nakama-runtime-build/main.go ../tools/nakama-runtime-build/build.go \
+      -experimental -profile "$build_profile" -source . -output /out/bundle \
+    && case "$RUNTIME_PROFILE" in \
+      native) graph=nakama-runtime/go.mod; tags=war_native_trial ;; \
+      issued|issued-spire) cd nakama-issued-runtime; graph=go.mod; tags=war_native_trial,war_issued_trial; \
+        if [ "$RUNTIME_PROFILE" = issued-spire ]; then tags="$tags,war_issued_spire"; fi ;; \
+      *) exit 1 ;; \
+    esac \
     && go test -mod=readonly -modfile="$graph" -tags="$tags" \
       -c -o /out/native-trial.test github.com/devantler-tech/world-at-ruin/server/internal/nakamatrial \
     && mkdir /out/bundle/mismatched-modules \

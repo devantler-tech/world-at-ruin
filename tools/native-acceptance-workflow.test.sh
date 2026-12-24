@@ -12,6 +12,19 @@ if ! grep -Fxq "    && go -C /source/tools/gameserver-commit-trial test -mod=rea
   echo 'FAIL: native fixture test and build must share their reproducible compilation flags' >&2
   exit 1
 fi
+# Every check has to be in the stage that CI builds for them.
+checks=$(sed -n '/^FROM source AS checks$/,/^FROM source AS build$/p' "$root/server/Dockerfile.nakama-native")
+# shellcheck disable=SC2016 # Literal text of the Dockerfile.
+for check in 'go test -race -mod=readonly ./cmd/nakama' \
+  'go vet -tags="$tags" -mod=readonly ./cmd/nakama' \
+  '/out/govulncheck -tags "$tags" ' '/out/govulncheck -tags "$tags" -test ' \
+  'internal/nakamacapabilityprobe' 'internal/nakamazonecustodyprobe' \
+  'go vet -mod=readonly -modfile="$graph" -tags="$tags"'; do
+  if ! grep -Fq -- "$check" <<<"$checks"; then
+    echo "FAIL: the native checks must include $check" >&2
+    exit 1
+  fi
+done
 if ! grep -Fxq 'COPY --from=build /source/server/nakamalease/testdata/golden_lease_v4.json ./nakamalease/testdata/' \
   "$root/server/Dockerfile.nakama-native"; then
   echo 'FAIL: native acceptance image must include the historical lease fixture' >&2
@@ -32,20 +45,26 @@ mutations=(
   '.jobs["nakama-native"].strategy.matrix.arch=["amd64"]'
   '.jobs["nakama-native"].strategy.matrix.profile=["native","issued-spire"]'
   '.jobs["nakama-native"].strategy.matrix.profile=["native","issued"]'
+  '.jobs["nakama-native"].strategy.matrix.part=["checks"]'
+  '.jobs["nakama-native"].strategy.matrix.part=["acceptance"]'
   '.jobs["nakama-native"].strategy["fail-fast"]=true'
   '.jobs["nakama-native"].if="false"'
   '.jobs["nakama-native"]["continue-on-error"]=true'
   '.jobs["nakama-native"].steps[1].if="false"'
+  '.jobs["nakama-native"].steps[1]["continue-on-error"]=true'
+  '.jobs["nakama-native"].steps[1].with.target="source"'
   '.jobs["nakama-native"].steps[1].with["cache-from"]="type=gha"'
-  '.jobs["nakama-native"].steps[1].with["build-args"]="EXPERIMENTAL=false"'
-  '.jobs["nakama-native"].steps[1].with.context="server"'
-  '.jobs["nakama-native"].steps[2].env.IMAGE_ID="stale:latest"'
-  '.jobs["nakama-native"].steps[2].env.WAR_NATIVE_WORKERS="1"'
-  '.jobs["nakama-native"].steps[2].env.NATIVE_PROFILE="native"'
-  '.jobs["nakama-native"].steps[2].if="always()"'
-  '.jobs["nakama-native"].steps[2]["continue-on-error"]=true'
-  '.jobs["nakama-native"].steps[2].run += " || true"'
-  '.jobs["nakama-native"].steps[2].shell="true {0}"'
+  '.jobs["nakama-native"].steps[2].if="false"'
+  '.jobs["nakama-native"].steps[2].with["cache-from"]="type=gha"'
+  '.jobs["nakama-native"].steps[2].with["build-args"]="EXPERIMENTAL=false"'
+  '.jobs["nakama-native"].steps[2].with.context="server"'
+  '.jobs["nakama-native"].steps[3].env.IMAGE_ID="stale:latest"'
+  '.jobs["nakama-native"].steps[3].env.WAR_NATIVE_WORKERS="1"'
+  '.jobs["nakama-native"].steps[3].env.NATIVE_PROFILE="native"'
+  '.jobs["nakama-native"].steps[3].if="always()"'
+  '.jobs["nakama-native"].steps[3]["continue-on-error"]=true'
+  '.jobs["nakama-native"].steps[3].run += " || true"'
+  '.jobs["nakama-native"].steps[3].shell="true {0}"'
 )
 for mutation in "${mutations[@]}"; do
   jq "$mutation" "$scratch/base.json" >"$scratch/mutated.json"
