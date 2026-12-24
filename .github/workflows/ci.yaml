@@ -2970,7 +2970,7 @@ jobs:
           CLOTH_RESULT: ${{ needs.frame-capture-cloth.result }}
           EVENT_NAME: ${{ github.event_name }}
         run: bash tools/client-proof-gate.sh
-      - uses: devantler-tech/.github/actions/aggregate-job-checks@4da6defb4ad7cde71b693faec4486a170e859f31 # v26.23.1
+      - uses: devantler-tech/.github/actions/aggregate-job-checks@48aa13607b8e543312569ddace43968cf0dd2715 # v26.24.0
         with:
           check-workflow-startup: "true"
           # The capture jobs and detect-visual-changes are

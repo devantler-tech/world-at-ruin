@@ -38,7 +38,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: devantler-tech/.github/.github/workflows/create-release.yaml@4da6defb4ad7cde71b693faec4486a170e859f31 # v26.23.1
+    uses: devantler-tech/.github/.github/workflows/create-release.yaml@48aa13607b8e543312569ddace43968cf0dd2715 # v26.24.0
     with:
       # Skip semantic-release's success/fail hooks, which comment on referenced
       # issues and PRs. A bare `fix #N` meant for another repository otherwise
