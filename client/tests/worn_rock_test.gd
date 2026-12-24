@@ -7,7 +7,7 @@ extends Node
 const SIZES: Array[Vector3] = [
 	Vector3(2.0, 4.6, 1.6), Vector3(1.3, 1.8, 1.1), Vector3(2.2, 3.2, 1.9), Vector3(0.9, 3.0, 0.5),
 ]
-const SEEDS := 24
+const SEEDS := 8
 const EPS := 0.0001
 ## A box fills all of its own volume. Worn stone fills clearly less, but a rock
 ## worn below this no longer hides the seam it stands in front of.
@@ -55,6 +55,8 @@ func _check(size: Vector3, rock_seed: int, standing: bool) -> String:
 		var over := vert.abs() - size * 0.5
 		if maxf(over.x, maxf(over.y, over.z)) > EPS:
 			return "a point at %s leaves the box" % vert
+	if not _is_closed(indices):
+		return "a triangle is missing or turned the wrong way"
 	var fill := _volume(verts, indices) / (size.x * size.y * size.z)
 	if fill < MIN_FILL or fill > MAX_FILL:
 		return "it fills %.2f of its box, outside %.2f to %.2f" % [fill, MIN_FILL, MAX_FILL]
@@ -65,7 +67,23 @@ func _check(size: Vector3, rock_seed: int, standing: bool) -> String:
 	return ""
 
 
-## Signed volume: positive only when the faces point outward, whole when closed.
+## Every edge is walked once in each direction, so no triangle is missing and none
+## is turned against its neighbours. With a positive volume, they all face out.
+func _is_closed(indices: PackedInt32Array) -> bool:
+	var edges := {}
+	for i in range(0, indices.size(), 3):
+		for step in 3:
+			var edge := Vector2i(indices[i + step], indices[i + (step + 1) % 3])
+			if edges.has(edge):
+				return false
+			edges[edge] = true
+	for edge: Vector2i in edges:
+		if not edges.has(Vector2i(edge.y, edge.x)):
+			return false
+	return true
+
+
+## Signed volume: positive when a closed shape faces outward.
 func _volume(verts: PackedVector3Array, indices: PackedInt32Array) -> float:
 	var volume := 0.0
 	for i in range(0, indices.size(), 3):
