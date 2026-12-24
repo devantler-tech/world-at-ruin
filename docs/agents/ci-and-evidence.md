@@ -329,7 +329,8 @@ the permanent blocking policy.
     checkout-free attachment and final publication jobs receive `contents: write`, and the
     attachment job alone may upload assets. Neither checks out project code, so project code never
     shares a runner with a release-write token. `workflow_dispatch` with a `tag` input re-runs it
-    for an existing release.
+    for an existing release. For a tag cut before the Windows and Linux presets existed, dispatch
+    from that tag (`--ref <tag>`), so its own workflow builds it.
   - **GHCR is the contract origin of record for updates** (maintainer direction 2026-07-18, closing the open
     host decision in `docs/design/distribution-and-self-update.md`). CD publishes the released
     client to `ghcr.io/devantler-tech/world-at-ruin/client` as an **OCI artifact**, tagged with the
