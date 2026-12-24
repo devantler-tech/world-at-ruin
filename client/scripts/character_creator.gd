@@ -69,12 +69,12 @@ const SHAPE_GROUP_FALLBACK := "OTHER"
 ## Bone sliders: label, recipe field, bone key, range. Kept deliberately
 ## short — the interesting range of each op before skinning artifacts.
 const BONE_SLIDERS := [
-	["shoulders", "joint_push", "upperarm", 0.94, 1.15],
-	["hands", "bone_scale", "hand", 0.9, 1.35],
-	["feet", "bone_scale", "foot", 0.9, 1.25],
-	["head", "bone_scale", "head", 0.92, 1.12],
-	["forearms", "bone_girth", "lowerarm", 0.9, 1.25],
-	["calves", "bone_girth", "calf", 0.9, 1.25],
+	["Shoulders", "joint_push", "upperarm", 0.94, 1.15],
+	["Hands", "bone_scale", "hand", 0.9, 1.35],
+	["Feet", "bone_scale", "foot", 0.9, 1.25],
+	["Head", "bone_scale", "head", 0.92, 1.12],
+	["Forearms", "bone_girth", "lowerarm", 0.9, 1.25],
+	["Calves", "bone_girth", "calf", 0.9, 1.25],
 ]
 
 var first_run := false
@@ -302,6 +302,8 @@ func _build_panel() -> void:
 	column.add_child(buttons)
 	var apply := Button.new()
 	apply.text = "Wake" if first_run else "Apply"
+	apply.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiTheme.style_primary_button(apply)
 	apply.pressed.connect(func() -> void: _close(true))
 	buttons.add_child(apply)
 	if not first_run:
@@ -531,7 +533,7 @@ func _add_region_outfit_picker(into: Container, slot: String) -> void:
 	var row := _new_labeled_row(into, CreatorNames.label(slot))
 	var picker := OptionButton.new()
 	picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	CreatorNames.add_choice(picker, "", "bare")
+	CreatorNames.add_choice(picker, "", "Nothing")
 	for piece_name: String in _pieces_in_slot(CharacterFactory.equipment_registry(), slot):
 		CreatorNames.add_choice(picker, piece_name)
 	picker.item_selected.connect(func(index: int) -> void:
@@ -544,7 +546,7 @@ func _add_region_outfit_picker(into: Container, slot: String) -> void:
 
 
 ## Opt-in preview: one OptionButton per recipe-addressable (region, layer) pair.
-## "bare" plus every production-activated piece that fits there. A region may
+## "Nothing" plus every production-activated piece that fits there. A region may
 ## carry clothing with armour over it, so collapsing the pair to one picker
 ## hides the inner piece and makes a valid layered recipe impossible to edit
 ## (#253).
@@ -557,7 +559,7 @@ func _add_layer_outfit_picker(into: Container, slot: String, layer: String) -> v
 	var row := _new_labeled_row(into, "%s · %s" % [CreatorNames.label(slot), layer_label])
 	var picker := OptionButton.new()
 	picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	CreatorNames.add_choice(picker, "", "bare")
+	CreatorNames.add_choice(picker, "", "Nothing")
 	for piece_name: String in _pieces_in_slot(CharacterFactory.equipment_registry(), slot, layer):
 		CreatorNames.add_choice(picker, piece_name)
 	picker.item_selected.connect(func(index: int) -> void:
@@ -629,7 +631,7 @@ func _add_skin_picker(into: Container) -> void:
 	var row := _new_labeled_row(into, CreatorNames.label("skin"))
 	_skin_picker = OptionButton.new()
 	_skin_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	CreatorNames.add_choice(_skin_picker, "", "clay")
+	CreatorNames.add_choice(_skin_picker, "", "Bare clay")
 	for skin_name: String in pickable_skins(CharacterFactory.skins_registry()):
 		CreatorNames.add_choice(_skin_picker, skin_name)
 	_skin_picker.item_selected.connect(func(index: int) -> void:

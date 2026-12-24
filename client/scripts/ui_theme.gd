@@ -96,6 +96,26 @@ static func _style_buttons(theme: Theme) -> void:
 		theme.set_font_size("font_size", control, FONT_BODY)
 
 
+## The one action a screen exists for. Filled with ember, so the button that
+## starts the game is the first thing the eye finds and not the last.
+static func style_primary_button(button: Button) -> void:
+	var states := {
+		"normal": _button_box(EMBER, EMBER, 1),
+		"hover": _button_box(EMBER.lightened(0.2), EMBER.lightened(0.2), 1),
+		"pressed": _button_box(EMBER_DIM, EMBER, 1),
+		"focus": _button_box(Color(0, 0, 0, 0), BONE, 2),
+	}
+	for state: String in states:
+		var box: StyleBoxFlat = states[state]
+		box.content_margin_top = 9
+		box.content_margin_bottom = 9
+		button.add_theme_stylebox_override(state, box)
+	for colour in ["font_color", "font_hover_color", "font_focus_color"]:
+		button.add_theme_color_override(colour, ASH_DEEP)
+	button.add_theme_color_override("font_pressed_color", BONE)
+	button.add_theme_font_size_override("font_size", FONT_PROMPT)
+
+
 static func _button_box(bg: Color, border: Color, width: int) -> StyleBoxFlat:
 	var box := _flat(bg, border, width, 2)
 	box.content_margin_left = 10

@@ -1,0 +1,10 @@
+{
+  "version": "next",
+  "date": "2026-12-24",
+  "title": "Plain names in the character creator",
+  "notes": [
+    "Clothes, skin tones and body sliders now have readable names, such as Ragged shirt and Wool trousers.",
+    "The button that starts the game is larger and easier to find.",
+    "Saved characters are unchanged. Head pieces, gloves and separate armour layers are still not offered here, because their look is not finished."
+  ]
+}

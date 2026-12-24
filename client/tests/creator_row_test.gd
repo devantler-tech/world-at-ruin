@@ -28,22 +28,41 @@ func _ready() -> void:
 			"control expansion changed")
 	_check(slider.min_value == -0.5 and slider.max_value == 0.75 and slider.step == 0.01,
 		"slider range changed")
-	_check_saved_names(host)
+	_check_choices(host)
+	_check_every_choice_has_a_name()
 	host.free()
 	creator.free()
 	if not _failed:
 		print("TEST PASS — outfit, skin and slider rows retain labels, child order and dimensions")
 		get_tree().quit(0)
 
-## What a choice saves is the kit's own name, whatever its visible text says.
-func _check_saved_names(host: Node) -> void:
+## The words on screen are for the player; what a choice saves is the kit's own
+## name. Reading the text back would write "Ragged shirt" into a saved character.
+func _check_choices(host: Node) -> void:
 	var outfit := host.get_child(0).get_child(1) as OptionButton
-	_check(CreatorNames.saved_name_at(outfit, 0) == ""
-		and CreatorNames.saved_name_at(outfit, 1) == "shirt_ragged", "outfit saved names changed")
+	_check(outfit.get_item_text(0) == "Nothing" and CreatorNames.saved_name_at(outfit, 0) == "",
+		"the choice that wears nothing changed")
+	_check(outfit.get_item_text(1) == "Ragged shirt"
+		and CreatorNames.saved_name_at(outfit, 1) == "shirt_ragged",
+		"an outfit choice no longer pairs a readable name with its saved name")
 	var skin := host.get_child(2).get_child(1) as OptionButton
 	CreatorNames.select_saved_name(skin, "skin_male_light")
-	_check(CreatorNames.saved_name_at(skin, skin.selected) == "skin_male_light",
-		"a saved skin did not select its own choice")
+	_check(skin.text == "Light, male", "a saved skin did not select its readable name")
+
+
+## Everything a player can choose needs written words, and no two choices of one
+## kind may read the same. A new piece fails here until someone names it.
+func _check_every_choice_has_a_name() -> void:
+	var vocabulary := CharacterCreator.writer_vocabulary()
+	for kind: String in ["equipment", "skins", "shapes"]:
+		var saved_names: Variant = vocabulary[kind]
+		var seen := {}
+		_check(not saved_names.is_empty(), "no %s to check" % kind)
+		for saved_name: String in saved_names:
+			var shown := CreatorNames.label(saved_name)
+			_check(CreatorNames.NAMES.has(saved_name), "'%s' has no name in CreatorNames" % saved_name)
+			_check(shown not in seen, "two %s are both shown as '%s'" % [kind, shown])
+			seen[shown] = true
 
 
 func _check(ok: bool, message: String) -> void:
