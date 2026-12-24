@@ -67,7 +67,7 @@ func _ready() -> void:
 
 	# Exercise the actual player control rather than calling the mutator directly:
 	# selecting bare armour must leave the exact clothing value untouched.
-	if not _select_item(armour, "bare"):
+	if not _select_item(armour, ""):
 		return
 	var equipment: Dictionary = creator._recipe.get("equipment", {})
 	if equipment.get("feet", null) != "shoes_cloth":
@@ -82,7 +82,7 @@ func _ready() -> void:
 		_fail("the capability-2 writer did not persist and stamp both layers: %s" % str(creator._recipe))
 		return
 
-	if not _select_item(clothing, "bare"):
+	if not _select_item(clothing, ""):
 		return
 	equipment = creator._recipe.get("equipment", {})
 	if equipment.get("feet", null) != "boots_worn":
@@ -138,13 +138,13 @@ func _feet_pickers(creator: CharacterCreator) -> Array:
 func _item_names(picker: OptionButton) -> Array[String]:
 	var out: Array[String] = []
 	for i in picker.item_count:
-		out.append(picker.get_item_text(i))
+		out.append(CreatorNames.saved_name_at(picker, i))
 	return out
 
 
 func _select_item(picker: OptionButton, item_name: String) -> bool:
 	for i in picker.item_count:
-		if picker.get_item_text(i) == item_name:
+		if CreatorNames.saved_name_at(picker, i) == item_name:
 			picker.select(i)
 			picker.item_selected.emit(i)
 			return true
