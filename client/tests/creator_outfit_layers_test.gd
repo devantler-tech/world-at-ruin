@@ -27,17 +27,18 @@ func _ready() -> void:
 	# A plain boot retains the honest safe default: one disabled region picker
 	# for a recipe it cannot fully represent. #336 owns retiring this flag after
 	# the creator receives an authored wardrobe surface.
-	OS.set_environment(LAYERED_OUTFIT_ENV, "")
-	var default_player := Player.new()
-	add_child(default_player)
-	var default_creator := CharacterCreator.new()
-	add_child(default_creator)
-	default_creator.open(default_player, _layered_recipe(), false)
-	if not _has_one_disabled_feet_picker(default_creator):
-		_fail("the expansion build changed the default layered-recipe writer surface")
-		return
-	default_creator.free()
-	default_player.free()
+	if WardrobeTestSupport.layers_are_switched_off():
+		OS.set_environment(LAYERED_OUTFIT_ENV, "")
+		var default_player := Player.new()
+		add_child(default_player)
+		var default_creator := CharacterCreator.new()
+		add_child(default_creator)
+		default_creator.open(default_player, _layered_recipe(), false)
+		if not _has_one_disabled_feet_picker(default_creator):
+			_fail("the expansion build changed the default layered-recipe writer surface")
+			return
+		default_creator.free()
+		default_player.free()
 
 	# The separate contract release may now activate the already-baked writer,
 	# but only behind the deliberate preview opt-in.

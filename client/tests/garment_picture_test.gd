@@ -58,7 +58,7 @@ func _check_picture(piece_name: String) -> String:
 func _check_menus() -> String:
 	var creator := CharacterCreator.new()
 	var host := VBoxContainer.new()
-	creator.call("_add_region_outfit_picker", host, "feet")
+	creator.call("_add_layer_outfit_picker", host, "feet", "armor")
 	var picker := host.get_child(0).get_child(1) as OptionButton
 	if picker.get_item_icon(0) != null:
 		return "the choice that wears nothing has a picture"

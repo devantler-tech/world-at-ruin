@@ -234,7 +234,7 @@ func _check_writer_preservation(planned: Dictionary, ordinary: Dictionary) -> vo
 	var creator := CharacterCreator.new()
 	creator._recipe = loaded.duplicate(true)
 	creator._initial_recipe = loaded.duplicate(true)
-	creator._set_recipe_region_equipment("head", "relic_goggles")
+	creator._set_recipe_equipment("head", "clothing", "relic_goggles")
 	var edited := creator._recipe.duplicate(true)
 	creator.free()
 	_check(edited["version"] == 5 and edited["joint_push"] == planned["joint_push"], "ordinary real creator edit preserves v5 and exact new values")

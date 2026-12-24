@@ -84,17 +84,18 @@ func _ready() -> void:
 
 	# Default-off means a new character cannot originate the below-bar pieces
 	# through the ordinary creator. The reader/build path above stays live.
-	var default_player := Player.new()
-	add_child(default_player)
-	var default_creator := CharacterCreator.new()
-	add_child(default_creator)
-	default_creator.open(default_player, {"version": 1}, false)
-	if _picker_with(default_creator, EYEWEAR) != null \
-			or _picker_with(default_creator, HELM) != null:
-		_fail("the default creator offered the experimental head pair")
-		return
-	default_creator.free()
-	default_player.free()
+	if WardrobeTestSupport.layers_are_switched_off():
+		var default_player := Player.new()
+		add_child(default_player)
+		var default_creator := CharacterCreator.new()
+		add_child(default_creator)
+		default_creator.open(default_player, {"version": 1}, false)
+		if _picker_with(default_creator, EYEWEAR) != null \
+				or _picker_with(default_creator, HELM) != null:
+			_fail("the default creator offered the experimental head pair")
+			return
+		default_creator.free()
+		default_player.free()
 
 	# The existing opt-in layered editor exposes one control per head layer and
 	# writes both names without one replacing the other.

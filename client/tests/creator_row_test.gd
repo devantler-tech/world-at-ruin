@@ -5,12 +5,12 @@ var _failed := false
 func _ready() -> void:
 	var creator := CharacterCreator.new()
 	var host := VBoxContainer.new()
-	creator.call("_add_region_outfit_picker", host, "torso")
+	creator.call("_add_layer_outfit_picker", host, "torso", "clothing")
 	creator.set("_outfit_pickers", {})
 	creator.call("_add_layer_outfit_picker", host, "torso", "armor")
 	creator.call("_add_skin_picker", host)
 	var slider: HSlider = creator.call("_labeled_slider", host, "shape", -0.5, 0.75)
-	var expected := [CreatorNames.label("torso"), CreatorNames.label("torso") + " · armour",
+	var expected := [CreatorNames.label("torso") + " · clothing", CreatorNames.label("torso") + " · armour",
 		CreatorNames.label("skin"), "shape"]
 	_check(host.get_child_count() == 4, "row count changed")
 	for i in host.get_child_count():
