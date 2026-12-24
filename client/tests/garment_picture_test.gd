@@ -31,6 +31,8 @@ func _check_picture(piece_name: String) -> String:
 		return "%s is drawn before there is anything to see" % piece_name
 	if not picture.take() or picture.garment() == null:
 		return "%s has no picture" % piece_name
+	if picture.render_target_update_mode != SubViewport.UPDATE_ONCE:
+		return "%s is in place but never drawn" % piece_name
 	var children := picture.get_child_count()
 	picture.take()
 	if picture.get_child_count() != children:
