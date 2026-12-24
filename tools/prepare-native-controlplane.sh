@@ -36,7 +36,7 @@ printf '%s  %s\n' "${helm_hash}" "${scratch}/helm.tar.gz" | sha256sum --check --
 tar -xzf "${scratch}/envtest.tar.gz" -C "${scratch}"
 tar -xzf "${scratch}/helm.tar.gz" -C "${scratch}"
 agones_version="$(go list -m -f '{{.Version}}' agones.dev/agones)"
-[[ "${agones_version}" == v1.62.0 ]] || {
+[[ "${agones_version}" == v1.63.0 ]] || {
   echo 'Review the fixture CRD pin with the Agones upgrade' >&2
   exit 1
 }
