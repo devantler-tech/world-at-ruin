@@ -77,6 +77,10 @@ const BONE_SLIDERS := [
 	["Calves", "bone_girth", "calf", 0.9, 1.25],
 ]
 
+## How wide a garment's picture is drawn in an open menu and on a closed one.
+const GARMENT_IN_MENU := 56
+const GARMENT_ON_BUTTON := 28
+
 var first_run := false
 
 var _player: Player
@@ -88,6 +92,7 @@ var _outfit_pickers := {}
 var _skin_picker: OptionButton
 var _sections: Array[Button] = []
 var _portraits: Array[ArchetypePortrait] = []
+var _garment_pictures: Array[GarmentPicture] = []
 var _camera: Camera3D
 var _light: DirectionalLight3D
 var _syncing := false
@@ -120,7 +125,17 @@ func _process(_delta: float) -> void:
 	if _camera != null and _player != null:
 		var eye := _player.global_position + Vector3(0, 1.0, 0)
 		_camera.look_at(eye, Vector3.UP)
-	realize_next_portrait()
+	if realize_next_portrait() == null:
+		take_next_garment_picture()
+
+
+## Takes ONE garment picture, once every portrait is done. False when none is left.
+func take_next_garment_picture() -> bool:
+	for picture in _garment_pictures:
+		if not picture.is_taken:
+			picture.take()
+			return true
+	return false
 
 
 ## Builds ONE archetype portrait's body, if any still needs it. Called once per
@@ -535,7 +550,7 @@ func _add_region_outfit_picker(into: Container, slot: String) -> void:
 	picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	CreatorNames.add_choice(picker, "", "Nothing")
 	for piece_name: String in _pieces_in_slot(CharacterFactory.equipment_registry(), slot):
-		CreatorNames.add_choice(picker, piece_name)
+		_add_garment_choice(picker, piece_name)
 	picker.item_selected.connect(func(index: int) -> void:
 		if _syncing:
 			return
@@ -561,7 +576,7 @@ func _add_layer_outfit_picker(into: Container, slot: String, layer: String) -> v
 	picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	CreatorNames.add_choice(picker, "", "Nothing")
 	for piece_name: String in _pieces_in_slot(CharacterFactory.equipment_registry(), slot, layer):
-		CreatorNames.add_choice(picker, piece_name)
+		_add_garment_choice(picker, piece_name)
 	picker.item_selected.connect(func(index: int) -> void:
 		if _syncing:
 			return
@@ -571,6 +586,19 @@ func _add_layer_outfit_picker(into: Container, slot: String, layer: String) -> v
 	if not _outfit_pickers.has(slot):
 		_outfit_pickers[slot] = {}
 	_outfit_pickers[slot][layer] = picker
+
+
+## Adds a garment to a menu with its picture beside its name.
+func _add_garment_choice(picker: OptionButton, piece_name: String) -> void:
+	CreatorNames.add_choice(picker, piece_name)
+	var picture := GarmentPicture.new()
+	picture.setup(piece_name)
+	add_child(picture)
+	_garment_pictures.append(picture)
+	var index := picker.item_count - 1
+	picker.set_item_icon(index, picture.get_texture())
+	picker.get_popup().set_item_icon_max_width(index, GARMENT_IN_MENU)
+	picker.add_theme_constant_override("icon_max_width", GARMENT_ON_BUTTON)
 
 
 ## The regions the OUTFIT section offers a picker for: every declared region

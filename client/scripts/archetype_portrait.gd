@@ -92,15 +92,7 @@ func setup(p_preset_name: String) -> void:
 	# child (#293 review).
 	_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 
-	var backdrop := WorldEnvironment.new()
-	backdrop.environment = _environment()
-	_viewport.add_child(backdrop)
-
-	var key := DirectionalLight3D.new()
-	key.light_color = Color(1.0, 0.9, 0.78)
-	key.light_energy = 1.6
-	_viewport.add_child(key)
-	key.rotation_degrees = Vector3(-24.0, 36.0, 0.0)
+	light_studio(_viewport)
 
 	# A drawn frame around the plate. Without it the body reads as floating on
 	# the panel rather than as a portrait, and the art direction asks this
@@ -111,6 +103,19 @@ func setup(p_preset_name: String) -> void:
 	frame.set_anchors_preset(Control.PRESET_FULL_RECT)
 	frame.add_theme_stylebox_override("panel", _frame_style())
 	add_child(frame)
+
+
+## The backdrop and key light every picture in the creator is taken in.
+static func light_studio(viewport: SubViewport) -> void:
+	var backdrop := WorldEnvironment.new()
+	backdrop.environment = _environment()
+	viewport.add_child(backdrop)
+
+	var key := DirectionalLight3D.new()
+	key.light_color = Color(1.0, 0.9, 0.78)
+	key.light_energy = 1.6
+	viewport.add_child(key)
+	key.rotation_degrees = Vector3(-24.0, 36.0, 0.0)
 
 
 ## Builds the archetype's body into the viewport and starts its settling
@@ -251,7 +256,7 @@ func _frame_style() -> StyleBoxFlat:
 ## Deliberately a shade LIGHTER than the panel behind it (ASH, not ASH_DEEP):
 ## on the panel's own tone the plate had no edge of its own and the body looked
 ## like it was standing on the panel rather than inside a portrait.
-func _environment() -> Environment:
+static func _environment() -> Environment:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = UiTheme.ASH
