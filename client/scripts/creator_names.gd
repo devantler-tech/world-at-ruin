@@ -23,6 +23,7 @@ const NAMES := {
 	"skin_male_aged": "Weathered, male",
 	"skin_male_deep": "Deep, male",
 	"skin_male_light": "Light, male",
+	"skin": "Tone",
 	# Shaping. The section heading already says which part of the body it is.
 	"arms_heavy": "Arm weight",
 	"arms_muscle": "Arm muscle",

@@ -10,7 +10,8 @@ func _ready() -> void:
 	creator.call("_add_layer_outfit_picker", host, "torso", "armor")
 	creator.call("_add_skin_picker", host)
 	var slider: HSlider = creator.call("_labeled_slider", host, "shape", -0.5, 0.75)
-	var expected := ["Torso", "Torso · armour", "Tone", "shape"]
+	var expected := [CreatorNames.label("torso"), CreatorNames.label("torso") + " · armour",
+		CreatorNames.label("skin"), "shape"]
 	_check(host.get_child_count() == 4, "row count changed")
 	for i in host.get_child_count():
 		var row := host.get_child(i) as HBoxContainer

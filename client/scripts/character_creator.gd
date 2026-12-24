@@ -628,7 +628,7 @@ static func _pieces_in_slot(registry: Dictionary, slot: String, layer := "") -> 
 
 ## Which skin the body wears — "clay" is the untextured kit body.
 func _add_skin_picker(into: Container) -> void:
-	var row := _new_labeled_row(into, "Tone")
+	var row := _new_labeled_row(into, CreatorNames.label("skin"))
 	_skin_picker = OptionButton.new()
 	_skin_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	CreatorNames.add_choice(_skin_picker, "", "Bare clay")
