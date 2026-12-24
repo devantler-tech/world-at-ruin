@@ -69,12 +69,12 @@ const SHAPE_GROUP_FALLBACK := "OTHER"
 ## Bone sliders: label, recipe field, bone key, range. Kept deliberately
 ## short — the interesting range of each op before skinning artifacts.
 const BONE_SLIDERS := [
-	["shoulders", "joint_push", "upperarm", 0.94, 1.15],
-	["hands", "bone_scale", "hand", 0.9, 1.35],
-	["feet", "bone_scale", "foot", 0.9, 1.25],
-	["head", "bone_scale", "head", 0.92, 1.12],
-	["forearms", "bone_girth", "lowerarm", 0.9, 1.25],
-	["calves", "bone_girth", "calf", 0.9, 1.25],
+	["Shoulders", "joint_push", "upperarm", 0.94, 1.15],
+	["Hands", "bone_scale", "hand", 0.9, 1.35],
+	["Feet", "bone_scale", "foot", 0.9, 1.25],
+	["Head", "bone_scale", "head", 0.92, 1.12],
+	["Forearms", "bone_girth", "lowerarm", 0.9, 1.25],
+	["Calves", "bone_girth", "calf", 0.9, 1.25],
 ]
 
 var first_run := false
@@ -302,6 +302,8 @@ func _build_panel() -> void:
 	column.add_child(buttons)
 	var apply := Button.new()
 	apply.text = "Wake" if first_run else "Apply"
+	apply.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiTheme.style_primary_button(apply)
 	apply.pressed.connect(func() -> void: _close(true))
 	buttons.add_child(apply)
 	if not first_run:
@@ -504,7 +506,7 @@ func _add_heading(into: Container, text: String) -> void:
 
 
 func _add_shape_slider(into: Container, shape_name: String) -> void:
-	var slider := _labeled_slider(into, shape_name.replace("_", " "), -0.5, 1.2)
+	var slider := _labeled_slider(into, CreatorNames.label(shape_name), -0.5, 1.2)
 	slider.value_changed.connect(func(v: float) -> void:
 		if _syncing:
 			return
@@ -528,23 +530,23 @@ static func layered_outfit_pickers_enabled() -> bool:
 ## its outermost piece and made read-only because this control cannot honestly
 ## represent both layers at once. It also cannot originate a layered list.
 func _add_region_outfit_picker(into: Container, slot: String) -> void:
-	var row := _new_labeled_row(into, slot.replace("_", " "))
+	var row := _new_labeled_row(into, CreatorNames.label(slot))
 	var picker := OptionButton.new()
 	picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	picker.add_item("bare")
+	CreatorNames.add_choice(picker, "", "Nothing")
 	for piece_name: String in _pieces_in_slot(CharacterFactory.equipment_registry(), slot):
-		picker.add_item(piece_name)
+		CreatorNames.add_choice(picker, piece_name)
 	picker.item_selected.connect(func(index: int) -> void:
 		if _syncing:
 			return
-		_set_recipe_region_equipment(slot, "" if index == 0 else picker.get_item_text(index))
+		_set_recipe_region_equipment(slot, CreatorNames.saved_name_at(picker, index))
 		_player.set_character(_recipe))
 	row.add_child(picker)
 	_outfit_pickers[slot] = picker
 
 
 ## Opt-in preview: one OptionButton per recipe-addressable (region, layer) pair.
-## "bare" plus every production-activated piece that fits there. A region may
+## "Nothing" plus every production-activated piece that fits there. A region may
 ## carry clothing with armour over it, so collapsing the pair to one picker
 ## hides the inner piece and makes a valid layered recipe impossible to edit
 ## (#253).
@@ -554,16 +556,16 @@ func _add_region_outfit_picker(into: Container, slot: String) -> void:
 ## other layer on the region.
 func _add_layer_outfit_picker(into: Container, slot: String, layer: String) -> void:
 	var layer_label := "armour" if layer == "armor" else layer
-	var row := _new_labeled_row(into, "%s · %s" % [slot.replace("_", " "), layer_label])
+	var row := _new_labeled_row(into, "%s · %s" % [CreatorNames.label(slot), layer_label])
 	var picker := OptionButton.new()
 	picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	picker.add_item("bare")
+	CreatorNames.add_choice(picker, "", "Nothing")
 	for piece_name: String in _pieces_in_slot(CharacterFactory.equipment_registry(), slot, layer):
-		picker.add_item(piece_name)
+		CreatorNames.add_choice(picker, piece_name)
 	picker.item_selected.connect(func(index: int) -> void:
 		if _syncing:
 			return
-		_set_recipe_equipment(slot, layer, "" if index == 0 else picker.get_item_text(index))
+		_set_recipe_equipment(slot, layer, CreatorNames.saved_name_at(picker, index))
 		_player.set_character(_recipe))
 	row.add_child(picker)
 	if not _outfit_pickers.has(slot):
@@ -626,19 +628,19 @@ static func _pieces_in_slot(registry: Dictionary, slot: String, layer := "") -> 
 
 ## Which skin the body wears — "clay" is the untextured kit body.
 func _add_skin_picker(into: Container) -> void:
-	var row := _new_labeled_row(into, "skin")
+	var row := _new_labeled_row(into, "Tone")
 	_skin_picker = OptionButton.new()
 	_skin_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_skin_picker.add_item("clay")
+	CreatorNames.add_choice(_skin_picker, "", "Bare clay")
 	for skin_name: String in pickable_skins(CharacterFactory.skins_registry()):
-		_skin_picker.add_item(skin_name)
+		CreatorNames.add_choice(_skin_picker, skin_name)
 	_skin_picker.item_selected.connect(func(index: int) -> void:
 		if _syncing:
 			return
 		if index == 0:
 			_recipe.erase("skin")
 		else:
-			_recipe["skin"] = _skin_picker.get_item_text(index)
+			_recipe["skin"] = CreatorNames.saved_name_at(_skin_picker, index)
 		_restamp_version()
 		_player.set_character(_recipe))
 	row.add_child(_skin_picker)
@@ -837,24 +839,13 @@ func _sync_sliders_from_recipe() -> void:
 		if controls is Dictionary:
 			for layer: String in (controls as Dictionary):
 				var layer_picker: OptionButton = controls[layer]
-				layer_picker.select(0)
-				var shown := String(worn.get(layer, ""))
-				for i in layer_picker.item_count:
-					if layer_picker.get_item_text(i) == shown:
-						layer_picker.select(i)
+				CreatorNames.select_saved_name(layer_picker, String(worn.get(layer, "")))
 		else:
 			var picker := controls as OptionButton
-			picker.select(0)
-			var shown := _outermost(slot)
-			for i in picker.item_count:
-				if picker.get_item_text(i) == shown:
-					picker.select(i)
+			CreatorNames.select_saved_name(picker, _outermost(slot))
 			picker.disabled = worn.size() > 1
 	if _skin_picker != null:
-		_skin_picker.select(0)
-		for i in _skin_picker.item_count:
-			if _skin_picker.get_item_text(i) == String(_recipe.get("skin", "")):
-				_skin_picker.select(i)
+		CreatorNames.select_saved_name(_skin_picker, String(_recipe.get("skin", "")))
 	_syncing = false
 
 
