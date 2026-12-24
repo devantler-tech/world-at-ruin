@@ -199,15 +199,11 @@ func _test_entrance_rock_follows_the_region(world: WorldGen) -> void:
 			% checked)
 
 
-## How far an entrance rock is shifted from the baseline stone. A plain box says
-## it in its material colour; a shaped rock says it per vertex, the way the hull
-## does. Every vertex must agree, because a rock is sampled where it stands.
+## How far an entrance rock is shifted from the baseline stone, carried per vertex
+## the way the hull carries it. Every vertex must agree, because a rock is sampled
+## where it stands.
 ## Anything unreadable comes back non-finite, so it fails rather than being skipped.
 func _entrance_rock_delta(rock: MeshInstance3D) -> Vector3:
-	var painted := rock.get_surface_override_material(0) as StandardMaterial3D
-	if painted != null:
-		return Vector3(painted.albedo_color.r, painted.albedo_color.g, painted.albedo_color.b) \
-			- Vector3(0.41, 0.36, 0.3)
 	var arrays := rock.mesh.surface_get_arrays(0)
 	if arrays[Mesh.ARRAY_TEX_UV] == null or arrays[Mesh.ARRAY_TEX_UV2] == null:
 		return Vector3.INF
