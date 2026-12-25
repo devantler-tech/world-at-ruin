@@ -54,5 +54,26 @@
     "res://tests/data/golden_recipe_v4.json": "435ebe79b886648b5f99de87ce251d5c1956bd1f178f52163bdd333837280268",
     "res://tests/historical/character_factory_v4.gd": "c030a393d4aae4a5720190ab450eaf3088dca8895b217e2be58f17ea8da27a32",
     "res://tests/historical/kit_assembly_v4.gd": "5ae50d9df7a2c313ea7cdfa50714fb1de3c6835a5d2a5a47154a4a75dec0a35c"
+  },
+  "godot_4_8_sha256": {
+    "res://assets/characters/humanoid_kit/PROVENANCE.md": "136477dbad7a6f483314e4a97bcc79f8d3fb1836102052e75183845041f08242",
+    "res://assets/characters/humanoid_kit/equipment/ashen_bindings.glb.import": "e716e66aade2453ea3302fceb49e3021d9c8526ab682812a3f571958f0bc809b",
+    "res://assets/characters/humanoid_kit/equipment/boots_worn.glb.import": "b78bb01b0a29679404ecb13af34bd2a63f3ed782be1da4cb5bd20f5331128dc6",
+    "res://assets/characters/humanoid_kit/equipment/loincloth_ragged.glb.import": "5c544fd828d9772c52acf3c5cca91729f8e7d4aa716f76b84240ced6c260efa2",
+    "res://assets/characters/humanoid_kit/equipment/loincloth_ragged_loincloth_ragged_albedo.png.import": "f5a996b346ecb7a802d742233519138bc416f01113fc9389eb6eb8cf6bc58ada",
+    "res://assets/characters/humanoid_kit/equipment/loincloth_ragged_loincloth_ragged_normal.png.import": "2b0458b30bb406cc33cc1a669866e7d762ae2657ad26e6db17159bcb401305ea",
+    "res://assets/characters/humanoid_kit/equipment/loincloth_ragged_loincloth_ragged_roughness.png.import": "755bed67ea4072bbfe1ce5e989f558cd08f2a16d826b4169956350a595443c18",
+    "res://assets/characters/humanoid_kit/equipment/pants_wool.glb.import": "f1465bb8cd6aed1337e1bacfde8e2d31018042b6dab327a4572870fdb6c1b86f",
+    "res://assets/characters/humanoid_kit/equipment/relic_goggles.glb.import": "ebacdda3d0bd2847349cc5fab69223c278c115093175580e7fc81fe9f8be9198",
+    "res://assets/characters/humanoid_kit/equipment/ruin_drake_helm.glb.import": "e197c6d8d515ef4d7ebc552550b75c480a0400444f97d88beaa2fae62e8047a8",
+    "res://assets/characters/humanoid_kit/equipment/shirt_ragged.glb.import": "6295b722712d4f91c379aa371b05020fc0183f14701937689637a078fe5932ef",
+    "res://assets/characters/humanoid_kit/equipment/shoes_cloth.glb.import": "23f6a8726e35694dc0b252a84c751d91c9f0657bd8777292e7be3d4e271fcaa6",
+    "res://assets/characters/humanoid_kit/humanoid_base.glb.import": "e0e32339364620944f44095fa596dc6c5e0673f30c8105ad2ba82faf130979c4",
+    "res://assets/characters/humanoid_kit/skins/skin_female_aged.png.import": "abad8e8ae4e8027d446360031655b032b208cca2e4f661df2f05e615518cd056",
+    "res://assets/characters/humanoid_kit/skins/skin_female_light.png.import": "db3ecd96452afcaabd7b5f474199655302837f0a3a41de3730ebd5ed056f69ca",
+    "res://assets/characters/humanoid_kit/skins/skin_female_mid.png.import": "fe6b96cdd82ee03bf3c5b735d3ac15618625c5f1ed981fc0b481e8d625350835",
+    "res://assets/characters/humanoid_kit/skins/skin_male_aged.png.import": "ea2f42f4959fc6526f7983ba99187e2e3689d16fa8513312b044e024fdce118c",
+    "res://assets/characters/humanoid_kit/skins/skin_male_deep.png.import": "5e25766b27b8bb55864787d5722bd2dae1ca9c4d364dc66f23687ad059b89a3a",
+    "res://assets/characters/humanoid_kit/skins/skin_male_light.png.import": "a7e0ac5dce834c4b92fad6c01ad21d3e4eabeb92a1a693c2b2eefdb918f8bece"
   }
 }

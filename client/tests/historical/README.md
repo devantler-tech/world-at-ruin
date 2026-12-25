@@ -6,7 +6,8 @@ class names. Factory calls point to the frozen KitAssembly. The only behavioral 
 which contribute no bytes and otherwise trigger an engine diagnostic. All rest, skin, equipment and fingerprint
 operations remain original.
 
-`data/stature_historical_inputs.json` pins the derived references, shared idle/cloth helpers, historical kit assets and import sidecars, registries, presets and goldens. The trusted stature scene pins that manifest and requires every input byte to match before constructing a reference. Ragged previews are temporarily disabled and restored. Recipe paths belong to the test.
+`data/stature_historical_inputs.json` pins the derived references, shared idle/cloth helpers, historical kit assets and import sidecars, registries, presets and goldens. The trusted stature scene pins that manifest and requires every input byte to match before constructing a reference.
+For the import sidecars and their provenance record, it accepts two exact versions: the one that matches Godot 4.7.2 and the one that matches 4.8 (#1622). Ragged previews are temporarily disabled and restored. Recipe paths belong to the test.
 
 Before any candidate parsing or construction, the frozen factory parses all eight historical recipes and captures their
 independent original fingerprints on the same native runtime as the candidate. Candidate parsing must match the frozen
