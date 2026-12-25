@@ -78,8 +78,8 @@ const MIN_TRIANGLE_AREA := 0.00000001
 ##
 ## `field` decides which cells are stone and exposed; `height`, `normal` and
 ## `color` are the ground's own samplers — `WorldGen.surface_height_at`,
-## `surface_normal_at` and `rendered_ground_color_at` — so the top carries the
-## exact vertex colour the shader receives beneath it. `keep_out(x, z)` excludes
+## `_rendered_normal_at` and `rendered_ground_color_at` — so the top carries the
+## exact vertex colour and light direction the shader receives beneath it. `keep_out(x, z)` excludes
 ## a slab whose site it claims (the starter cave's hull padding, where a lifted
 ## top would poke through the massif's doorway).
 ##
@@ -393,21 +393,21 @@ static func _emit_slab(st: SurfaceTool, polygon: PackedVector2Array, thickness: 
 	# it — a top corner, the lip's top and the lip's buried edge — so it is
 	# resolved once per footprint rather than once per emitted vertex.
 	var colors := {}
+	var ups := {}
 	var count := 0
 	for piece in split_by_terrain_grid(polygon, half, step):
-		var piece_centre := centroid(piece)
-		var up: Vector3 = normal.call(piece_centre.x, piece_centre.y)
 		var lifted := PackedVector3Array()
 		lifted.resize(piece.size())
 		for index in piece.size():
 			var p := piece[index]
 			lifted[index] = Vector3(p.x, float(height.call(p.x, p.y)) + thickness, p.y)
+			ups[Vector2(p.x, p.y)] = normal.call(p.x, p.y)
 		for index in range(1, piece.size() - 1):
 			var fan_area := absf(
 				(piece[index] - piece[0]).cross(piece[index + 1] - piece[0])) * 0.5
 			if fan_area < MIN_TRIANGLE_AREA:
 				continue
-			_add_triangle(st, lifted[0], lifted[index], lifted[index + 1], up, color, colors)
+			_add_triangle(st, lifted[0], lifted[index], lifted[index + 1], Vector3.UP, color, colors, ups)
 			count += 1
 	for index in polygon.size():
 		if not flush.is_empty() and flush[index] != 0:
@@ -452,8 +452,9 @@ static func _emit_slab(st: SurfaceTool, polygon: PackedVector2Array, thickness: 
 ## already agrees with `facing` goes out as a, c, b — the same convention
 ## `WorldGen._add_tri` uses for the terrain this sits on — and one that
 ## disagrees goes out as a, b, c. Either way the face points where asked.
+## `normals` holds the light direction per footprint; without it the face is flat.
 static func _add_triangle(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3,
-		facing: Vector3, color: Callable, colors: Dictionary) -> void:
+		facing: Vector3, color: Callable, colors: Dictionary, normals := {}) -> void:
 	var order := [a, c, b]
 	if (b - a).cross(c - a).dot(facing) < 0.0:
 		order = [a, b, c]
@@ -463,6 +464,8 @@ static func _add_triangle(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3,
 		if not colors.has(footprint):
 			colors[footprint] = color.call(v.x, v.z)
 		st.set_color(colors[footprint])
+		if not normals.is_empty():
+			st.set_normal(normals[footprint])
 		st.add_vertex(v)
 
 

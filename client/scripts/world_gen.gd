@@ -96,6 +96,9 @@ var _tint := FastNoiseLite.new()
 var _foliage_density := FastNoiseLite.new()
 var _region_stone_enabled := false
 var _heights := PackedFloat32Array()
+## The drawn terrain's normal at every grid point, read back from its mesh when
+## the raised stone is built; empty otherwise.
+var _ground_normals := PackedVector3Array()
 var _terrain_material: ShaderMaterial
 var _ground_plates_enabled := false
 var _ground_plates_stats := {}
@@ -301,6 +304,39 @@ func surface_normal_at(x: float, z: float) -> Vector3:
 	return (vertices[1] - vertices[0]).cross(vertices[2] - vertices[0]).normalized()
 
 
+## Upward normal the terrain shader receives at world (x, z). `generate_normals()`
+## smooths the drawn ground across its triangles, so this differs from
+## [method surface_normal_at], the face a body stands on. Raised stone must use this
+## one: with face normals a slab changed brightness along every triangle border.
+func _rendered_normal_at(x: float, z: float) -> Vector3:
+	var cell := _terrain_cell(x, z)
+	if cell.is_empty() or _ground_normals.is_empty():
+		return Vector3.UP
+	var fx: float = cell[&"fx"]
+	var fz: float = cell[&"fz"]
+	var w := QUADS + 1
+	var at := int(cell[&"iz"]) * w + int(cell[&"ix"])
+	var n00 := _ground_normals[at]
+	var n11 := _ground_normals[at + w + 1]
+	if fx >= fz:
+		return (n00 * (1.0 - fx) + n11 * fz + _ground_normals[at + 1] * (fx - fz)).normalized()
+	return (n00 * (1.0 - fz) + n11 * fx + _ground_normals[at + w] * (fz - fx)).normalized()
+
+
+## Read the drawn terrain's normals from its mesh rather than deriving them again,
+## so they are the ones the shader gets.
+func _read_ground_normals() -> void:
+	var arrays := (get_node("Terrain") as MeshInstance3D).mesh.surface_get_arrays(0)
+	var vertices := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var normals := arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var step := SIZE / QUADS
+	var half := SIZE / 2.0
+	_ground_normals.resize((QUADS + 1) * (QUADS + 1))
+	for index in vertices.size():
+		var v := vertices[index]
+		_ground_normals[roundi((v.z + half) / step) * (QUADS + 1) + roundi((v.x + half) / step)] = normals[index]
+
+
 ## The grid cell and its exact corner heights, shared by rendered-surface queries.
 ## Positive edges clamp to the last cell while keeping a fraction of one.
 func _terrain_cell(x: float, z: float) -> Dictionary:
@@ -434,10 +470,11 @@ func _add_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
 ## geometry above the ground, which is what keeps every plates-off golden
 ## byte-identical; [method walkable_height_at] is where the raised tops are read.
 func _build_ground_plates() -> void:
+	_read_ground_normals()
 	var geometry := ExposedSlabGeometry.new()
 	var result := geometry.build(
 		ExposedSlabField.new(), WORLD_SEED, SIZE, QUADS,
-		surface_height_at, surface_normal_at, rendered_ground_color_at, cave_protects,
+		surface_height_at, _rendered_normal_at, rendered_ground_color_at, cave_protects,
 		_stone_profile if _region_stone_enabled else Callable())
 	_ground_plates_stats = result[&"stats"] as Dictionary
 	var mesh := result[&"mesh"] as ArrayMesh

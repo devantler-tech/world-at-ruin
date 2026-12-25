@@ -157,7 +157,7 @@ func _test_unit_conformance_for(polygon: PackedVector2Array,
 	var tag := "[%s] " % label
 	var result := ExposedSlabGeometry.slab_triangles(
 		polygon, UNIT_THICKNESS, UNIT_HALF, UNIT_STEP,
-		_unit_height, _unit_normal, _unit_color)
+		_unit_height, _unit_light, _unit_color)
 	var vertices: PackedVector3Array = result[&"vertices"]
 	var normals: PackedVector3Array = result[&"normals"]
 	var triangles := int(result[&"triangles"])
@@ -184,7 +184,8 @@ func _test_unit_conformance_for(polygon: PackedVector2Array,
 		if front.length() <= ExposedSlabGeometry.MIN_TRIANGLE_AREA:
 			_fail(tag + "triangle %d is degenerate" % tri)
 			return
-		if front.normalized().dot(declared) < 0.999:
+		var lit_top := declared.y > 0.5
+		if front.y <= 0.0 if lit_top else front.normalized().dot(declared) < 0.999:
 			_fail(tag + "triangle %d winds against its declared normal %s (front %s)"
 				% [tri, declared, front.normalized()])
 			return
@@ -204,10 +205,8 @@ func _test_unit_conformance_for(polygon: PackedVector2Array,
 				_fail(tag + "top triangle %d is not planar over the ground: its centre floats %.5f, expected %.5f"
 					% [tri, centre_offset, UNIT_THICKNESS])
 				return
-			var ground_normal := _unit_normal(centre.x, centre.z)
-			if ground_normal.dot(declared) < 0.999:
-				_fail(tag + "top triangle %d declares normal %s over ground normal %s"
-					% [tri, declared, ground_normal])
+			if not _lit_like_ground([p0, p1, p2], normals.slice(tri * 3, tri * 3 + 3), _unit_light):
+				_fail(tag + "top triangle %d is not lit like the ground under it" % tri)
 				return
 		else:
 			sides += 1
@@ -355,6 +354,7 @@ func _check_world_conformance(world: WorldGen, mesh: ArrayMesh) -> void:
 		return
 	var half := WorldGen.SIZE * 0.5
 	var slack := 0.001
+	var drawn := _drawn_normals(world)
 	for tri in range(0, indices.size(), 3):
 		var corners := [vertices[indices[tri]], vertices[indices[tri + 1]], vertices[indices[tri + 2]]]
 		var declared := normals[indices[tri]]
@@ -363,7 +363,8 @@ func _check_world_conformance(world: WorldGen, mesh: ArrayMesh) -> void:
 		if front.length() <= ExposedSlabGeometry.MIN_TRIANGLE_AREA:
 			_fail("overlay triangle %d is degenerate: %s" % [tri / 3, corners])
 			return
-		if front.normalized().dot(declared) < 0.999:
+		var lit_top := declared.y > 0.5
+		if front.y <= 0.0 if lit_top else front.normalized().dot(declared) < 0.999:
 			_fail("overlay triangle %d winds against its declared normal" % (tri / 3))
 			return
 		for k in 3:
@@ -395,6 +396,10 @@ func _check_world_conformance(world: WorldGen, mesh: ArrayMesh) -> void:
 			if absf(centre_offset - offsets[0]) > slack:
 				_fail("a top triangle straddles a terrain crease: centre lift %.4f vs corner lift %.4f"
 					% [centre_offset, offsets[0]])
+				return
+			var lights := [normals[indices[tri]], normals[indices[tri + 1]], normals[indices[tri + 2]]]
+			if not _lit_like_ground(corners, lights, _drawn_normal.bind(drawn)):
+				_fail("a top triangle at %s is lit %s, not like the ground drawn under it" % [corners[0], lights])
 				return
 		else:
 			if absf(declared.y) > slack:
@@ -456,23 +461,44 @@ func _unit_height(x: float, z: float) -> float:
 	return h00 + (h11 - h01) * fx + (h01 - h00) * fz
 
 
-func _unit_normal(x: float, z: float) -> Vector3:
-	var gx := (x + UNIT_HALF) / UNIT_STEP
-	var gz := (z + UNIT_HALF) / UNIT_STEP
-	var ix := mini(int(gx), UNIT_QUADS - 1)
-	var iz := mini(int(gz), UNIT_QUADS - 1)
-	var fx := gx - ix
-	var fz := gz - iz
-	var w := UNIT_QUADS + 1
-	var x0 := ix * UNIT_STEP - UNIT_HALF
-	var z0 := iz * UNIT_STEP - UNIT_HALF
-	var v00 := Vector3(x0, UNIT_HEIGHTS[iz * w + ix], z0)
-	var v10 := Vector3(x0 + UNIT_STEP, UNIT_HEIGHTS[iz * w + ix + 1], z0)
-	var v01 := Vector3(x0, UNIT_HEIGHTS[(iz + 1) * w + ix], z0 + UNIT_STEP)
-	var v11 := Vector3(x0 + UNIT_STEP, UNIT_HEIGHTS[(iz + 1) * w + ix + 1], z0 + UNIT_STEP)
-	if fx >= fz:
-		return (v11 - v00).cross(v10 - v00).normalized()
-	return (v01 - v00).cross(v11 - v00).normalized()
+## A light direction that changes smoothly across every crease, as the drawn
+## ground's does, and is not the direction of the face under it.
+func _unit_light(x: float, z: float) -> Vector3:
+	return Vector3(0.08 * x, 1.0, -0.05 * z).normalized()
+
+
+## Whether every corner of a top carries the ground's own light direction. A top
+## lit by its face instead changes brightness along the ground's triangle borders.
+func _lit_like_ground(corners: Array, lights: Array, ground: Callable) -> bool:
+	for k in 3:
+		var at: Vector3 = corners[k]
+		var expected: Vector3 = ground.call(at.x, at.z)
+		if expected.dot(lights[k]) < 0.9999:
+			return false
+	return true
+
+
+## The drawn terrain's normals by grid point, from its mesh.
+func _drawn_normals(world: WorldGen) -> Dictionary:
+	var arrays := (world.get_node("Terrain") as MeshInstance3D).mesh.surface_get_arrays(0)
+	var vertices := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var by_point := {}
+	for index in vertices.size():
+		var at := Vector2(vertices[index].x, vertices[index].z) / WorldGen.SIZE * WorldGen.QUADS
+		by_point[Vector2i((at + Vector2.ONE * WorldGen.QUADS * 0.5).round())] = arrays[Mesh.ARRAY_NORMAL][index]
+	return by_point
+
+
+## The normal the terrain shader gets at (x, z): its triangle's three, blended.
+func _drawn_normal(x: float, z: float, drawn: Dictionary) -> Vector3:
+	var at := Vector2(x, z) / WorldGen.SIZE * WorldGen.QUADS + Vector2.ONE * WorldGen.QUADS * 0.5
+	var cell := Vector2i(at).min(Vector2i.ONE * (WorldGen.QUADS - 1))
+	var f := at - Vector2(cell)
+	var side := Vector2i(1, 0) if f.x >= f.y else Vector2i(0, 1)
+	var near: Vector3 = drawn[cell] * (1.0 - maxf(f.x, f.y))
+	var beside: Vector3 = drawn[cell + side] * absf(f.x - f.y)
+	var far: Vector3 = drawn[cell + Vector2i.ONE] * minf(f.x, f.y)
+	return (near + beside + far).normalized()
 
 
 func _unit_color(_x: float, _z: float) -> Color:
