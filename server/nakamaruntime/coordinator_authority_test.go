@@ -55,9 +55,11 @@ func (a *authorizedGameServers) ServeHTTP(w http.ResponseWriter, r *http.Request
 	case r.Method == http.MethodGet && collection && !query.Has("watch"):
 		a.verbs = append(a.verbs, "list")
 		selector, err := labels.Parse(query.Get("labelSelector"))
-		if err != nil || selector.Empty() {
-			a.t.Errorf("list is not bound to one attempt: %q", query.Get("labelSelector"))
+		if err != nil {
 			selector = labels.Nothing()
+		}
+		if _, bound := selector.RequiresExactMatch(agones.AttemptLabel); !bound {
+			a.t.Errorf("list is not bound to one attempt: %q", query.Get("labelSelector"))
 		}
 		list := &agonesv1.GameServerList{TypeMeta: metav1.TypeMeta{APIVersion: "agones.dev/v1", Kind: "GameServerList"}, Items: []agonesv1.GameServer{}}
 		if a.server != nil && selector.Matches(labels.Set(a.server.Labels)) {
@@ -115,8 +117,9 @@ func tlsKubeConfig(server *httptest.Server) *rest.Config {
 }
 
 // A dispatch with a lost answer, its adoption, a replay and the expiry cleanup
-// reach every GameServer call the coordinator has. The production client must
-// get through them on the documented Role alone, without reading a Secret.
+// use every GameServer verb the coordinator has; its other paths share the same
+// three-method interface. The production client must get through them on the
+// documented Role alone, without reading a Secret.
 func TestCoordinatorNeedsOnlyGameServerGetListAndDelete(t *testing.T) {
 	t.Parallel()
 	key, fingerprint, envelope := cryptotest.Seal(t, "world-at-ruin", "zone-one", "uid-one", bytes.Repeat([]byte{0xab}, 32))
@@ -134,7 +137,8 @@ func TestCoordinatorNeedsOnlyGameServerGetListAndDelete(t *testing.T) {
 	}
 	t.Cleanup(closeResources)
 	env := validEnvironment()
-	env["WAR_HANDOFF_LEASE_TTL"] = "2s"
+	// Adoption and replay must finish inside one lease, also on a busy machine.
+	env["WAR_HANDOFF_LEASE_TTL"] = "10s"
 	cfg, err := readConfig(env)
 	if err != nil {
 		t.Fatal(err)
