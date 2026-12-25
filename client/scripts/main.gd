@@ -234,6 +234,7 @@ func _ready() -> void:
 	_player.position = spawn
 	_player.ground_height_provider = world.walkable_height_at
 	_player.underground_provider = world.cave_protects
+	_player.world_half_extent = WorldGen.SIZE / 2.0
 	add_child(_player)
 	# With the raised exposed-stone preview on, its slab lips are ledges the
 	# wanderer has to be able to walk up (#548); 0 otherwise, which is no step.
@@ -276,6 +277,8 @@ func _ready() -> void:
 	add_child(_hud)
 	_player.respawned.connect(func() -> void:
 		_hud.toast("The Reach reclaims you. You wake again in the dark."))
+	_player.edge_reached.connect(func() -> void:
+		_hud.toast("Past here there is only ash and empty air. Turn back."))
 
 	# The one interaction verb: look at something near, press E, act on it.
 	_interaction = InteractionController.new()
