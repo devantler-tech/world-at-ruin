@@ -12,7 +12,17 @@ const GROUND_BOTTOM := Color(0.1, 0.09, 0.09)
 const FOG_COLOR := Color(0.35, 0.28, 0.24)
 
 
+## Whether this GPU can draw bounced light. Godot 4.8 needs an atomic storage image for
+## it, and an exported game crashes without one (#1623). Metal reports the format as
+## usable on every Apple Silicon Mac, but Godot only creates such an image from macOS 14
+## on, so Metal has to report the feature itself too. Vulkan on macOS never reports that
+## feature although bounced light works there, so it is not asked.
+static func bounced_light_fits(format_ok: bool, on_metal: bool, feature_ok: bool) -> bool:
+	return format_ok and (feature_ok or not on_metal)
+
+
 static func build(volumetrics_on: bool) -> Environment:
+	var rd := RenderingServer.get_rendering_device()
 	var sky_material := ProceduralSkyMaterial.new()
 	sky_material.sky_top_color = SKY_TOP
 	sky_material.sky_horizon_color = SKY_HORIZON
@@ -29,9 +39,11 @@ static func build(volumetrics_on: bool) -> Environment:
 	environment.ambient_light_energy = 0.9
 	# SDFGI keeps sky ambient out of underground cave systems, whose darkness
 	# comes from occlusion and whose illumination comes from their torches.
-	# Since Godot 4.8 it needs the same atomic storage image as the volumetrics, and
-	# the exported game crashes without it (#1623). Those GPUs get lighter caves.
-	environment.sdfgi_enabled = volumetrics_on
+	# GPUs that cannot draw it get brighter caves.
+	environment.sdfgi_enabled = bounced_light_fits(
+		volumetrics_on,
+		RenderingServer.get_current_rendering_driver_name() == "metal",
+		rd != null and rd.has_feature(RenderingDevice.SUPPORTS_IMAGE_ATOMIC_32_BIT))
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	environment.tonemap_exposure = 1.05
 	environment.tonemap_white = 6.0

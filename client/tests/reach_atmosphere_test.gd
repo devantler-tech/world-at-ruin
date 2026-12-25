@@ -37,13 +37,24 @@ func _ready() -> void:
 		_fail("the live world and telegraph preview must build the same Reach atmosphere")
 		return
 
-	# Bounced light and volumetrics need the same GPU support (#1623).
+	# Without the storage image neither bounced light nor volumetrics may run (#1623).
 	for supported: bool in [false, true]:
 		var environment := ReachAtmosphere.build(supported)
 		if environment.sdfgi_enabled != supported or environment.volumetric_fog_enabled != supported:
 			main.free()
 			preview.free()
-			_fail("bounced light and volumetrics must both follow GPU support (%s)" % supported)
+			_fail("bounced light and volumetrics must both follow the storage image (%s)" % supported)
+			return
+
+	# Each row: the format works, the driver is Metal, the feature is there, draw it.
+	for row: Array in [
+		[true, true, true, true], [true, true, false, false], [true, false, false, true],
+		[false, true, true, false], [false, false, false, false],
+	]:
+		if ReachAtmosphere.bounced_light_fits(row[0], row[1], row[2]) != row[3]:
+			main.free()
+			preview.free()
+			_fail("bounced light decided wrongly for format, metal, feature, draw = %s" % [row])
 			return
 
 	# The equality above proves today's values. This pins the ownership that
