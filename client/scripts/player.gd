@@ -675,8 +675,8 @@ func aim_forward() -> Vector3:
 	f.y = 0.0
 	return f.normalized() if f.length() > 0.0001 else Vector3(0, 0, -1)
 
-## Point the camera (and body) toward a world position — used at spawn so the
-## opening frame shows the shrine.
+## Point the camera (and body) toward a world position — used on waking so the
+## opening frame shows the way out, or the shrine once it is attuned.
 func face_toward(target: Vector3) -> void:
 	var dir := target - global_position
 	dir.y = 0.0

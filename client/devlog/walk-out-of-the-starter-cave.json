@@ -1,10 +1,10 @@
 {
   "version": "next",
   "date": "2026-12-25",
-  "title": "Walk straight out of the starter cave",
+  "title": "Walk out of the starter cave without jumping",
   "notes": [
-    "You can now walk out of the starter cave without jumping. A low ledge used to stop you a few steps from where you wake.",
+    "You can now walk all the way out of the starter cave. A low ledge used to stop you a few steps from where you wake, unless you jumped.",
     "You also wake looking along the tunnel that leads outside, not at a dark wall. The same happens when you wake there again after a fall.",
-    "The tunnel still bends before it reaches daylight, so you follow the torches first and see the sky a little later."
+    "The tunnel still bends twice before it reaches daylight, so follow the torches. The right half of the view where you wake is still very dark."
   ]
 }

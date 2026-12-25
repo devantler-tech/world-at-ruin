@@ -51,7 +51,7 @@ const EXTENT := WorldGen.SIZE
 const SAMPLE_STEP := 0.5
 
 ## Godot's `CharacterBody3D.floor_max_angle` default, which the wanderer uses
-## unchanged: above this a surface stops being floor and becomes wall.
+## on open ground: above this a surface stops being floor and becomes wall.
 const FLOOR_MAX_ANGLE_DEG := 45.0
 
 ## The steepest collision FACE the open terrain may reach anywhere, in degrees.

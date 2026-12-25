@@ -22,10 +22,13 @@ const MIN_CLEAR_VIEW := 6.0
 const WALK_TICKS := 900
 ## How close counts as having reached a point on the way out, metres.
 const WALK_REACH := 1.5
+## How far above the waking spot open air is at least, metres.
+const MIN_CLIMB := 2.0
 
 var _spawn := Vector3.ZERO
 var _way_out: Array[Vector3] = []
 var _summary := ""
+var _fell := false
 
 
 func _ready() -> void:
@@ -112,16 +115,27 @@ func _physics_process(_delta: float) -> void:
 	player.global_position = spawn
 	player.velocity = Vector3.ZERO
 	player.control_enabled = true
+	player.respawned.connect(func() -> void: _fell = true)
 	Input.action_press("move_forward")
 
 
 func _walk_out(player: Player) -> void:
+	if _fell:
+		Input.action_release("move_forward")
+		_fail("the wanderer fell out of the world on the way out, before %s" % _way_out[0])
+		return
 	var to_next := _way_out[0] - player.global_position
 	to_next.y = 0.0
-	if to_next.length() < WALK_REACH:
+	# Arriving means standing there, above the chamber floor. A body falling under the
+	# world also passes every point on the map.
+	if to_next.length() < WALK_REACH and player.is_on_floor() \
+			and player.global_position.y > _spawn.y - WALK_REACH:
 		_way_out.pop_front()
 		if _way_out.is_empty():
 			Input.action_release("move_forward")
+			if player.global_position.y < _spawn.y + MIN_CLIMB:
+				_fail("the walk out ended underground, at %s" % player.global_position)
+				return
 			_finish("%s, walked out in %d ticks" % [_summary, _ticks - ASSERT_TICK])
 		return
 	if _ticks - ASSERT_TICK > WALK_TICKS:
