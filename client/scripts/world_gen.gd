@@ -14,6 +14,9 @@ const QUADS := 128 ## Terrain grid resolution per edge.
 const HEIGHT_AMP := 7.0
 const RUIN_SITES := 44
 const SHRINE_CLEAR_RADIUS := 14.0 ## Kept nearly flat and free of ruins.
+## How far past the world edge each ring of the distant land lies, in metres.
+const DISTANT_LAND_RINGS: Array[float] = [0.0, 2.0, 5.0, 10.0, 18.0, 30.0, 48.0, 75.0, 115.0, 175.0, 265.0, 400.0]
+const DISTANT_LAND_NODE := "DistantLand"
 
 ## The starter cave: the system every wanderer wakes in, seamlessly part of
 ## the open world (no loading screens, ever) — a winding multi-chamber cave
@@ -172,6 +175,7 @@ func _ready() -> void:
 	# the terrain grid bakes the cover knoll in.
 	_prepare_starter_cave()
 	_build_terrain()
+	_build_distant_land()
 	_build_starter_cave()
 	_scatter_ruins()
 	_build_shrine()
@@ -399,6 +403,45 @@ func _build_terrain() -> void:
 	shape.shape = trimesh
 	body.add_child(shape)
 	add_child(body)
+
+
+## The hills carry on past the playable ground until the haze hides them (#1991).
+## Without them the dark lower half of the sky shows as a band under the horizon.
+## Only a picture: no collision and no shadow, and [method surface_height_at]
+## still ends at the world edge. The first ring reuses the edge's own grid points,
+## so there is no gap between the two meshes.
+func _build_distant_land() -> void:
+	var half := SIZE / 2.0
+	var edge := PackedVector2Array()
+	for side: Array in [
+		[Vector2(-1, -1), Vector2(1, 0)], [Vector2(1, -1), Vector2(0, 1)],
+		[Vector2(1, 1), Vector2(-1, 0)], [Vector2(-1, 1), Vector2(0, -1)],
+	]:
+		for i in QUADS:
+			edge.append((side[0] as Vector2) * half + (side[1] as Vector2) * SIZE * i / QUADS)
+	var rings: Array[PackedVector3Array] = []
+	for beyond in DISTANT_LAND_RINGS:
+		var ring := PackedVector3Array()
+		for at in edge:
+			var out := at * (half + beyond) / half
+			ring.append(Vector3(out.x, height_at(out.x, out.y), out.y))
+		rings.append(ring)
+
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for r in rings.size() - 1:
+		for i in edge.size():
+			var next := (i + 1) % edge.size()
+			_add_tri(st, rings[r][i], rings[r + 1][next], rings[r + 1][i])
+			_add_tri(st, rings[r][i], rings[r][next], rings[r + 1][next])
+	st.generate_normals()
+	var land := MeshInstance3D.new()
+	land.name = DISTANT_LAND_NODE
+	land.mesh = st.commit()
+	land.mesh.surface_set_material(0, _terrain_material)
+	land.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	land.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	add_child(land)
 
 func _add_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
 	# Colour is sampled PER VERTEX, not once at the triangle centre. One sample
