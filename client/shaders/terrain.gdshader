@@ -217,6 +217,12 @@ void plate_cell_surface(
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	// Only a raised slab's side stands upright. Lit as a sheer wall it drew a
+	// hard dark line round every slab; lit as the worn shoulder of a stone it
+	// takes light from above and holds some ash.
+	if (plates_enabled && world_normal.y < 0.1) {
+		world_normal = normalize(world_normal + vec3(0.0, 1.1, 0.0));
+	}
 }
 
 void fragment() {
