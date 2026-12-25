@@ -52,7 +52,8 @@ jobs:
     runs-on: ubuntu-24.04
     # Each isolated view retains the full warmup, settling and image guards.
     # The collector requires the complete eight-view union, not a fast subset.
-    timeout-minutes: 15
+    # One view takes 6 to over 15 minutes, depending on the machine.
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:

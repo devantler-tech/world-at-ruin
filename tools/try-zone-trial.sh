@@ -95,7 +95,8 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 kube_args=(--context "${trial_context}" -n world-at-ruin)
-kubectl "${kube_args[@]}" rollout status deployment/world-at-ruin-zone --timeout=60s >"${trial_dir}/rollout.log" 2>&1 || die 'the zone deployment is not ready; check its platform workload status'
+# Any ready server will do: the old one keeps running while an update is stuck.
+kubectl "${kube_args[@]}" wait --for=condition=Available deployment/world-at-ruin-zone --timeout=60s >"${trial_dir}/available.log" 2>&1 || die 'the zone deployment is not ready; check its platform workload status'
 WAR_ZONE_TOKEN="$(kubectl "${kube_args[@]}" exec deployment/world-at-ruin-zone -c world-at-ruin -- /zone -allocation-id operator-trial -mint-token 1 -mint-ttl 5m 2>"${trial_dir}/mint.log")" || die 'could not mint the trial token; check your namespace operator access'
 [ -n "${WAR_ZONE_TOKEN}" ] || die 'the token mint returned no credential'
 kubectl "${kube_args[@]}" port-forward --address 127.0.0.1 service/world-at-ruin-zone "${trial_port}:8443" >"${trial_dir}/tunnel.log" 2>&1 &

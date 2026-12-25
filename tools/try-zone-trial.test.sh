@@ -11,7 +11,11 @@ cat >"${trial_tmp}/bin/kubectl" <<'KUBE'
 set -euo pipefail
 printf '%s\n' "$*" >>"${TRIAL_TEST_ROOT}/calls"
 case " $* " in
-*" rollout status "*) exit 0 ;;
+# A stuck update: the new version never finishes, but the old server is ready.
+*" rollout status "*) exit 1 ;;
+*" wait --for=condition=Available deployment/world-at-ruin-zone "*)
+  [ "${TRIAL_TEST_MODE:-}" != unavailable ] || exit 1
+  ;;
 *" exec "*)
   [ "${TRIAL_TEST_MODE:-}" != mint-failure ] || exit 1
   printf '%s\n' 'private-test-bearer'
@@ -65,6 +69,13 @@ grep -q -- '-mint-ttl 5m' "${trial_tmp}/calls"
 if grep -Eq ' get secret| apply | create ' "${trial_tmp}/calls"; then exit 1; fi
 [ ! -d "$(cat "${trial_tmp}/save-dir")" ]
 if kill -0 "$(cat "${trial_tmp}/tunnel-pid")" 2>/dev/null; then exit 1; fi
+set +e
+TRIAL_TEST_MODE=unavailable run_trial >"${trial_tmp}/unavailable.log" 2>&1
+trial_status=$?
+set -e
+[ "${trial_status}" -ne 0 ]
+grep -q 'the zone deployment is not ready' "${trial_tmp}/unavailable.log"
+if grep -q client-started "${trial_tmp}/unavailable.log"; then exit 1; fi
 for mode in mint-failure tunnel-failure client-failure; do
   set +e
   TRIAL_TEST_MODE="${mode}" run_trial >"${trial_tmp}/${mode}.log" 2>&1
