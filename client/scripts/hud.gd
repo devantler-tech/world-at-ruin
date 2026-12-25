@@ -97,6 +97,10 @@ func toast(message: String) -> void:
 	_toast_tween.tween_property(_toast, "modulate:a", 0.0, 1.4)
 
 
+func toast_showing() -> bool:
+	return _toast_tween != null and _toast_tween.is_running()
+
+
 ## A socket opening is provisional until Main supplies an applied snapshot's
 ## tick. The status receives only lifecycle and counters, never connection
 ## details or credentials. Ordinary boots never call this or allocate a label.

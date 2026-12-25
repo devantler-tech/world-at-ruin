@@ -791,9 +791,8 @@ func _advance_predicted(delta: float) -> void:
 func _observe_discoveries(delta: float = 0.0) -> void:
 	if _player == null:
 		return
-	# The region first: a place found in the same step has the more useful message.
-	var newly_found := _observe_land()
-	newly_found.append_array(_discovery.observe(_player.global_position))
+	var newly_found := _discovery.observe(_player.global_position)
+	newly_found.append_array(_observe_land())
 	if not newly_found.is_empty():
 		for name: String in newly_found:
 			if name not in _discovery_persistence_pending:
@@ -809,15 +808,16 @@ func _observe_discoveries(delta: float = 0.0) -> void:
 ## there is a reason to keep walking. Each region is named once. The home region
 ## is never saved: it is named on the way out of the cave while others are left
 ## to find. Underground nothing is named, because the ground above is not in view.
+## A region waits until the message before it has faded, so it never hides one.
 func _observe_land() -> Array[String]:
 	var found: Array[String] = []
 	var world := get_node_or_null("World") as WorldGen
 	var at := _player.global_position
-	if world == null or _lands_found() > SaveVault.KNOWN_LANDS.size() or world.cave_protects(at.x, at.z):
+	if world == null or _booting or _hud.toast_showing() or _lands_found() > SaveVault.KNOWN_LANDS.size() or world.cave_protects(at.x, at.z):
 		return found
 	var land := world.region_name_at(at.x, at.z)
 	if land == HOME_LAND:
-		if not _home_land_named and not _booting:
+		if not _home_land_named:
 			_home_land_named = true
 			_name_land(land)
 		return found

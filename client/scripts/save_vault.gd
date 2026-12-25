@@ -224,7 +224,7 @@ const DISCOVERY_WARDENS_SHRINE := SHRINE_WARDENS
 const KNOWN_DISCOVERIES := [DISCOVERY_STARTER_CAVE, DISCOVERY_WARDENS_SHRINE]
 ## The regions a wanderer can find, saved with the places above and just as
 ## permanent: shipped_lands.txt anchors each id to its region. The Ashflats are
-## not here, because everyone starts there.
+## not here, because everyone walks out of the cave into them.
 const KNOWN_LANDS := {
 	"land_bonepale": &"bonepale",
 	"land_cinderreach": &"cinderreach",
