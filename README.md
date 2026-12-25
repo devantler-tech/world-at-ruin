@@ -31,7 +31,7 @@ The goal is a full online role-playing game (MMORPG). It gets there issue by iss
 
 | Your computer | How to get the game |
 |---|---|
-| macOS 13 or newer on Apple Silicon, macOS 11 or newer on Intel | [Homebrew](#macos) |
+| macOS 13 or newer on Apple Silicon, macOS 12 or newer on Intel | [Homebrew](#macos) |
 | Windows, 64-bit Intel or AMD | [Early version](#windows-and-linux-early-versions) |
 | Linux, 64-bit Intel or AMD | [Early version](#windows-and-linux-early-versions) |
 | Anything else, or you want to change the game | [Run it from source](#run-it-from-source) |
