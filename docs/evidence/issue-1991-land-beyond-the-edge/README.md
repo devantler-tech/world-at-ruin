@@ -2,7 +2,7 @@
 
 The first two rows and the sheet show what a player sees: the player's own camera, on one of GitHub's
 virtual Macs with Vulkan ([run](https://github.com/devantler-tech/world-at-ruin/actions/runs/51815628931)).
-Before is `main` on 25 December 2026. The Cinderreach pictures come from an
+Before is `main` on 25 December 2026. Both were made with Godot 4.7.2, before the move to 4.8. The Cinderreach pictures come from an
 [earlier run](https://github.com/devantler-tech/world-at-ruin/actions/runs/51805419410) with a fixed camera
 that sees 1,000 m far. Players see 400 m far.
 
