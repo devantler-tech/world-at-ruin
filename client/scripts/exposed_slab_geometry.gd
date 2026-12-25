@@ -120,6 +120,9 @@ func build(field: ExposedSlabField, world_seed: int, world_size: float, quads: i
 	var triangles := 0
 	var tops: Array[Dictionary] = []
 	var nearest_distance := INF
+	# Decide every slab before building any: a lip is only drawn where the cell on
+	# its far side is not a lifted part of the same block.
+	var lifted := {}
 	for identity in identities:
 		if not field.is_slab_identity(identity):
 			continue
@@ -157,10 +160,16 @@ func build(field: ExposedSlabField, world_seed: int, world_size: float, quads: i
 		polygon = _clip_rect(polygon, Vector2(-inset, -inset), Vector2(inset, inset))
 		if polygon.size() < 3:
 			continue
+		lifted[Vector2i(identity.y, identity.z)] = polygon
+	for cell: Vector2i in lifted:
+		var identity := Vector3i(world_seed, cell.x, cell.y)
+		var site := field.site_for(identity)
+		var polygon: PackedVector2Array = lifted[cell]
 		# Cells of one block share a thickness, so their tops meet flush.
 		var block := field.block_of(Vector2i(identity.y, identity.z))
 		var thickness := thickness_for(Vector3i(identity.x, block.x, block.y))
-		var slab_triangles := _emit_slab(st, polygon, thickness, half, step, height, normal, color)
+		var slab_triangles := _emit_slab(st, polygon, thickness, half, step, height, normal, color,
+			_flush_edges(field, cell, polygon, lifted))
 		if slab_triangles <= 0:
 			continue
 		tops.append({
@@ -352,6 +361,22 @@ static func _edge_ash_cover(field: ExposedSlabField, polygon: PackedVector2Array
 	return cover
 
 
+## Which edges of one cell meet a lifted cell of the same block. Both tops have one
+## height there, so a side face would be a hidden wall inside solid stone.
+static func _flush_edges(field: ExposedSlabField, cell: Vector2i, polygon: PackedVector2Array,
+		lifted: Dictionary) -> PackedByteArray:
+	var flush := PackedByteArray()
+	flush.resize(polygon.size())
+	var block := field.block_of(cell)
+	var centre := centroid(polygon)
+	for index in polygon.size():
+		var middle := (polygon[index] + polygon[(index + 1) % polygon.size()]) * 0.5
+		var beyond := field.cell_at(middle + (middle - centre).normalized() * 0.001)
+		if beyond != cell and lifted.has(beyond) and field.block_of(beyond) == block:
+			flush[index] = 1
+	return flush
+
+
 static func _stone_thresholds(at: Vector2, stone_profile: Callable) -> Vector2:
 	if stone_profile.is_valid():
 		return stone_profile.call(at.x, at.y) as Vector2
@@ -359,7 +384,8 @@ static func _stone_thresholds(at: Vector2, stone_profile: Callable) -> Vector2:
 
 
 static func _emit_slab(st: SurfaceTool, polygon: PackedVector2Array, thickness: float,
-		half: float, step: float, height: Callable, normal: Callable, color: Callable) -> int:
+		half: float, step: float, height: Callable, normal: Callable, color: Callable,
+		flush := PackedByteArray()) -> int:
 	if polygon.size() < 3 or area(polygon) <= EPS:
 		return 0
 	var slab_centre := centroid(polygon)
@@ -384,6 +410,8 @@ static func _emit_slab(st: SurfaceTool, polygon: PackedVector2Array, thickness: 
 			_add_triangle(st, lifted[0], lifted[index], lifted[index + 1], up, color, colors)
 			count += 1
 	for index in polygon.size():
+		if not flush.is_empty() and flush[index] != 0:
+			continue
 		var a := polygon[index]
 		var b := polygon[(index + 1) % polygon.size()]
 		# An edge at or below WELD collapses `edge_crossings` to a single parameter, so

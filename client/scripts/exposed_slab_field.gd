@@ -146,6 +146,11 @@ func site_for(identity: Vector3i) -> Vector2:
 	return _centre(Vector2i(identity.y, identity.z)) / PLATE_SCALE
 
 
+## The cell that owns one world XZ point.
+func cell_at(world_xz: Vector2) -> Vector2i:
+	return _plate_id(world_xz * PLATE_SCALE)
+
+
 ## The shader's broad drift field at one world XZ point — the same three-octave
 ## value noise `sample()` folds into its exposure decision, exposed so a caller
 ## can build the region context that decision takes.
