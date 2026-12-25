@@ -212,6 +212,7 @@ func _ready() -> void:
 		get_tree().change_scene_to_file.call_deferred("res://tools/frame_capture.tscn")
 		return
 
+	RenderScale.follow(get_viewport())
 	_quest_log.progress_advanced.connect(_queue_quest_progress_persistence)
 
 	# Recovery memory FIRST, before any world work: a marker left by the previous
