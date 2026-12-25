@@ -3,9 +3,10 @@
   "date": "2026-12-25",
   "title": "Worn stone under the ash",
   "notes": [
-    "The raised stone ground, still an unfinished preview that is off by default, no longer looks like a mosaic floor.",
-    "Neighbouring slabs are mostly the same kind of stone, and ash drifts over their tops and into the gaps between them.",
+    "The raised stone ground, still an unfinished preview that is off by default, no longer looks like a tiled floor.",
+    "Slabs now join into blocks of different sizes, neighbours are mostly the same kind of stone, and ash drifts over their tops and into the gaps.",
+    "Raised edges now sit where you see the stone, and you no longer stop at slab edges at the top of steep slopes.",
     "The ground you see in an ordinary game has not changed.",
-    "Still to improve: many slabs are alike in size with straight, clean edges, so repeated shapes show on open slopes."
+    "Still to improve: the slabs are flat with straight, clean edges, and they do not yet cast shadows where they meet the ash."
   ]
 }
