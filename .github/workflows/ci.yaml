@@ -17,12 +17,12 @@ permissions:
   contents: read
 
 env:
-  GODOT_VERSION: 4.7.2
-  GODOT_SHA512: 9aa00f7a605200940bce3027a567b782f49bd8e940dd06ae9e987bd65aee1b1467edd56ed84fcdcbdd44354bf613bdbb4e5d2913e925850368e150c59ed54c65
-  # macOS universal editor + export templates, same SHA512-SUMS.txt provenance
+  GODOT_VERSION: "4.8"
+  GODOT_SHA512: 3b56f9fe8f0ea24c9af9ed820d6f7897664aef4aa0fba5fa8cfc2ed6022782bba1a7a1ca69b940e680b0e942b3e154c651db1609c9eb9c96f31f2fad8352193b
+  # macOS Apple Silicon editor + export templates, same SHA512-SUMS.txt provenance
   # as GODOT_SHA512 above.
-  GODOT_MACOS_SHA512: 38aa16e5bba2083941fc5b3e54be0089bd4cc35e32415f5b9fd9a8a6a7b9818255d44532ea8ef94b5aef56c4b407c2d634fa4f657e4ebe681ebbf59b7bac69ca
-  GODOT_TEMPLATES_SHA512: ca4d71c4d7b81dfc15d1a98baa07534aa95b03fdda78a0075b06672e1648d2e5f40980c9adc28d23e1b92e732ee7bf3461997aa804af74ec2fcd7a93ccb84079
+  GODOT_MACOS_SHA512: 3df1db4f3b3ecfaf9d759166e3129881a3cf88e3c2ad9190cbd6d7831c42826aa13aa468e71d83c27368c6fabd0f5689b6902ce3ce350e60a04ac081ae8991b5
+  GODOT_TEMPLATES_SHA512: 1a9f118018565249d83751c9278940b08c1c00bf5c02951a55741a122cefed497fe7178832ec3818b3887f7adab03b0e4f07b0526080325292d2a08679f7e307
 
 jobs:
   client-ordinary:
@@ -1060,7 +1060,7 @@ jobs:
     env:
       SCENE_SHARD: ${{ matrix.shard }}
       # SHA512-SUMS.txt entry for the Linux Arm64 editor of GODOT_VERSION.
-      GODOT_SHA512: dd59918da086bd49bde2f5450b5e567ff8650cbde9abbd7b8f4ca1197ff8c609baa38834666d032deafb47099078d7822279e2a0e06e5665745468f26533e7e2
+      GODOT_SHA512: c137be7214ece88592209cb92d9b6e23c841941a2ddd919469232cff6acd284d9122cdec958bc791277da62b0520d828c370894601cbffc087054bcfa90a289c
     defaults:
       run:
         shell: bash --noprofile --norc tools/client-proof-step.sh {0}
@@ -1196,7 +1196,7 @@ jobs:
         run: ./tools/verify-retained-boot-recovery-reader.sh
       - name: Install Godot (pinned, checksum-verified)
         run: |
-          curl -fsSL -o godot.zip "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_macos.universal.zip"
+          curl -fsSL -o godot.zip "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_macos.arm64.zip"
           echo "${GODOT_MACOS_SHA512}  godot.zip" | shasum -a 512 -c -
           unzip -q godot.zip
           printf '#!/bin/sh\nexec "%s/Godot.app/Contents/MacOS/Godot" "$@"\n' "${PWD}" | sudo tee /usr/local/bin/godot >/dev/null
@@ -1263,7 +1263,7 @@ jobs:
         continue-on-error: true
         run: |
           started="$(date +%s)"
-          curl -fsSL -o godot-base.zip "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_macos.universal.zip"
+          curl -fsSL -o godot-base.zip "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_macos.arm64.zip"
           echo "${GODOT_MACOS_SHA512}  godot-base.zip" | shasum -a 512 -c -
           unzip -q godot-base.zip
           printf '#!/bin/sh\nexec "%s/Godot.app/Contents/MacOS/Godot" "$@"\n' "${PWD}" | sudo tee /usr/local/bin/godot >/dev/null
