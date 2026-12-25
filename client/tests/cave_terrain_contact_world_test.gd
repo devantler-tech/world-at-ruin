@@ -51,6 +51,11 @@ func _ready() -> void:
 		return
 	var terrain_arrays := (terrain_mi.mesh as ArrayMesh).surface_get_arrays(0)
 	var terrain_colors: PackedColorArray = terrain_arrays[Mesh.ARRAY_COLOR]
+	var ground_normals := {}
+	var ground_verts: PackedVector3Array = terrain_arrays[Mesh.ARRAY_VERTEX]
+	var vertex_normals: PackedVector3Array = terrain_arrays[Mesh.ARRAY_NORMAL]
+	for i in ground_verts.size():
+		ground_normals[_grid(ground_verts[i])] = vertex_normals[i]
 	if verts.is_empty() or weights.size() != verts.size() \
 			or ground_rg.size() != verts.size() or ground_b_roughness.size() != verts.size():
 		_fail("terrain-contact material streams do not cover the cave surface")
@@ -89,9 +94,9 @@ func _ready() -> void:
 				[i, ground_b_roughness[i].y, rendered_roughness])
 			return
 		var encoded_normal := Vector2(weights[i].r, weights[i].g) * 2.0 - Vector2.ONE
-		var expected_normal: Vector3 = expected[&"normal"]
+		var expected_normal := _drawn_normal(ground_normals, to_world * verts[i])
 		if encoded_normal.distance_to(Vector2(expected_normal.x, expected_normal.z)) > NORMAL_QUANTUM:
-			_fail("vertex %d terrain normal XZ %s, not rendered face %s" %
+			_fail("vertex %d terrain normal XZ %s, not the drawn ground's %s" %
 				[i, encoded_normal, Vector2(expected_normal.x, expected_normal.z)])
 			return
 		var encoded_height := (
@@ -169,3 +174,22 @@ func _rendered_terrain_color_at(
 	return colors[base + 3] * (1.0 - fz) \
 		+ colors[base + 4] * fx \
 		+ colors[base + 5] * (fz - fx)
+
+
+func _grid(at: Vector3) -> Vector2i:
+	var step := WorldGen.SIZE / WorldGen.QUADS
+	return Vector2i(roundi((at.x + WorldGen.SIZE * 0.5) / step), roundi((at.z + WorldGen.SIZE * 0.5) / step))
+
+
+## The light direction the ground mesh itself gives the drawn triangle at one point.
+func _drawn_normal(ground: Dictionary, at: Vector3) -> Vector3:
+	var step := WorldGen.SIZE / WorldGen.QUADS
+	var g := (Vector2(at.x, at.z) + Vector2.ONE * WorldGen.SIZE * 0.5) / step
+	var cell := Vector2i(g.floor())
+	var f := g - Vector2(cell)
+	var near: Vector3 = ground[cell]
+	var far: Vector3 = ground[cell + Vector2i.ONE]
+	var side: Vector3 = ground[cell + (Vector2i(1, 0) if f.x >= f.y else Vector2i(0, 1))]
+	var hi := maxf(f.x, f.y)
+	var lo := minf(f.x, f.y)
+	return (near * (1.0 - hi) + side * (hi - lo) + far * lo).normalized()

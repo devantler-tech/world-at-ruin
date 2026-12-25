@@ -292,10 +292,8 @@ func surface_height_at(x: float, z: float) -> float:
 	return h00 + (h11 - h01) * fx + (h01 - h00) * fz
 
 
-## Upward normal of the same flat-shaded terrain triangle returned by
-## [surface_height_at]. The contact shader needs the ground's normal rather
-## than the cave hull's normal: slope-aware ash/rock shading must answer as the
-## neighbouring ground does even though the cave foot itself is near-vertical.
+## Upward normal of the terrain triangle [surface_height_at] answers from: the face
+## a body stands on, not the direction the ground is lit by.
 func surface_normal_at(x: float, z: float) -> Vector3:
 	var cell := _terrain_cell(x, z)
 	if cell.is_empty():
@@ -306,8 +304,10 @@ func surface_normal_at(x: float, z: float) -> Vector3:
 
 ## Upward normal the terrain shader receives at world (x, z). `generate_normals()`
 ## smooths the drawn ground across its triangles, so this differs from
-## [method surface_normal_at], the face a body stands on. Raised stone must use this
-## one: with face normals a slab changed brightness along every triangle border.
+## [method surface_normal_at], the face a body stands on. Whatever
+## is painted like the ground must use this one, or it changes brightness along every
+## triangle border: raised stone, and the cave's foot, which answers as the ground
+## beside it although the rock itself stands near-vertical.
 func _rendered_normal_at(x: float, z: float) -> Vector3:
 	var cell := _terrain_cell(x, z)
 	if cell.is_empty() or _ground_normals.is_empty():
@@ -325,8 +325,8 @@ func _rendered_normal_at(x: float, z: float) -> Vector3:
 
 ## Read the drawn terrain's normals from its mesh rather than deriving them again,
 ## so they are the ones the shader gets.
-func _read_ground_normals() -> void:
-	var arrays := (get_node("Terrain") as MeshInstance3D).mesh.surface_get_arrays(0)
+func _read_ground_normals(terrain: ArrayMesh) -> void:
+	var arrays := terrain.surface_get_arrays(0)
 	var vertices := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
 	var normals := arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array
 	var step := SIZE / QUADS
@@ -397,7 +397,7 @@ func _build_terrain() -> void:
 			var v10 := Vector3(x1, h10, z0)
 			var v01 := Vector3(x0, h01, z1)
 			var v11 := Vector3(x1, h11, z1)
-			# Two flat-shaded triangles per quad (deliberate low-poly look).
+			# Two triangles per quad; generate_normals() below smooths across them.
 			_add_tri(st, v00, v11, v10)
 			_add_tri(st, v00, v01, v11)
 	st.generate_normals()
@@ -423,6 +423,7 @@ func _build_terrain() -> void:
 	var mi := MeshInstance3D.new()
 	mi.name = "Terrain"
 	mi.mesh = mesh
+	_read_ground_normals(mesh)
 	add_child(mi)
 
 	var body := StaticBody3D.new()
@@ -470,7 +471,6 @@ func _add_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
 ## geometry above the ground, which is what keeps every plates-off golden
 ## byte-identical; [method walkable_height_at] is where the raised tops are read.
 func _build_ground_plates() -> void:
-	_read_ground_normals()
 	var geometry := ExposedSlabGeometry.new()
 	var result := geometry.build(
 		ExposedSlabField.new(), WORLD_SEED, SIZE, QUADS,
@@ -789,7 +789,7 @@ func ground_material_at(x: float, z: float) -> Dictionary:
 	return {
 		&"color": baked,
 		&"roughness": roughness,
-		&"normal": surface_normal_at(x, z),
+		&"normal": _rendered_normal_at(x, z),
 		&"height": ground_y,
 		# A signed difference rather than a Color: it goes negative for any
 		# region darker than the baseline, and it carries no alpha to mean.
