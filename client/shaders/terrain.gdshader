@@ -350,8 +350,13 @@ void fragment() {
 	vec4 mean4 = terrain_plate_mean(rock_color, rock_roughness,
 		plate_basalt, plate_ferric, plate_pale);
 	sub = mix(mean4, plate_substance(plate_id), plate_resolved);
-	sub_nb = mix(mean4, plate_substance(plate_id2), plate_resolved);
-	sub_nb3 = mix(mean4, plate_substance(plate_id3), plate_resolved);
+	// A neighbour that holds no share of this pixel is multiplied by zero below.
+	if (max(plate_edge_w, plate_w.y) > 0.0) {
+		sub_nb = mix(mean4, plate_substance(plate_id2), plate_resolved);
+	}
+	if (plate_w.z > 0.0) {
+		sub_nb3 = mix(mean4, plate_substance(plate_id3), plate_resolved);
+	}
 	// The neighbour's slab pick belongs on the opt-in path with the rest of the
 	// plate work: it is a hash, and the default-off ground must not pay for a
 	// preview it never draws.

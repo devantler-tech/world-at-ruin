@@ -156,12 +156,16 @@ void fragment() {
 		sub = terrain_plate_substance(
 			plate_id, rock_color, rock_roughness,
 			plate_basalt, plate_ferric, plate_pale);
-		sub_nb = terrain_plate_substance(
-			plate_id2, rock_color, rock_roughness,
-			plate_basalt, plate_ferric, plate_pale);
-		sub_nb3 = terrain_plate_substance(
-			plate_id3, rock_color, rock_roughness,
-			plate_basalt, plate_ferric, plate_pale);
+		if (max(plate_edge_w, plate_w.y) > 0.0) {
+			sub_nb = terrain_plate_substance(
+				plate_id2, rock_color, rock_roughness,
+				plate_basalt, plate_ferric, plate_pale);
+		}
+		if (plate_w.z > 0.0) {
+			sub_nb3 = terrain_plate_substance(
+				plate_id3, rock_color, rock_roughness,
+				plate_basalt, plate_ferric, plate_pale);
+		}
 		vec4 mean4 = terrain_plate_mean(rock_color, rock_roughness,
 			plate_basalt, plate_ferric, plate_pale);
 		sub = mix(mean4, sub, plate_resolved);

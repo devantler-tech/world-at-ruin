@@ -698,6 +698,10 @@ void terrain_plate_seam_relief(
 float terrain_weather_stone(
 		vec2 xz, float separation, float exposure, float slope_bare, float detail,
 		vec3 ash, float ash_rough, inout vec3 surface, inout float rough) {
+	// Ground with no stone showing has nothing to weather.
+	if (exposure <= 0.0) {
+		return 0.0;
+	}
 	float mottle = terrain_ground_noise(xz + vec2(31.0, 17.0), 1.9);
 	surface *= mix(1.0, 0.70 + 0.68 * mix(0.4375, mottle, detail), exposure);
 	float drifted = terrain_ground_noise(xz, 0.62);
