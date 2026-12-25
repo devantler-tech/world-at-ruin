@@ -396,10 +396,12 @@ func _test_shader_source_contract(constants: Dictionary) -> void:
 		"sum+=amp*terrain_value_noise(p);",
 		"p*=2.03;",
 		"amp*=0.5;",
-		"returnterrain_fbm(vec3(xz.x,0.0,xz.y)*scale);",
-		"for(intj=-2;j<=2;j++){",
-		"for(inti=-2;i<=2;i++){",
-		"vec2cell=base+vec2(float(i),float(j));",
+		"vec2i=floor(p);vec2f=fract(p);vec2u=f*f*(3.0-2.0*f);returnmix(mix(terrain_hash3(vec3(i.x,0.0,i.y)),terrain_hash3(vec3(i.x+1.0,0.0,i.y)),u.x),mix(terrain_hash3(vec3(i.x,0.0,i.y+1.0)),terrain_hash3(vec3(i.x+1.0,0.0,i.y+1.0)),u.x),u.y);",
+		"vec2p=xz*scale;floatamp=0.5;floatsum=0.0;for(inti=0;i<3;i++){sum+=amp*terrain_value_noise_flat(p);p*=2.03;amp*=0.5;}returnsum;",
+		"for(intj=0;j<5;j++){",
+		"for(inti=0;i<5;i++){",
+		"vec2cell=base+ceil(turn*0.5)*(2.0*mod(turn,2.0)-1.0);",
+		"vec2gap=max(max(cell+0.15-uv,uv-cell-0.85),vec2(0.0));if(dot(gap,gap)>f4*f4){continue;}",
 		"terrain_hash3(vec3(cell,0.0)),terrain_hash3(vec3(cell,7.0)));",
 		"vec2centre=cell+0.15+0.7*jitter;",
 		"floatd=length(uv-centre);",
@@ -428,7 +430,7 @@ func _test_shader_source_contract(constants: Dictionary) -> void:
 		"floatexposed_edge=drift-0.47;",
 		"floatew=clamp(max(ash_contact,fwidth(exposed_edge)*1.2),ash_contact,max(ash_contact,0.25));",
 		"floatsheet=clamp(smoothstep(-ew,ew,exposed_edge)+rock_mix,0.0,1.0);",
-		"floatis_slab=terrain_is_slab(plate_id);",
+		"floatis_slab=stone_here?terrain_is_slab(plate_id):0.0;",
 		# The slope-aware bare-rock term ExposedSlabField.rock_mix_for mirrors (#547).
 		# Built FROM the mirror's constants — read through the loaded script, never a
 		# parse-time class reference, so a missing field still reports TEST FAIL — so

@@ -35,8 +35,30 @@ float terrain_fbm(vec3 p) {
 	return sum;
 }
 
+// The ground only ever reads the y = 0 slice of the field above, where half of
+// a cell's corners carry no weight. Reading that slice directly gives the same
+// value for half the hashes, on every ground pixel.
+float terrain_value_noise_flat(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	return mix(
+		mix(terrain_hash3(vec3(i.x, 0.0, i.y)),
+			terrain_hash3(vec3(i.x + 1.0, 0.0, i.y)), u.x),
+		mix(terrain_hash3(vec3(i.x, 0.0, i.y + 1.0)),
+			terrain_hash3(vec3(i.x + 1.0, 0.0, i.y + 1.0)), u.x), u.y);
+}
+
 float terrain_ground_noise(vec2 xz, float scale) {
-	return terrain_fbm(vec3(xz.x, 0.0, xz.y) * scale);
+	vec2 p = xz * scale;
+	float amp = 0.5;
+	float sum = 0.0;
+	for (int i = 0; i < 3; i++) {
+		sum += amp * terrain_value_noise_flat(p);
+		p *= 2.03;
+		amp *= 0.5;
+	}
+	return sum;
 }
 
 // The jittered-grid partition. `id` is the owning cell, `f1`/`f2` the two
@@ -89,9 +111,18 @@ void terrain_plates(
 	c3 = base;
 	id2 = base;
 	id3 = base;
-	for (int j = -2; j <= 2; j++) {
-		for (int i = -2; i <= 2; i++) {
-			vec2 cell = base + vec2(float(i), float(j));
+	// Nearest rows and columns first (0, 1, -1, 2, -2), so most of the outer
+	// ring is ruled out before it is hashed.
+	for (int j = 0; j < 5; j++) {
+		for (int i = 0; i < 5; i++) {
+			vec2 turn = vec2(float(i), float(j));
+			vec2 cell = base + ceil(turn * 0.5) * (2.0 * mod(turn, 2.0) - 1.0);
+			// A centre lies at least 0.15 inside its cell. One that cannot be
+			// nearer than the fourth found so far changes nothing below.
+			vec2 gap = max(max(cell + 0.15 - uv, uv - cell - 0.85), vec2(0.0));
+			if (dot(gap, gap) > f4 * f4) {
+				continue;
+			}
 			vec2 jitter = vec2(
 				terrain_hash3(vec3(cell, 0.0)),
 				terrain_hash3(vec3(cell, 7.0)));

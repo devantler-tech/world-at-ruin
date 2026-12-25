@@ -232,6 +232,71 @@ void fragment() {
 	float drift = ground_noise(world_pos.xz, drift_scale);
 	float grain = ground_noise(world_pos.xz, grain_scale);
 
+	// Ash banks where the ground lies flat and where drifts pile it; rock is
+	// scoured bare on the steeper faces. The drift term perturbs the threshold
+	// so the boundary wanders instead of following a clean contour line — but
+	// the boundary is now a CONTACT, not a ramp: wind leaves an edge.
+	float ash_edge = slope + (drift - 0.5) * 0.22 - rock_slope;
+	vec2 stone_thresholds = vec2(0.47, rock_slope);
+	if (plates_enabled && region_stone_enabled) {
+		stone_thresholds = regional_stone_thresholds(world_pos.xz);
+		ash_edge = slope + (drift - 0.5) * 0.22 - stone_thresholds.y;
+	}
+	// Clamped so a faceted normal (slope is per-face) cannot spike the width.
+	// The ceiling must never fall below the floor: ash_contact ranges to 0.3,
+	// and clamp() with minVal > maxVal is UNDEFINED in GLSL, not merely odd.
+	float aw = clamp(max(ash_contact, fwidth(ash_edge) * 1.2),
+		ash_contact, max(ash_contact, 0.25));
+	// The sharp CONTACT is part of the treatment, not a free improvement: it
+	// replaces the previous fixed-width ramp and so changes albedo and
+	// roughness for any fragment near the slope threshold. Left ungated it
+	// shipped a slice of the unfinished work to everyone, and no fixed-vantage
+	// frame comparison can prove no such fragment is on screen elsewhere. So
+	// the default path keeps the pre-#261 ramp exactly.
+	float rock_mix = plates_enabled
+		? smoothstep(-aw, aw, ash_edge)
+		: smoothstep(rock_slope - 0.12, rock_slope + 0.12,
+			slope + (drift - 0.5) * 0.22);
+
+	// How much bare rock shows through here. The ash sheet is what the wind
+	// left, so rock surfaces where the drift field says the ground was swept,
+	// and always on a face too steep to hold ash.
+	//
+	// This gate is the difference between broken ground and a dried lakebed.
+	// Without it the plates were drawn everywhere at equal strength, which put
+	// a continuous, uniform polygon net across the whole Reach — and because
+	// the substances were gated behind rock_mix (near zero on flat ground)
+	// the only thing that actually rendered was the crack. Cracked mud, not
+	// ash over rock. Slabs and their cracks now appear together, in patches,
+	// and the ash between them stays smooth — which is honest: wind-blown ash
+	// IS smooth, and the contrast against a decided slab is the whole point.
+	// The gate is itself a CONTACT, not a ramp. A smoothstep here blended every
+	// slab part-way back toward ash, which washed the named substances out to
+	// the point that the only thing left reading was the crack — the same
+	// failure one level up. An ash sheet has an edge; inside it there is ash,
+	// outside it there is rock.
+	// 0.52 put so little bare rock in frame that whole vantages (the shrine
+	// approach among them) showed none at all and read exactly as they did
+	// before the change; 0.47 puts a slab field in most views while keeping
+	// ash the dominant surface, which is what the fiction asks for.
+	float exposed_edge = drift - 0.47;
+	if (plates_enabled && region_stone_enabled) {
+		exposed_edge = drift - stone_thresholds.x;
+	}
+	// Same undefined-clamp guard as the ash contact above.
+	float ew = clamp(max(ash_contact, fwidth(exposed_edge) * 1.2),
+		ash_contact, max(ash_contact, 0.25));
+	float sheet = clamp(smoothstep(-ew, ew, exposed_edge) + rock_mix, 0.0, 1.0);
+
+	// Everything below that belongs to stone is skipped where neither the swept
+	// ash nor a steep face can show any: with both terms at zero every
+	// stone-derived value is multiplied by zero, so the picture is the same. The
+	// margin reaches past the pixel's neighbours, because the derivatives taken
+	// inside the branch need all four of them to take it.
+	bool stone_here = plates_enabled
+		&& (exposed_edge > -(ew + 2.0 * fwidth(exposed_edge))
+			|| ash_edge > -(aw + 2.0 * fwidth(ash_edge)));
+
 	// ---- The plates, and the cracks between them -------------------------
 	// Everything from here to the end of this block is skipped entirely when
 	// the treatment is off. Masking the results later still made every terrain
@@ -277,7 +342,7 @@ void fragment() {
 	vec2 plate_c1 = vec2(0.0);
 	vec2 plate_c2 = vec2(0.0);
 	vec2 plate_c3 = vec2(0.0);
-	if (plates_enabled) {
+	if (stone_here) {
 	plates(plate_uv, plate_id, f1, f2, plate_c1, plate_c2, plate_id2, f3,
 		plate_c3, plate_id3, f4);
 
@@ -379,61 +444,6 @@ void fragment() {
 	crack *= 1.0 - smoothstep(0.30, 0.85, plate_fw);
 	}
 
-	// Ash banks where the ground lies flat and where drifts pile it; rock is
-	// scoured bare on the steeper faces. The drift term perturbs the threshold
-	// so the boundary wanders instead of following a clean contour line — but
-	// the boundary is now a CONTACT, not a ramp: wind leaves an edge.
-	float ash_edge = slope + (drift - 0.5) * 0.22 - rock_slope;
-	vec2 stone_thresholds = vec2(0.47, rock_slope);
-	if (plates_enabled && region_stone_enabled) {
-		stone_thresholds = regional_stone_thresholds(world_pos.xz);
-		ash_edge = slope + (drift - 0.5) * 0.22 - stone_thresholds.y;
-	}
-	// Clamped so a faceted normal (slope is per-face) cannot spike the width.
-	// The ceiling must never fall below the floor: ash_contact ranges to 0.3,
-	// and clamp() with minVal > maxVal is UNDEFINED in GLSL, not merely odd.
-	float aw = clamp(max(ash_contact, fwidth(ash_edge) * 1.2),
-		ash_contact, max(ash_contact, 0.25));
-	// The sharp CONTACT is part of the treatment, not a free improvement: it
-	// replaces the previous fixed-width ramp and so changes albedo and
-	// roughness for any fragment near the slope threshold. Left ungated it
-	// shipped a slice of the unfinished work to everyone, and no fixed-vantage
-	// frame comparison can prove no such fragment is on screen elsewhere. So
-	// the default path keeps the pre-#261 ramp exactly.
-	float rock_mix = plates_enabled
-		? smoothstep(-aw, aw, ash_edge)
-		: smoothstep(rock_slope - 0.12, rock_slope + 0.12,
-			slope + (drift - 0.5) * 0.22);
-
-	// How much bare rock shows through here. The ash sheet is what the wind
-	// left, so rock surfaces where the drift field says the ground was swept,
-	// and always on a face too steep to hold ash.
-	//
-	// This gate is the difference between broken ground and a dried lakebed.
-	// Without it the plates were drawn everywhere at equal strength, which put
-	// a continuous, uniform polygon net across the whole Reach — and because
-	// the substances were gated behind rock_mix (near zero on flat ground)
-	// the only thing that actually rendered was the crack. Cracked mud, not
-	// ash over rock. Slabs and their cracks now appear together, in patches,
-	// and the ash between them stays smooth — which is honest: wind-blown ash
-	// IS smooth, and the contrast against a decided slab is the whole point.
-	// The gate is itself a CONTACT, not a ramp. A smoothstep here blended every
-	// slab part-way back toward ash, which washed the named substances out to
-	// the point that the only thing left reading was the crack — the same
-	// failure one level up. An ash sheet has an edge; inside it there is ash,
-	// outside it there is rock.
-	// 0.52 put so little bare rock in frame that whole vantages (the shrine
-	// approach among them) showed none at all and read exactly as they did
-	// before the change; 0.47 puts a slab field in most views while keeping
-	// ash the dominant surface, which is what the fiction asks for.
-	float exposed_edge = drift - 0.47;
-	if (plates_enabled && region_stone_enabled) {
-		exposed_edge = drift - stone_thresholds.x;
-	}
-	// Same undefined-clamp guard as the ash contact above.
-	float ew = clamp(max(ash_contact, fwidth(exposed_edge) * 1.2),
-		ash_contact, max(ash_contact, 0.25));
-	float sheet = clamp(smoothstep(-ew, ew, exposed_edge) + rock_mix, 0.0, 1.0);
 
 	// ---- Stones, not paving ----------------------------------------------
 	// A cellular partition that FILLS the ground is a tessellation, and a
@@ -445,7 +455,7 @@ void fragment() {
 	// them. So a cell is not automatically a slab. Each one independently
 	// either carries stone or does not, which turns the net into scattered
 	// slabs whose edges only appear where a stone meets open ground.
-	float is_slab = terrain_is_slab(plate_id);
+	float is_slab = stone_here ? terrain_is_slab(plate_id) : 0.0;
 	// The slab mask chooses stone-or-not from the SAME cell id as the substance,
 	// so it steps at exactly the same zero-width boundary and crawls the same
 	// way. It takes the same footprint average, or half the contrast at a
@@ -478,7 +488,7 @@ void fragment() {
 	// cell. As the fourth weight reaches zero this becomes the existing
 	// three-way formula exactly, so the hard performance gate below is applied
 	// only after both answers have converged.
-	if (plates_enabled && plate_window_gate > 0.0 && plate_window_w > 0.0) {
+	if (stone_here && plate_window_gate > 0.0 && plate_window_w > 0.0) {
 		vec2 window_base = floor(plate_uv);
 		float window_total = 0.0;
 		float window_slab = 0.0;
@@ -492,6 +502,9 @@ void fragment() {
 				vec2 centre = cell + 0.15 + 0.7 * jitter;
 				float d = length(plate_uv - centre);
 				float weight = terrain_plate_window_weight(d, f1, plate_fw);
+				if (weight <= 0.0) {
+					continue;
+				}
 				float cell_is_slab = terrain_is_slab(cell);
 				float cell_slab = mix(
 					0.40,
@@ -609,7 +622,7 @@ void fragment() {
 	// The whole per-cell composition sits on the opt-in path. Off, the ground
 	// resolves ash against rock exactly as it did before #261 and pays for none
 	// of the plate work — the coherent branch this file is built around.
-	if (plates_enabled) {
+	if (stone_here) {
 	// Scorch must land BEFORE the crack, which is why it is computed here and
 	// passed in rather than applied to the averaged surface. Scorch is affine
 	// with a non-zero constant, so it does NOT commute with the crack multiply:
@@ -669,6 +682,9 @@ void fragment() {
 				vec2 centre = cell + 0.15 + 0.7 * jitter;
 				float d = length(plate_uv - centre);
 				float weight = terrain_plate_window_weight(d, f1, plate_fw);
+				if (weight <= 0.0) {
+					continue;
+				}
 				vec4 cell_sub = mix(
 					window_mean, plate_substance(cell), plate_resolved);
 				float cell_slab = mix(
@@ -753,7 +769,7 @@ void fragment() {
 	// nudging the world normal directly is a good approximation and needs no
 	// tangents on the mesh (the terrain is built by SurfaceTool without them).
 	float e = 0.22;
-	float h0 = ground_noise(world_pos.xz, grain_scale);
+	float h0 = grain;
 	float hx = ground_noise(world_pos.xz + vec2(e, 0.0), grain_scale);
 	float hz = ground_noise(world_pos.xz + vec2(0.0, e), grain_scale);
 	// The cracks are grooves and need relief too, but re-sampling the plate
@@ -798,7 +814,7 @@ void fragment() {
 	// cave-terrain contact band: the two surfaces meet on screen and are meant to
 	// read as one continuous floor, so they cannot rake their seams differently
 	// (#464). The derivation, the guards and their measurements are there.
-	if (plates_enabled) {
+	if (stone_here) {
 		terrain_plate_seam_relief(
 			plate_uv, plate_c1, joint_centre,
 			crack_width, plate_scale,
