@@ -50,12 +50,13 @@ in seven earlier runs on a busier Mac they cost up to 0.70 ms.
 
 ### Larger pictures
 
-Five runs at each size on the same Mac, at a one-minute load of 10 to 18. `WAR_PLATE_BUDGET_SIZE` draws at the
+Five runs at each size on the same Mac, at a one-minute load of 10 to 18 (11 to 25 for 1600×900). `WAR_PLATE_BUDGET_SIZE` draws at the
 full size and scales the picture to the window. Its 1280×720 result matches the table above.
 
 | Size | Preview off | Preview on | Stone adds | Preview on, p95 | 16.67 ms budget |
 |---|---:|---:|---:|---:|---|
 | 1280×720 | 7.66 ms | 8.80 ms | 1.18 ms | 8.94 ms | met in 5 of 5 |
+| 1600×900, the game's own window | 10.19 ms | 12.02 ms | 1.78 ms | 12.20 ms | met in 5 of 5 |
 | 1920×1080 | 13.34 ms | 15.84 ms | 2.53 ms | 16.15 ms | met in 5 of 5, by 0.5 ms |
 | 2560×1440 | 21.33 ms | 25.25 ms | 3.95 ms | 25.52 ms | missed in 5 of 5 |
 
@@ -63,8 +64,8 @@ These are medians. At 2560×1440 the game misses the budget without the stone to
 
 **Estimate, not a measurement:** if a graphics card is half as fast, every time doubles. At
 1920×1080 that is about 27 ms without the stone and 32 ms with it, so it misses the budget either
-way. At 1280×720 it is about 15 ms without and 18 ms with it, so there the stone alone would push it
-over.
+way. At 1600×900 it is about 20 ms without and 24 ms with it, a miss either way too. At 1280×720 it is
+about 15 ms without and 18 ms with it, so there the stone alone would push it over.
 
 Not measured: slower computers, and Windows and Linux graphics.
 
