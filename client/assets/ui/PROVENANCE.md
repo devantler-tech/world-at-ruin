@@ -11,8 +11,10 @@
 
 `tools/provenance-guard.sh` checks these checksums. `start.png.import` is Godot's import setting for the
 picture and holds no art.
+Its checksum changed with the move from Godot 4.7.2 to 4.8 (#1623): the new importer writes three more
+settings into it, all at their default values. The picture did not change.
 
 ```text
 df3791c856df338809b97af54c55c84133a4c168515e0903c53c17e6f8753e5c  start.png
-b2e905832240d67c3adda6157ed110a8400e432f6b19878e6761b9b2d2ad7166  start.png.import
+220ed8eaa0941405e6a51e8d013b6dacbff540f79bfb0bdb9798a43a35dede79  start.png.import
 ```

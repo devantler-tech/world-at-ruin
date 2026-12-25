@@ -37,6 +37,30 @@ func _ready() -> void:
 		_fail("the live world and telegraph preview must build the same Reach atmosphere")
 		return
 
+	# Volumetrics follow the storage image. Bounced light needs it too, and more on Metal (#1623).
+	var rd := RenderingServer.get_rendering_device()
+	var on_metal := RenderingServer.get_current_rendering_driver_name() == "metal"
+	var feature_ok := rd != null and rd.has_feature(RenderingDevice.SUPPORTS_IMAGE_ATOMIC_32_BIT)
+	for supported: bool in [false, true]:
+		var environment := ReachAtmosphere.build(supported)
+		var bounced := ReachAtmosphere.bounced_light_fits(supported, on_metal, feature_ok)
+		if environment.sdfgi_enabled != bounced or environment.volumetric_fog_enabled != supported:
+			main.free()
+			preview.free()
+			_fail("the atmosphere must only use what this graphics card can draw (%s)" % supported)
+			return
+
+	# Each row: the format works, the driver is Metal, the feature is there, draw it.
+	for row: Array in [
+		[true, true, true, true], [true, true, false, false], [true, false, false, true],
+		[false, true, true, false], [false, false, false, false],
+	]:
+		if ReachAtmosphere.bounced_light_fits(row[0], row[1], row[2]) != row[3]:
+			main.free()
+			preview.free()
+			_fail("bounced light decided wrongly for format, metal, feature, draw = %s" % [row])
+			return
+
 	# The equality above proves today's values. This pins the ownership that
 	# prevents tomorrow's drift: both production consumers must delegate to the
 	# one builder rather than keep equal hand-copies.
