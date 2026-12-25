@@ -8,6 +8,8 @@ extends Node
 const JOIN_TOLERANCE := 0.001
 ## From here on the haze has taken nearly all of the ground's own colour, metres past the edge.
 const REACH := 300.0
+## The land has to reach that far in each of these directions, the four corners included.
+const DIRECTIONS := 16
 
 
 func _ready() -> void:
@@ -29,7 +31,10 @@ func _problem(world: WorldGen) -> String:
 	if land == null:
 		return "the world has no distant land"
 	var space := world.get_world_3d().direct_space_state
-	for at: Vector2 in [Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0), Vector2(0, -1), Vector2(1, 1)]:
+	for at: Vector2 in [
+		Vector2(1, 0), Vector2(1, 1), Vector2(0, 1), Vector2(-1, 1),
+		Vector2(-1, 0), Vector2(-1, -1), Vector2(0, -1), Vector2(1, -1),
+	]:
 		for metres: float in [0.5, 20.0, 200.0]:
 			var over := at * (WorldGen.SIZE / 2.0 + metres)
 			var down := PhysicsRayQueryParameters3D.create(Vector3(over.x, 200, over.y), Vector3(over.x, -200, over.y))
@@ -43,11 +48,13 @@ func _problem(world: WorldGen) -> String:
 	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 	var ground_light := _ground_light(world)
 	var joined := {}
-	var farthest := 0.0
+	var farthest := PackedFloat32Array()
+	farthest.resize(DIRECTIONS)
 	for i in points.size():
 		var p := points[i]
 		var out := maxf(absf(p.x), absf(p.z))
-		farthest = maxf(farthest, out)
+		var towards := posmod(roundi(atan2(p.z, p.x) * DIRECTIONS / TAU), DIRECTIONS)
+		farthest[towards] = maxf(farthest[towards], out)
 		if out < half - JOIN_TOLERANCE:
 			return "the distant land reaches into the playable ground at %s" % p
 		if normals[i].y <= 0.0:
@@ -60,8 +67,9 @@ func _problem(world: WorldGen) -> String:
 			joined[Vector2i(roundi(p.x * 1000.0), roundi(p.z * 1000.0))] = true
 	if joined.size() != WorldGen.QUADS * 4:
 		return "the edge has %d joined points instead of %d" % [joined.size(), WorldGen.QUADS * 4]
-	if farthest < half + REACH:
-		return "the distant land ends %.0f m past the edge" % (farthest - half)
+	for towards in DIRECTIONS:
+		if farthest[towards] < half + REACH:
+			return "the distant land ends %.0f m past the edge at %.1f degrees" % [farthest[towards] - half, 360.0 * towards / DIRECTIONS]
 	return ""
 
 
