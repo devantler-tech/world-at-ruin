@@ -97,18 +97,19 @@ func _ready() -> void:
 
 	# The raw layered controls remain opt-in. A plain boot must not expose this
 	# below-bar preview piece through the single-region default surface.
-	OS.set_environment(PREVIEW_ENV, "")
-	var default_player := Player.new()
-	add_child(default_player)
-	var default_creator := CharacterCreator.new()
-	add_child(default_creator)
-	default_creator.open(default_player, {"version": 1}, false)
-	if _picker_with(default_creator, PIECE) != null:
-		_fail("the default creator offered preview-only '%s'" % PIECE)
-		return
-	default_creator._close(false)
-	await get_tree().process_frame
-	default_player.free()
+	if WardrobeTestSupport.layers_are_switched_off():
+		OS.set_environment(PREVIEW_ENV, "")
+		var default_player := Player.new()
+		add_child(default_player)
+		var default_creator := CharacterCreator.new()
+		add_child(default_creator)
+		default_creator.open(default_player, {"version": 1}, false)
+		if _picker_with(default_creator, PIECE) != null:
+			_fail("the default creator offered preview-only '%s'" % PIECE)
+			return
+		default_creator._close(false)
+		await get_tree().process_frame
+		default_player.free()
 
 	# The explicit preview drives the real OptionButton and apply signal, then
 	# persists that emitted recipe through CharacterStore and reads it back.

@@ -58,13 +58,18 @@ func _check_picture(piece_name: String) -> String:
 func _check_menus() -> String:
 	var creator := CharacterCreator.new()
 	var host := VBoxContainer.new()
-	creator.call("_add_region_outfit_picker", host, "feet")
-	var picker := host.get_child(0).get_child(1) as OptionButton
-	if picker.get_item_icon(0) != null:
-		return "the choice that wears nothing has a picture"
-	for index in range(1, picker.item_count):
-		if picker.get_item_icon(index) == null:
-			return "%s has no picture in its menu" % CreatorNames.saved_name_at(picker, index)
+	var garments := 0
+	for layer: String in ["clothing", "armor"]:
+		creator.call("_add_layer_outfit_picker", host, "feet", layer)
+		var picker := host.get_child(-1).get_child(1) as OptionButton
+		if picker.get_item_icon(0) != null:
+			return "the choice that wears nothing has a picture"
+		for index in range(1, picker.item_count):
+			garments += 1
+			if picker.get_item_icon(index) == null:
+				return "%s has no picture in its menu" % CreatorNames.saved_name_at(picker, index)
+	if garments < 2:
+		return "one garment cannot show that pictures are taken one at a time"
 	# The portraits come first, then one garment picture for each frame.
 	var portrait := ArchetypePortrait.new()
 	portrait.setup("wanderer")
@@ -73,9 +78,9 @@ func _check_menus() -> String:
 	creator.call("_process", 0.0)
 	if not portrait.is_realized or _pictures_taken(creator) != 0:
 		return "a garment picture was taken before the portraits were done"
-	for frame in range(1, picker.item_count + 1):
+	for frame in range(1, garments + 2):
 		creator.call("_process", 0.0)
-		if _pictures_taken(creator) != mini(frame, picker.item_count - 1):
+		if _pictures_taken(creator) != mini(frame, garments):
 			return "frame %d left %d pictures taken" % [frame, _pictures_taken(creator)]
 	portrait.free()
 	host.free()
