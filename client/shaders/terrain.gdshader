@@ -63,7 +63,7 @@ uniform float detail_fade_end = 130.0;
 // notes it sits between the ground's ash and rock colours so the massif reads
 // as stone of the same landscape, and that only holds if the ground does too.
 uniform vec3 plate_basalt: source_color = vec3(0.22, 0.21, 0.22);
-uniform vec3 plate_ferric: source_color = vec3(0.42, 0.26, 0.18);
+uniform vec3 plate_ferric: source_color = vec3(0.35, 0.265, 0.215);
 uniform vec3 plate_pale: source_color = vec3(0.54, 0.51, 0.45);
 // Plates per metre. 0.85 puts a slab at about 1.2 m — a size a standing player
 // reads against their own height, and small enough that a mid-field view has
@@ -175,7 +175,7 @@ void plates(vec2 uv, out vec2 id, out float f1, out float f2,
 // One plate's substance, resolved from its cell id alone. rgb = colour,
 // a = roughness. step() rather than smoothstep(): a slab IS basalt or IS
 // ferric. Chained mixes mean each later threshold overrides the earlier one
-// exactly, so the four selection widths are 0.38 / 0.28 / 0.20 / 0.14.
+// exactly; `terrain_plate_mean` carries each stone's measured share.
 vec4 plate_substance(vec2 id) {
 	return terrain_plate_substance(
 		id, rock_color, rock_roughness, plate_basalt, plate_ferric, plate_pale);
@@ -347,11 +347,8 @@ void fragment() {
 	// be a product of two blends where the correct answer is a blend of two
 	// products: at a contact between a slab and a bare cell it would show a
 	// quarter of the bare cell's substance, which that cell never draws.
-	vec3 mean_col = rock_color * 0.38 + plate_basalt * 0.28
-		+ plate_ferric * 0.20 + plate_pale * 0.14;
-	float mean_rough = rock_roughness * 0.38 + 0.88 * 0.28
-		+ 0.72 * 0.20 + 0.94 * 0.14;
-	vec4 mean4 = vec4(mean_col, mean_rough);
+	vec4 mean4 = terrain_plate_mean(rock_color, rock_roughness,
+		plate_basalt, plate_ferric, plate_pale);
 	sub = mix(mean4, plate_substance(plate_id), plate_resolved);
 	sub_nb = mix(mean4, plate_substance(plate_id2), plate_resolved);
 	sub_nb3 = mix(mean4, plate_substance(plate_id3), plate_resolved);
@@ -581,6 +578,7 @@ void fragment() {
 	float region_rough = COLOR.a - 0.5;
 	vec3 surface;
 	float stone_rough;
+	float stone_cover = 0.0;
 	// Stone is rock_color unless this cell is a slab, in which case it is the
 	// slab's own substance. Then ash over the top of whichever it is.
 	// rock + K*(sub_pre - slab*rock) rather than mix(rock, sub, K*slab): the
@@ -653,11 +651,8 @@ void fragment() {
 		float window_rough = 0.0;
 		float window_crack = 0.0;
 		float window_total = 0.0;
-		vec3 window_mean_col = rock_color * 0.38 + plate_basalt * 0.28
-			+ plate_ferric * 0.20 + plate_pale * 0.14;
-		float window_mean_rough = rock_roughness * 0.38 + 0.88 * 0.28
-			+ 0.72 * 0.20 + 0.94 * 0.14;
-		vec4 window_mean = vec4(window_mean_col, window_mean_rough);
+		vec4 window_mean = terrain_plate_mean(rock_color, rock_roughness,
+			plate_basalt, plate_ferric, plate_pale);
 		for (int j = -2; j <= 2; j++) {
 			for (int i = -2; i <= 2; i++) {
 				vec2 cell = window_base + vec2(float(i), float(j));
@@ -700,6 +695,9 @@ void fragment() {
 			window_crack * inverse_window_total,
 			plate_window_w);
 	}
+	stone_cover = terrain_weather_stone(
+		world_pos.xz, f2 - f1, rock_exposure, rock_mix, detail,
+		ash_color, ash_roughness, surface, stone_rough);
 	} else {
 	surface = mix(mix(ash_color, rock_color, rock_mix), scorch_color,
 		smoothstep(0.62, 0.95, drift) * 0.35 * (1.0 - rock_mix));
@@ -803,6 +801,8 @@ void fragment() {
 			plate_window_gate, plate_window_w, plate_window_slab_share,
 			sheet, plate_resolved, plate_edge_w,
 			grad, seam_slope_var);
+		grad *= 1.0 - stone_cover;
+		seam_slope_var *= (1.0 - stone_cover) * (1.0 - stone_cover);
 	}
 	// A crack is a groove, so height is -crack and the normal tilts INTO it.
 	// The grain bump below is NOT plate work and runs on both paths; only the

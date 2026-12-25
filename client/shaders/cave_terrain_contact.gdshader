@@ -26,7 +26,7 @@ uniform float detail_fade_start = 45.0;
 uniform float detail_fade_end = 130.0;
 
 uniform vec3 plate_basalt: source_color = vec3(0.22, 0.21, 0.22);
-uniform vec3 plate_ferric: source_color = vec3(0.42, 0.26, 0.18);
+uniform vec3 plate_ferric: source_color = vec3(0.35, 0.265, 0.215);
 uniform vec3 plate_pale: source_color = vec3(0.54, 0.51, 0.45);
 uniform bool plates_enabled = false;
 #include "res://shaders/ground_stone_regions.gdshaderinc"
@@ -162,13 +162,11 @@ void fragment() {
 		sub_nb3 = terrain_plate_substance(
 			plate_id3, rock_color, rock_roughness,
 			plate_basalt, plate_ferric, plate_pale);
-		vec3 mean_col = rock_color * 0.38 + plate_basalt * 0.28
-			+ plate_ferric * 0.20 + plate_pale * 0.14;
-		float mean_rough = rock_roughness * 0.38 + 0.88 * 0.28
-			+ 0.72 * 0.20 + 0.94 * 0.14;
-		sub = mix(vec4(mean_col, mean_rough), sub, plate_resolved);
-		sub_nb = mix(vec4(mean_col, mean_rough), sub_nb, plate_resolved);
-		sub_nb3 = mix(vec4(mean_col, mean_rough), sub_nb3, plate_resolved);
+		vec4 mean4 = terrain_plate_mean(rock_color, rock_roughness,
+			plate_basalt, plate_ferric, plate_pale);
+		sub = mix(mean4, sub, plate_resolved);
+		sub_nb = mix(mean4, sub_nb, plate_resolved);
+		sub_nb3 = mix(mean4, sub_nb3, plate_resolved);
 		is_slab2 = step(0.60, terrain_hash3(vec3(plate_id2 * 2.3, 19.0)));
 		is_slab3 = step(0.60, terrain_hash3(vec3(plate_id3 * 2.3, 19.0)));
 		float cw = max(crack_width, crack_fw * 1.2);
@@ -283,6 +281,7 @@ void fragment() {
 	float region_rough = UV2.y - ash_roughness;
 	vec3 surface;
 	float stone_rough;
+	float stone_cover = 0.0;
 	// Same opt-in branch and same per-cell ordering as terrain.gdshader: scorch
 	// is affine with a non-zero constant, so the crack must follow it rather
 	// than precede it, and the roughness offsets and clamp keep their original
@@ -326,11 +325,8 @@ void fragment() {
 		float window_rough = 0.0;
 		float window_crack = 0.0;
 		float window_total = 0.0;
-		vec3 window_mean_col = rock_color * 0.38 + plate_basalt * 0.28
-			+ plate_ferric * 0.20 + plate_pale * 0.14;
-		float window_mean_rough = rock_roughness * 0.38 + 0.88 * 0.28
-			+ 0.72 * 0.20 + 0.94 * 0.14;
-		vec4 window_mean = vec4(window_mean_col, window_mean_rough);
+		vec4 window_mean = terrain_plate_mean(rock_color, rock_roughness,
+			plate_basalt, plate_ferric, plate_pale);
 		for (int j = -2; j <= 2; j++) {
 			for (int i = -2; i <= 2; i++) {
 				vec2 cell = window_base + vec2(float(i), float(j));
@@ -377,6 +373,9 @@ void fragment() {
 			window_crack * inverse_window_total,
 			plate_window_w);
 	}
+	stone_cover = terrain_weather_stone(
+		terrain_world_pos.xz, f2 - f1, rock_exposure, rock_mix, detail,
+		ash_color, ash_roughness, surface, stone_rough);
 	} else {
 	surface = mix(mix(ash_color, rock_color, rock_mix), scorch_color, scorch_k);
 	stone_rough = clamp(mix(ash_roughness, rock_roughness, rock_mix)
@@ -415,6 +414,8 @@ void fragment() {
 			plate_window_gate, plate_window_w, plate_window_slab_share,
 			sheet, plate_resolved, plate_edge_w,
 			grad, seam_slope_var);
+		grad *= 1.0 - stone_cover;
+		seam_slope_var *= (1.0 - stone_cover) * (1.0 - stone_cover);
 	}
 	vec3 bump = vec3(
 		(h0 - hx) * bump_strength + grad.x * crack_relief,

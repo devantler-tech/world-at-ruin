@@ -78,8 +78,8 @@ func _test_shader_interior_fixture(field: RefCounted) -> void:
 	if a.get(&"id") != Vector2i(-12, -18):
 		_fail("shader interior fixture belongs to %s, expected (-12, -18)"
 			% [a.get(&"id")])
-	if a.get(&"substance") != &"basalt":
-		_fail("shader interior fixture resolved substance %s, expected basalt"
+	if a.get(&"substance") != &"pale":
+		_fail("shader interior fixture resolved substance %s, expected pale"
 			% [a.get(&"substance")])
 	if a.get(&"exposed") != false:
 		_fail("shader interior fixture is exposed, expected buried")
@@ -103,8 +103,8 @@ func _test_shader_boundary_fixture(field: RefCounted) -> void:
 	if right.get(&"id") != Vector2i(1, 0):
 		_fail("shader boundary fixture's right side belongs to %s, expected (1, 0)"
 			% [right.get(&"id")])
-	if left.get(&"substance") != &"rock" or right.get(&"substance") != &"ferric":
-		_fail("shader boundary substances are %s/%s, expected rock/ferric"
+	if left.get(&"substance") != &"rock" or right.get(&"substance") != &"rock":
+		_fail("shader boundary substances are %s/%s, expected rock/rock"
 			% [left.get(&"substance"), right.get(&"substance")])
 
 
@@ -114,8 +114,8 @@ func _test_shader_triple_fixture(field: RefCounted) -> void:
 	var context := {&"rock_mix": 0.0}
 	var fixtures := [
 		[Vector2(11.814926, 14.060237), Vector2i(9, 12), &"basalt"],
-		[Vector2(11.838456, 14.060237), Vector2i(10, 11), &"basalt"],
-		[Vector2(11.826691, 14.048471), Vector2i(9, 11), &"pale"],
+		[Vector2(11.838456, 14.060237), Vector2i(10, 11), &"rock"],
+		[Vector2(11.826691, 14.048471), Vector2i(9, 11), &"basalt"],
 		[Vector2(11.826691, 14.072001), Vector2i(9, 12), &"basalt"],
 	]
 	var owners: Dictionary = {}
@@ -141,8 +141,8 @@ func _test_exposure_fixture(field: RefCounted) -> void:
 	if result.get(&"id") != Vector2i(-84, -86):
 		_fail("exposed fixture belongs to %s, expected (-84, -86)"
 			% [result.get(&"id")])
-	if result.get(&"substance") != &"basalt":
-		_fail("exposed fixture resolved %s, expected basalt"
+	if result.get(&"substance") != &"rock":
+		_fail("exposed fixture resolved %s, expected rock"
 			% [result.get(&"substance")])
 	if result.get(&"exposed") != true:
 		_fail("shader exposure fixture is buried, expected exposed")
@@ -405,7 +405,11 @@ func _test_shader_source_contract(constants: Dictionary) -> void:
 		"floatd=length(uv-centre);",
 		"if(d<f1){",
 		"f1=d;c1=centre;id=cell;",
-		"floatpick=terrain_hash3(vec3(id*1.7,3.0));",
+		"vec2p=id*%s;" % constants.get(&"BED_SCALE"),
+		"returnmix(mix(terrain_hash3(vec3(i,23.0)),terrain_hash3(vec3(i+vec2(1.0,0.0),23.0)),u.x),mix(terrain_hash3(vec3(i+vec2(0.0,1.0),23.0)),terrain_hash3(vec3(i+vec2(1.0,1.0),23.0)),u.x),u.y);",
+		"floatbed=terrain_stone_bed(id);",
+		"floatown=terrain_hash3(vec3(id*1.7,3.0));",
+		"floatpick=clamp(bed+(own-0.5)*%s,0.0,1.0);" % constants.get(&"BED_JITTER"),
 		"c=mix(c,basalt,step(0.38,pick));",
 		"c=mix(c,ferric,step(0.66,pick));",
 		"c=mix(c,pale,step(0.86,pick));",

@@ -23,6 +23,10 @@ const ROCK_SLOPE := 0.34
 ## `(drift - 0.5) * 0.22`, named so the parity test can build its pinned shader
 ## text from the same number the mirror computes with.
 const DRIFT_TILT := 0.22
+## Stone kinds follow a broad field of this frequency, in cells, plus this much
+## of each slab's own hash, so neighbours are mostly the same stone.
+const BED_SCALE := 0.13
+const BED_JITTER := 0.16
 ## The shader literal rounded to the binary32 value its scalar path receives.
 const HASH_SCALE_F32 := 43758.546875
 ## A fragment searches 3×3 cells around itself. Relative to one possible owner,
@@ -243,7 +247,8 @@ func _centre(id: Vector2i) -> Vector2:
 
 func _substance(id: Vector2i) -> StringName:
 	var cell := Vector2(id) * 1.7
-	var pick := _hash3(Vector3(cell.x, cell.y, 3.0))
+	var own := _hash3(Vector3(cell.x, cell.y, 3.0))
+	var pick := clampf(_f32(_stone_bed(id) + _f32((own - 0.5) * BED_JITTER)), 0.0, 1.0)
 	if pick < 0.38:
 		return &"rock"
 	if pick < 0.66:
@@ -251,6 +256,19 @@ func _substance(id: Vector2i) -> StringName:
 	if pick < 0.86:
 		return &"ferric"
 	return &"pale"
+
+
+## The broad field stone kinds follow — the shader's `terrain_stone_bed`.
+func _stone_bed(id: Vector2i) -> float:
+	var p := Vector2(id) * BED_SCALE
+	var cell := p.floor()
+	var fraction := p - cell
+	var blend := fraction * fraction * (Vector2.ONE * 3.0 - fraction * 2.0)
+	return _lerp_f32(
+		_lerp_f32(_hash3(Vector3(cell.x, cell.y, 23.0)),
+			_hash3(Vector3(cell.x + 1.0, cell.y, 23.0)), blend.x),
+		_lerp_f32(_hash3(Vector3(cell.x, cell.y + 1.0, 23.0)),
+			_hash3(Vector3(cell.x + 1.0, cell.y + 1.0, 23.0)), blend.x), blend.y)
 
 
 func _ground_noise(world_xz: Vector2, scale: float) -> float:

@@ -690,6 +690,51 @@ void terrain_plate_seam_relief(
 	seam_slope_var *= plate_resolved * plate_resolved;
 }
 
+// Weathers bare slabs: stains across the stone, and ash that gathers in the
+// joints and drifts over the tops. Everything here follows world position, never
+// a slab's identity, so it crosses slab edges and breaks up their outlines. It
+// fades to its own average with distance. Returns how much ash covers the stone,
+// so the caller can bury the seam relief under it too.
+float terrain_weather_stone(
+		vec2 xz, float separation, float exposure, float slope_bare, float detail,
+		vec3 ash, float ash_rough, inout vec3 surface, inout float rough) {
+	float mottle = terrain_ground_noise(xz + vec2(31.0, 17.0), 1.9);
+	surface *= mix(1.0, 0.70 + 0.68 * mix(0.4375, mottle, detail), exposure);
+	float drifted = terrain_ground_noise(xz, 0.62);
+	// Joints fill unevenly: an even band of ash round every slab drew a net.
+	float joint = (1.0 - smoothstep(0.0, 0.16, separation))
+		* smoothstep(0.38, 0.62, mottle);
+	// 0.46 is this cover's measured average, so the far field keeps its colour.
+	float cover = mix(0.46, smoothstep(0.36, 0.60, drifted + 0.18 * joint), detail);
+	cover *= 0.9 * exposure * (1.0 - slope_bare);
+	surface = mix(surface, ash, cover);
+	rough = mix(rough, ash_rough, cover);
+	return cover;
+}
+
+// The broad field stone kinds follow: about eight slabs per step, four hashes,
+// because a crowded junction asks for it once per cell in the search window.
+float terrain_stone_bed(vec2 id) {
+	vec2 p = id * 0.13;
+	vec2 i = floor(p);
+	vec2 f = p - i;
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	return mix(
+		mix(terrain_hash3(vec3(i, 23.0)),
+			terrain_hash3(vec3(i + vec2(1.0, 0.0), 23.0)), u.x),
+		mix(terrain_hash3(vec3(i + vec2(0.0, 1.0), 23.0)),
+			terrain_hash3(vec3(i + vec2(1.0, 1.0), 23.0)), u.x), u.y);
+}
+
+// What the slabs average to once one pixel holds a whole slab. The weights are
+// the measured share of each stone over the world's cells.
+vec4 terrain_plate_mean(
+		vec3 rock, float rock_rough, vec3 basalt, vec3 ferric, vec3 pale) {
+	return vec4(
+		rock * 0.33 + basalt * 0.44 + ferric * 0.19 + pale * 0.04,
+		rock_rough * 0.33 + 0.88 * 0.44 + 0.72 * 0.19 + 0.94 * 0.04);
+}
+
 vec4 terrain_plate_substance(
 		vec2 id,
 		vec3 rock,
@@ -697,11 +742,19 @@ vec4 terrain_plate_substance(
 		vec3 basalt,
 		vec3 ferric,
 		vec3 pale) {
-	float pick = terrain_hash3(vec3(id * 1.7, 3.0));
+	// Rock lies in beds: the kind follows a broad field, so neighbouring slabs
+	// are mostly the same stone and only a bed's edge mixes two. Drawing each
+	// slab on its own put grey, red and pale side by side, which read as a
+	// mosaic floor.
+	float bed = terrain_stone_bed(id);
+	float own = terrain_hash3(vec3(id * 1.7, 3.0));
+	float pick = clamp(bed + (own - 0.5) * 0.16, 0.0, 1.0);
 	vec3 c = rock;
 	c = mix(c, basalt, step(0.38, pick));
 	c = mix(c, ferric, step(0.66, pick));
 	c = mix(c, pale, step(0.86, pick));
+	// Slabs of one bed still differ a little, as broken stone does.
+	c *= 0.88 + 0.24 * terrain_hash3(vec3(id * 3.1, 11.0));
 	float r = rock_rough;
 	r = mix(r, 0.88, step(0.38, pick));
 	r = mix(r, 0.72, step(0.66, pick));
