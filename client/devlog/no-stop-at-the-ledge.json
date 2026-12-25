@@ -1,9 +1,9 @@
 {
   "version": "next",
   "date": "2026-12-25",
-  "title": "The ledge in the starter cave no longer stops you",
+  "title": "The ledge in the starter cave stops far fewer steps",
   "notes": [
     "You can now walk over the low ledge near where you wake even when you don't head straight down the middle of the tunnel. A few degrees to the side used to be enough to get stuck.",
-    "Steep rock at the very sides of the tunnel still stops you, and the way there is still dark."
+    "If you walk about 15 degrees or more to the side, steep rock can still stop you. The way there is still dark."
   ]
 }

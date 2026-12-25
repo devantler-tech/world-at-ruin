@@ -4,8 +4,10 @@ extends DelayedBootScenario
 ## side the same ledge still stopped players.
 ##
 ## Several real bodies leave the waking spot together, each a little to the side or
-## in a slightly different direction, holding forward and never jumping. Further to
-## the side the tunnel's rock wall stands in the way, and stopping there is right.
+## in a slightly different direction, holding forward and never jumping. A body has
+## passed when it stands on the floor beyond the ledge: one that falls under the world
+## moves forward too. Not covered: from the middle, 15 degrees and more towards the
+## negative side still stops at a face of 67 degrees.
 ##
 ## Run: godot --headless --path client res://tests/cave_ledge_test.tscn
 
@@ -13,12 +15,15 @@ const START_TICK := 40
 const TICKS := 240
 ## How far the tunnel has to be walked to be past the ledge, metres. It lies about 7 m in.
 const PAST := 9.0
+## How far below the waking point the cave floor lies at most, metres.
+const FLOOR_BELOW := 1.5
 const TURNS: Array[float] = [-12.5, -10.0, -5.0, 0.0, 5.0, 10.0, 15.0]
-const SIDES: Array[float] = [0.0, 0.5]
+const SIDES: Array[float] = [-0.5, 0.0, 0.5]
 
 var _walkers: Dictionary[String, Player] = {}
 var _from := Vector3.ZERO
 var _ahead := Vector3.ZERO
+var _fell: PackedStringArray = []
 
 
 func _ready() -> void:
@@ -32,12 +37,17 @@ func _physics_process(_delta: float) -> void:
 		_set_out()
 		return
 	for walk: String in _walkers.keys():
-		if (_walkers[walk].global_position - _from).dot(_ahead) > PAST:
-			_walkers[walk].queue_free()
+		var walker := _walkers[walk]
+		if walker.is_on_floor() and walker.global_position.y > _from.y - FLOOR_BELOW \
+				and (walker.global_position - _from).dot(_ahead) > PAST:
+			walker.queue_free()
 			_walkers.erase(walk)
-	if not _walkers.is_empty() and _ticks < START_TICK + TICKS:
+	if _fell.is_empty() and not _walkers.is_empty() and _ticks < START_TICK + TICKS:
 		return
 	Input.action_release("move_forward")
+	if not _fell.is_empty():
+		_fail("fell out of the world: " + "; ".join(_fell))
+		return
 	if _walkers.is_empty():
 		_finish("%d walks passed the ledge" % (TURNS.size() * SIDES.size()))
 		return
@@ -54,6 +64,8 @@ func _set_out() -> void:
 		_fail("the game has no world or no wanderer to walk past the ledge")
 		return
 	wanderer.control_enabled = false
+	# He stands where the walkers start, and would push them off their line.
+	wanderer.collision_layer = 0
 	_from = world.cave_spawn_point()
 	var bend: Vector3 = world.cave_to_world() * (CaveSystemGen.layout(WorldGen.CAVE_SEED)["path"][2] as Vector3)
 	_ahead = ((bend - _from) * Vector3(1, 0, 1)).normalized()
@@ -68,5 +80,7 @@ func _set_out() -> void:
 			_main.add_child(walker)
 			walker.face_toward(walker.position + _ahead.rotated(Vector3.UP, deg_to_rad(turn)) * 20.0)
 			walker.control_enabled = true
-			_walkers["%.1f m aside, %.1f degrees" % [side, turn]] = walker
+			var walk := "%.1f m aside, %.1f degrees" % [side, turn]
+			walker.respawned.connect(func() -> void: _fell.append(walk))
+			_walkers[walk] = walker
 	Input.action_press("move_forward")
