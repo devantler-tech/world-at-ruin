@@ -78,10 +78,10 @@ func _prepare_crossing_world() -> void:
 
 
 ## The sampled lips: a top, one of its edges, and the outward direction.
-func _cases() -> Array[Dictionary]:
+func _cases(every := SAMPLE_EVERY, most := MAX_CASES) -> Array[Dictionary]:
 	var cases: Array[Dictionary] = []
 	var tops := _world.ground_plate_tops()
-	for index in range(0, tops.size(), SAMPLE_EVERY):
+	for index in range(0, tops.size(), every):
 		var top := tops[index]
 		var thickness := float(top[&"thickness"])
 		if thickness < MIN_THICKNESS:
@@ -108,7 +108,7 @@ func _cases() -> Array[Dictionary]:
 				&"along": edge[&"along"],
 			})
 			break
-		if cases.size() >= MAX_CASES:
+		if cases.size() >= most:
 			break
 	return cases
 

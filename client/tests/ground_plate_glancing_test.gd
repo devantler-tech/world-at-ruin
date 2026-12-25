@@ -1,13 +1,22 @@
 extends "res://tools/plate_crossing_sweep.gd"
 ## Regressions from the shipped sweep: actual uphill crossings, not arrival
-## tolerance beside an edge. The literal midpoints name previously stalled lips.
+## tolerance beside an edge.
+
+## Lips at the top of steep slopes, with the approach that used to stop a player:
+## one stride left the body on the lip's edge, whose rounded contact read as too
+## steep to stand on (#548).
+const STEEP := [
+	[Vector2(89.28792, -92.3275), 45.0], [Vector2(63.31719, -84.08609), 90.0],
+	[Vector2(-92.59369, -62.25723), 90.0], [Vector2(17.23977, -52.70345), 90.0],
+	[Vector2(75.2477, -37.03333), 90.0],
+]
 
 
 func _ready() -> void:
 	await _prepare_crossing_world()
 	var cases := _cases()
 	var crossed := 0
-	for target in [Vector2(49.42534, -61.85706), Vector2(-56.53537, -60.68848), Vector2(-42.94091, -50.56017)]:
+	for target in [Vector2(-82.45296, -60.06143), Vector2(78.21063, -84.57283), Vector2(56.73273, -35.09241)]:
 		var found := false
 		for c in cases:
 			if (c[&"mid"] as Vector2).distance_to(target) > 0.001:
@@ -30,6 +39,19 @@ func _ready() -> void:
 		print("TEST FAIL: fewer than twelve regression paths were exercised: ", crossed)
 		get_tree().quit(1)
 		return
+	var every_lip := _cases(1, 500)
+	for steep: Array in STEEP:
+		var at := every_lip.filter(func(c: Dictionary) -> bool:
+			return (c[&"mid"] as Vector2).distance_to(steep[0]) < 0.001)
+		var path := _path(at[0], steep[1]) if at.size() == 1 else []
+		if path.is_empty():
+			print("TEST FAIL: steep lip disappeared from the shipped census: ", steep[0])
+			get_tree().quit(1)
+			return
+		if not await _cross_lip(at[0], path, steep[1], false):
+			get_tree().quit(1)
+			return
+		crossed += 1
 	print("TEST PASS: %d shipped uphill lip paths crossed head-on and glancing at walk and sprint, with real raised-side support" % crossed)
 	get_tree().quit(0)
 
