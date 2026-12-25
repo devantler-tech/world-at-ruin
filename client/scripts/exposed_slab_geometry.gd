@@ -190,8 +190,8 @@ func build(field: ExposedSlabField, world_seed: int, world_size: float, quads: i
 	stats[&"triangles"] = triangles
 	if triangles == 0:
 		return {&"mesh": null, &"stats": stats, &"tops": []}
-	# Index before committing: every top fan shares one normal and one colour per
-	# position and both triangles of a side quad share their corners, so the
+	# Index before committing: every top fan shares one light direction and one
+	# colour per position and both triangles of a side quad share their corners, so the
 	# vertex buffer the GPU walks on every pass shrinks to the distinct tuples.
 	st.index()
 	var mesh := st.commit()

@@ -8,14 +8,16 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-# A verdict needs the software device, one PASS and nothing that failed.
+# A verdict needs the software device on the driver asked for, one PASS and nothing
+# that failed. Godot can fall back from Vulkan to OpenGL, which must not count twice.
 judge() {
-  local log=$1
+  local log=$1 driver=$2
   ! grep -qE 'TEST FAIL|SHADER ERROR|SCRIPT ERROR' "$log" &&
-    [[ $(grep -cE '^TEST PASS: slab layout .*\(llvmpipe' "$log") == 1 ]]
+    [[ $(grep -cE '^TEST PASS: slab layout ' "$log") == 1 ]] &&
+    grep -qE "^TEST PASS: slab layout .*\\(llvmpipe.*, $driver\\)\$" "$log"
 }
 if [[ ${1:-} == judge ]]; then
-  judge "$2"
+  judge "$2" "$3"
   exit
 fi
 
@@ -37,7 +39,7 @@ for renderer in 'forward_plus vulkan' 'gl_compatibility opengl3'; do
     godot --rendering-method "$method" --rendering-driver "$driver" --audio-driver Dummy \
     --path client res://tools/slab_layout_probe.tscn >"$log" 2>&1 || true
   grep -E 'TEST |ERROR|^Vulkan|^OpenGL' "$log" || true
-  judge "$log" || {
+  judge "$log" "$driver" || {
     echo "::error::slab layout differs or was not proven on $method ($driver)" >&2
     tail -n 40 "$log"
     exit 1

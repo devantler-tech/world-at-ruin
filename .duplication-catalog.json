@@ -533,17 +533,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "9493d92e9aee2f95f86e97863c1b5e2a882ab52c5b0d5fa10797a0f9eda2b8cc",
-      "format": "gdscript",
-      "files": [
-        "client/tests/exposed_slab_geometry_test.gd",
-        "client/tests/exposed_slab_geometry_test.gd"
-      ],
-      "fragmentSHA256": "91010b27e88d47f8aad921dbf9d03040c759cf2dae0e0de869965d45412bf08e",
-      "occurrences": 1,
-      "cleanupIssue": 276
-    },
-    {
       "identitySHA256": "9b75c1cf7891bb8b5f852238a2e39d91f1db13f0578d609e74dc91484d07ba8f",
       "format": "gdscript",
       "files": [

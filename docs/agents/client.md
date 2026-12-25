@@ -528,7 +528,7 @@
   RGB8 quantum; it does not certify full exposure parity or GPU frame time.
   Inspect the [regional frames, controls and remaining art gap](../../docs/evidence/issue-550-regional-stone/README.md).
   The experiment remains default-off; #1287 owns its decision and flag retirement
-  by 2026-11-07. Contact shadows still need work.
+  by 2026-11-07. Contact shadows and the slabs' flat tops and straight, clean edges still need work.
   The overlay keeps out
   of `cave_protects`. `WorldGen.set_ground_plates_enabled()` flips the terrain uniform, the cave's terrain-contact
   uniform and the overlay together in a running world so a measurement tool can compare both

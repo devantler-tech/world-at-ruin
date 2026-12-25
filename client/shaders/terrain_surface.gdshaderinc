@@ -825,6 +825,8 @@ float terrain_is_slab(vec2 id) {
 // that block's centre. Cells of one block have no joint between them. Skipping
 // a joined neighbour in distance order keeps the answer continuous where two
 // neighbours swap places, so a joint never switches on or off across a line.
+// The search does not say which block the fourth cell is in, so the middle of a
+// four-cell block can show a speck of joint: 0.004% of the ground.
 float terrain_block_separation(
 		vec2 id, vec2 id2, vec2 id3, float f1, float f2, float f3, float f4,
 		vec2 c2, vec2 c3, out vec2 other) {
@@ -842,8 +844,8 @@ float terrain_block_separation(
 vec4 terrain_plate_mean(
 		vec3 rock, float rock_rough, vec3 basalt, vec3 ferric, vec3 pale) {
 	return vec4(
-		rock * 0.33 + basalt * 0.44 + ferric * 0.19 + pale * 0.04,
-		rock_rough * 0.33 + 0.88 * 0.44 + 0.72 * 0.19 + 0.94 * 0.04);
+		rock * 0.29 + basalt * 0.43 + ferric * 0.22 + pale * 0.06,
+		rock_rough * 0.29 + 0.88 * 0.43 + 0.72 * 0.22 + 0.94 * 0.06);
 }
 
 vec4 terrain_plate_substance(

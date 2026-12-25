@@ -128,7 +128,7 @@ void fragment() {
 		&& (exposed_edge > -(ew + 2.0 * fwidth(exposed_edge))
 			|| ash_edge > -(aw + 2.0 * fwidth(ash_edge)));
 
-	// Same coherent uniform-gated plate path as terrain.gdshader. Default-off
+	// Same plate path as terrain.gdshader, behind the same per-pixel gate. Default-off
 	// pays no partition search; opt-in resolves the identical cells, substances,
 	// contacts and crack relief at the same world XZ.
 	vec2 plate_uv = terrain_world_pos.xz * plate_scale;

@@ -54,8 +54,40 @@ func _ready() -> void:
 			get_tree().quit(1)
 			return
 		crossed += 1
+	if not await _refuses_a_steep_top():
+		get_tree().quit(1)
+		return
 	print("TEST PASS: %d shipped uphill lip paths crossed head-on and glancing at walk and sprint, with real raised-side support" % crossed)
 	get_tree().quit(0)
+
+
+## The look past a lip's edge must accept level stone and refuse a top too steep to
+## stand on; both are asked at the same edge, far above the world.
+func _refuses_a_steep_top() -> bool:
+	var player := Player.new()
+	add_child(player)
+	player.enable_step(_world.ground_plates_step_height())
+	var edge := Vector3(0.0, 500.0, 0.0)
+	var limit := rad_to_deg(player.floor_max_angle)
+	for tilt: float in [0.0, limit - 5.0, limit + 5.0]:
+		var body := StaticBody3D.new()
+		var collider := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(2.0, 0.2, 2.0)
+		collider.shape = box
+		body.add_child(collider)
+		body.rotation.z = deg_to_rad(tilt)
+		body.position = edge - body.basis.y * 0.1
+		add_child(body)
+		for _i in 2:
+			await get_tree().physics_frame
+		var accepted := player._walkable_past_edge(edge, Vector2.RIGHT)
+		body.free()
+		if accepted != (tilt < limit):
+			print("TEST FAIL: a lip's top tilted %.0f degrees was %s" % [tilt, "accepted" if accepted else "refused"])
+			return false
+	player.free()
+	return true
 
 
 func _cross_lip(c: Dictionary, path: Array[Vector2], angle: float, sprint: bool) -> bool:

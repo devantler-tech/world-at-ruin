@@ -214,6 +214,9 @@ void plate_cell_surface(
 		1.0, crack_out * 0.5);
 }
 
+// Metres inside its slab at which an upright side reads its stone.
+const float SLAB_SIDE_INSET = 0.01;
+
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
@@ -221,6 +224,10 @@ void vertex() {
 	// hard dark line round every slab; lit as the worn shoulder of a stone it
 	// takes light from above and holds some ash.
 	if (plates_enabled && world_normal.y < 0.1) {
+		// It also stands exactly on the line between two stones, where rounding
+		// picked one or the other per pixel and the edge glittered. Read its stone
+		// just inside its own slab.
+		world_pos.xz -= world_normal.xz * SLAB_SIDE_INSET;
 		world_normal = normalize(world_normal + vec3(0.0, 1.1, 0.0));
 	}
 }
@@ -310,10 +317,8 @@ void fragment() {
 	// the treatment is off. Masking the results later still made every terrain
 	// fragment pay for the partition search, its hashes and its derivatives,
 	// and terrain fills most of the frame — so a player who never opted in was
-	// buying the experiment's GPU cost. `plates_enabled` is a uniform, so the
-	// branch is coherent across the whole draw and the derivatives taken
-	// inside it stay well-defined (which they would NOT be under varying
-	// control flow).
+	// buying the experiment's GPU cost. `stone_here` varies per pixel; its margin
+	// is what keeps the derivatives taken inside well-defined.
 	vec2 plate_uv = world_pos.xz * plate_scale;
 	vec2 plate_id = vec2(0.0);
 	vec2 plate_id2 = vec2(0.0);
@@ -812,7 +817,7 @@ void fragment() {
 	// The widening only becomes active past roughly the distance the fade
 	// below has already closed, so there is nothing left for it to band-limit.
 	// It is left out rather than carried as an unjustified difference.
-	// Same uniform branch as the plate block: with the treatment off there is
+	// Same branch as the plate block: with the treatment off there is
 	// no relief to compute.
 	vec2 grad = vec2(0.0);
 	// How much the seam's slope VARIES inside one pixel — the part of a groove

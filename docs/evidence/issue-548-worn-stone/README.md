@@ -43,8 +43,8 @@ running other heavy work:
 | 6 | 7.64 ms | 8.82 ms | 1.18 ms | 25 |
 | 7 | 7.65 ms | 8.85 ms | 1.20 ms | 29 |
 
-These are median GPU times, and the stone adds a median of 1.18 ms. The old look took 10.6 ms
-(2 runs). Most of the saving comes from skipping stone work where ash hides it. All seven runs
+These are median GPU times, and the stone adds a median of 1.18 ms. The old look took 10.6
+and 11.7 ms in two runs. Most of the saving comes from skipping stone work where ash hides it. All seven runs
 passed both budgets. The raised edges cost at most 0.70 ms of their 1.00 ms.
 
 Not measured: slower computers, Windows and Linux graphics, and higher resolutions.
@@ -52,8 +52,16 @@ Not measured: slower computers, Windows and Linux graphics, and higher resolutio
 ## Shimmer while moving
 
 `plate_crawl.tscn` moves the camera a quarter of a pixel and counts how much ground flickers.
-With `WAR_GROUND_PLATES=1`, 0.0008 of the ground flickered, against 0.0004 with the old look
-and the tool's reference of 0.0027. This is one run.
+With `WAR_GROUND_PLATES=1`, 0.0026 of the ground flickered in two runs. The tool's own
+reference is 0.0027. The tool used to hide the raised slabs, and without them it reads
+0.0008 (one run). What flickers now is the outlines and steps of slabs. The old look cannot be
+compared here, because it drew almost no raised slab in this view.
+
+The upright sides of slabs used to glitter. They stand exactly on the line between two
+stones, so rounding picked one or the other for each pixel. They now read their stone 1 cm
+inside their own slab. In a close view in Bonepale, over 30 small camera steps, the flicker
+fell from 0.0021 to 0.0002. `exposed_slab_geometry_test` checks the sides of every slab, apart from
+slivers under 2 cm at sharp corners.
 
 ## Slabs are lit like the ground
 
@@ -68,14 +76,16 @@ with the flat light put back. It also holds every slab between 6 and 14 cm above
 A body walked at one open edge of every raised slab that has one, at 90, 45 and 25 degrees,
 wherever the way there was open ground. It counted as stuck when it stopped moving:
 
-| State | Stuck | Walks |
-|---|---:|---:|
-| Without the climbing fix | 11 | 4,975 |
-| With it | 2 | 4,975 |
+| Settings | Climbing fix | Stuck | Walks |
+|---|---|---:|---:|
+| `WAR_GROUND_PLATES=1` | no | 11 | 4,975 |
+| `WAR_GROUND_PLATES=1` | yes | 2 | 4,975 |
+| `WAR_GROUND_PLATES=1` and `WAR_REGION_STONE=1` | yes | 4 | 3,413 |
 
-Both that remain start at one spot on a steep bank against the cave wall, where no slab is
-involved. A stuck body then tried to leave in eight directions, and each one could. The nine
-others were slab edges, and `ground_plate_glancing_test` now crosses each of them. The older
+The two in the second row start at one spot on a steep bank against the cave wall. The four
+in the last row stop at steep ground or the cave wall, and end at the same place when the
+slabs are not solid. Every stuck body tried to leave in eight directions, and each found at
+least three that worked. The nine that the fix solved were slab edges, and `ground_plate_glancing_test` now crosses each of them. The older
 `plate_crossing_sweep.tscn` still lists 7 of 242 walks as stalled, because it also counts a
 body that passes beside its target.
 

@@ -358,6 +358,13 @@ func _check_world_conformance(world: WorldGen, mesh: ArrayMesh) -> void:
 	if not _failures.is_empty():
 		return
 	var tops := 0
+	var sides := 0
+	var field := ExposedSlabField.new()
+	var raised := world.ground_plate_tops()
+	var inset := _shader_side_inset()
+	if inset <= 0.0:
+		_fail("the terrain shader no longer reads a slab side's stone inside its slab")
+		return
 	for tri in range(0, indices.size(), 3):
 		var corners := [vertices[indices[tri]], vertices[indices[tri + 1]], vertices[indices[tri + 2]]]
 		var declared := normals[indices[tri]]
@@ -416,8 +423,30 @@ func _check_world_conformance(world: WorldGen, mesh: ArrayMesh) -> void:
 				if not is_top and not is_bottom:
 					_fail("a side vertex sits %.4f from the ground — neither lip nor skirt" % offset)
 					return
-	if tops == 0:
-		_fail("the overlay has side faces but no raised top")
+			# The shader reads a side's stone this far inside; on the edge itself
+			# rounding picks between two stones per pixel and the edge glitters. A
+			# sliver at a sharp corner is too narrow for the inset to stay inside.
+			var run := declared.cross(Vector3.UP)
+			var along := [run.dot(corners[0]), run.dot(corners[1]), run.dot(corners[2])]
+			if along.max() - along.min() < 2.0 * inset:
+				continue
+			sides += 1
+			var inside: Vector3 = (corners[0] + corners[1] + corners[2]) / 3.0 - declared * inset
+			var owner := world.ground_plate_at(inside.x, inside.z)
+			var cell := field.cell_at(Vector2(inside.x, inside.z))
+			if owner < 0 or raised[owner][&"identity"] != Vector3i(WorldGen.WORLD_SEED, cell.x, cell.y):
+				_fail("the side at %s reads its stone from outside its own slab" % corners[0])
+				return
+	if tops == 0 or sides == 0:
+		_fail("the overlay has %d raised tops and %d sides; it needs both" % [tops, sides])
+
+
+## The inset the shader really applies to an upright side, or 0 without one.
+func _shader_side_inset() -> float:
+	var source := FileAccess.get_file_as_string("res://shaders/terrain.gdshader")
+	if not source.contains("world_pos.xz -= world_normal.xz * SLAB_SIDE_INSET;"):
+		return 0.0
+	return source.get_slice("const float SLAB_SIDE_INSET = ", 1).get_slice(";", 0).to_float()
 
 
 ## The same-run toggle the measurement tools depend on: it flips the uniform and
