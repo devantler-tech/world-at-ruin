@@ -12,7 +12,7 @@ require (
 	github.com/heroiclabs/nakama-common v1.50.0
 	github.com/heroiclabs/nakama/v3 v3.43.0
 	github.com/jackc/pgx/v5 v5.13.0
-	github.com/spiffe/go-spiffe/v2 v2.10.0
+	github.com/spiffe/go-spiffe/v2 v2.11.0
 	golang.org/x/net v0.65.0
 	golang.org/x/sys v0.51.0
 	google.golang.org/api v0.319.0
