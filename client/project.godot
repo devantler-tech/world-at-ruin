@@ -10,6 +10,8 @@ config_version=5
 
 [application]
 
+boot_splash/bg_color=Color(0.0705882, 0.0588235, 0.0509804, 1)
+boot_splash/image="res://assets/ui/start.png"
 config/name="World at Ruin"
 config/description="A source-available, cloud-native MMORPG built almost entirely by agents. Pre-alpha."
 config/version="0.1.17"
