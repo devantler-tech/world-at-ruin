@@ -22,10 +22,10 @@ if ! yq -o=json '.' "$workflow" | jq -e '
       and .run == ("bash tools/client-proof-completion.sh " + $kind) and (has("if") | not));
   def result($job):
     "${{ needs." + $job + ".result"
-    + (if (["client-ordinary","client-sandbox","client-scene-shards","client-scene-proof","lint","nakama-native-contracts","nakama-native","owned-child-native"] | index($job)) != null
+    + (if (["client-ordinary","client-sandbox","client-scene-shards","client-scene-proof","slab-layout","lint","nakama-native-contracts","nakama-native","owned-child-native"] | index($job)) != null
       then " == '\''success'\'' && '\''success'\'' || '\''failure'\''" else "" end) + " }}";
   ["retired-repo-links","client-ordinary","client-sandbox","client-scene-shards","client-scene-proof","client-export-macos",
-    "license-guard","lint","duplication-gate","gdscript-lint","go-vulnerability-scan",
+    "slab-layout","license-guard","lint","duplication-gate","gdscript-lint","go-vulnerability-scan",
     "server-ci","gameserver-commit-trial","zone-container","nakama-native-contracts","nakama-native","spire-native",
     "owned-child-native","detect-visual-changes","frame-capture","frame-capture-cloth","frame-capture-exported"] as $required
   | .on == {pull_request:null,merge_group:null}

@@ -1320,6 +1320,25 @@ jobs:
         timeout-minutes: 1
         run: echo "recorded=true" >> "$GITHUB_OUTPUT"
 
+  slab-layout:
+    name: Drawn and raised stone agree (software renderer)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The verdict refuses failures and other devices
+        run: bash tools/slab-layout-proof.test.sh
+      - name: Install the software renderer
+        run: bash tools/install-ci-lavapipe.sh
+      - name: Install Godot (pinned, checksum-verified)
+        run: bash tools/install-ci-godot.sh
+      - name: Headless import + class-name scan
+        run: godot --headless --editor --quit --path client
+      - name: Compare the shader with the script over the whole world
+        run: bash tools/slab-layout-proof.sh
+
   license-guard:
     name: IP guard (licences, provenance, originality boundary)
     runs-on: ubuntu-latest
@@ -2934,6 +2953,7 @@ jobs:
         client-scene-shards,
         client-scene-proof,
         client-export-macos,
+        slab-layout,
         license-guard,
         lint,
         duplication-gate,
@@ -2999,6 +3019,7 @@ jobs:
             ${{ needs.client-scene-shards.result == 'success' && 'success' || 'failure' }}
             ${{ needs.client-scene-proof.result == 'success' && 'success' || 'failure' }}
             ${{ needs.client-export-macos.result }}
+            ${{ needs.slab-layout.result == 'success' && 'success' || 'failure' }}
             ${{ needs.license-guard.result }}
             ${{ needs.lint.result == 'success' && 'success' || 'failure' }}
             ${{ needs.duplication-gate.result }}
