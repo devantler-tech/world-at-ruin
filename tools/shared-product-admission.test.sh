@@ -290,8 +290,8 @@ contract() {
     .runs.steps[1].uses=="actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e" and
     .runs.steps[1].with=={"go-version":"1.27.5",cache:false} and
     .runs.steps[2].shell=="bash" and .runs.steps[2].env=={
-      GODOT_VERSION:"4.7.2",
-      GODOT_SHA512:"9aa00f7a605200940bce3027a567b782f49bd8e940dd06ae9e987bd65aee1b1467edd56ed84fcdcbdd44354bf613bdbb4e5d2913e925850368e150c59ed54c65"} and
+      GODOT_VERSION:"4.8",
+      GODOT_SHA512:"3b56f9fe8f0ea24c9af9ed820d6f7897664aef4aa0fba5fa8cfc2ed6022782bba1a7a1ca69b940e680b0e942b3e154c651db1609c9eb9c96f31f2fad8352193b"} and
     .runs.steps[2].run=="engine_dir=$(mktemp -d \"$RUNNER_TEMP/world-admission-engine.XXXXXX\")\ntrap '\''rm -rf \"$engine_dir\"'\'' EXIT\ncd \"$engine_dir\"\nbash \"$GITHUB_ACTION_PATH/../../../tools/install-ci-godot.sh\"\n" and
     .runs.steps[3].shell=="bash" and .runs.steps[3].env=={
       CANDIDATE_SHA:"${{ inputs.candidate-sha }}",GH_TOKEN:"${{ github.token }}"} and
@@ -305,7 +305,7 @@ engine_base="$work/engine-base"
 mkdir -p "$engine_base/.github/actions/pr-admission" "$engine_base/tools" "$work/engine-runner" "$work/unrelated"
 cat >"$engine_base/tools/install-ci-godot.sh" <<'INSTALL'
 set -euo pipefail
-[[ $GODOT_VERSION == 4.7.2 && ${#GODOT_SHA512} == 128 ]]
+[[ $GODOT_VERSION == 4.8 && ${#GODOT_SHA512} == 128 ]]
 [[ $PWD == "$RUNNER_TEMP"/world-admission-engine.* && -d $PWD ]]
 [[ $GITHUB_ACTION_PATH == "$ENGINE_BASE/.github/actions/pr-admission" ]]
 printf '%s\n' "$PWD" >"$ENGINE_RECEIPT"

@@ -77,7 +77,7 @@ again. Your character is saved outside the game folder and stays.
 
 ### Run it from source
 
-Install [Godot **4.7.2**](https://godotengine.org/download/archive/)
+Install [Godot **4.8**](https://godotengine.org/download/archive/)
 (the version used by CI), and make its executable available as `godot`. Check `godot --version`
 before continuing; a package manager may supply a different version. On macOS you can use
 `/Applications/Godot.app/Contents/MacOS/Godot` in place of `godot`.
@@ -98,7 +98,7 @@ godot --path client
 The game opens the starter cave and saves your character locally between launches.
 
 To build your own `.app` instead, export with the `macOS` preset in `client/export_presets.cfg`
-(needs the 4.7.2 export templates installed in the Godot editor).
+(needs the 4.8 export templates installed in the Godot editor).
 
 **Controls:** `WASD` move · `Shift` sprint · `Space` jump · `E` interact · mouse look ·
 `C` reshape character · `L`/`F1` dev log · `Esc` release mouse.
