@@ -9,6 +9,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"maps"
 	"strings"
 	"sync"
 	"testing"
@@ -513,6 +514,31 @@ func (f *fixture) deletedUIDs() []types.UID {
 	return uids
 }
 
+// requireDeletedByOwnUID checks that the recorded deletes named exactly the
+// wanted objects, once each, and that every delete carried that same object's
+// UID. The fake API server does not enforce preconditions, so a UID that
+// belongs to another object would otherwise go unnoticed.
+func (f *fixture) requireDeletedByOwnUID(want map[string]types.UID) {
+	f.t.Helper()
+	deletes := 0
+	got := map[string]types.UID{}
+	for _, action := range f.clientset.Actions() {
+		deleteAction, ok := action.(clienttesting.DeleteAction)
+		if !ok {
+			continue
+		}
+		options := deleteAction.GetDeleteOptions()
+		if options.Preconditions == nil || options.Preconditions.UID == nil {
+			f.t.Fatalf("delete of %s carried no UID precondition", deleteAction.GetName())
+		}
+		deletes++
+		got[deleteAction.GetName()] = *options.Preconditions.UID
+	}
+	if deletes != len(want) || !maps.Equal(got, want) {
+		f.t.Fatalf("%d deletes with UID preconditions %v, want each of %v once", deletes, got, want)
+	}
+}
+
 // expectedReference derives the durable reference from the fixture's stored
 // object so adapter results can be compared with the admission boundary.
 func (f *fixture) expectedReference(name string) string {
@@ -661,10 +687,7 @@ func TestDuplicateMatchesAreReleasedByTheirOwnUIDAndFailClosed(t *testing.T) {
 			if !isZeroProvisioned(got) {
 				t.Fatalf("duplicate outcome returned material: %+v", got)
 			}
-			uids := f.deletedUIDs()
-			if len(uids) != 2 || uids[0] == uids[1] {
-				t.Fatalf("deleted UIDs = %v, want each duplicate exactly once", uids)
-			}
+			f.requireDeletedByOwnUID(map[string]types.UID{"zone-1": "uid-1", "zone-2": "uid-2"})
 			if f.exists("zone-1") || f.exists("zone-2") || !f.exists("zone-3") {
 				t.Fatal("duplicate release touched the wrong objects")
 			}
@@ -1136,10 +1159,7 @@ func TestReleaseDeletesOnlyTheExactPinnedObject(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Release returned an error: %v", err)
 		}
-		uids := f.deletedUIDs()
-		if len(uids) != 2 || uids[0] == uids[1] {
-			t.Fatalf("deleted UIDs = %v, want both attempt matches", uids)
-		}
+		f.requireDeletedByOwnUID(map[string]types.UID{"zone-1": "uid-1", "zone-2": "uid-2"})
 		if f.exists("zone-1") || f.exists("zone-2") || !f.exists("zone-3") {
 			t.Fatal("attempt-only release touched the wrong objects")
 		}
