@@ -29,7 +29,9 @@ static func build(volumetrics_on: bool) -> Environment:
 	environment.ambient_light_energy = 0.9
 	# SDFGI keeps sky ambient out of underground cave systems, whose darkness
 	# comes from occlusion and whose illumination comes from their torches.
-	environment.sdfgi_enabled = true
+	# Since Godot 4.8 it needs the same atomic storage image as the volumetrics, and
+	# the exported game crashes without it (#1623). Those GPUs get lighter caves.
+	environment.sdfgi_enabled = volumetrics_on
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	environment.tonemap_exposure = 1.05
 	environment.tonemap_white = 6.0

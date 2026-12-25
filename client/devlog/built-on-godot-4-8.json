@@ -1,0 +1,10 @@
+{
+  "date": "2026-12-25",
+  "notes": [
+    "The game is now built on Godot 4.8 instead of 4.7.2. Your character and progress stay the same: old saves load unchanged.",
+    "On an Intel Mac you now need macOS 12 or newer. Apple Silicon still needs macOS 13 or newer.",
+    "Some older graphics cards cannot draw bounced light on the new engine. The game turns it off there, so caves look a little lighter. Making them as dark as on other cards is still to do."
+  ],
+  "title": "Built on Godot 4.8",
+  "version": "next"
+}

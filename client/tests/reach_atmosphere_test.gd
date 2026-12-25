@@ -37,6 +37,15 @@ func _ready() -> void:
 		_fail("the live world and telegraph preview must build the same Reach atmosphere")
 		return
 
+	# Bounced light and volumetrics need the same GPU support (#1623).
+	for supported: bool in [false, true]:
+		var environment := ReachAtmosphere.build(supported)
+		if environment.sdfgi_enabled != supported or environment.volumetric_fog_enabled != supported:
+			main.free()
+			preview.free()
+			_fail("bounced light and volumetrics must both follow GPU support (%s)" % supported)
+			return
+
 	# The equality above proves today's values. This pins the ownership that
 	# prevents tomorrow's drift: both production consumers must delegate to the
 	# one builder rather than keep equal hand-copies.
