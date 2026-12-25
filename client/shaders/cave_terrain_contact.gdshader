@@ -88,7 +88,9 @@ void fragment() {
 	float slope = clamp(1.0 - n.y, 0.0, 1.0);
 	float dist = length(terrain_world_pos - CAMERA_POSITION_WORLD);
 	float detail = 1.0 - smoothstep(detail_fade_start, detail_fade_end, dist);
-	float drift = terrain_ground_noise(terrain_world_pos.xz, drift_scale);
+	float drift = plates_enabled
+		? terrain_stone_drift(terrain_world_pos.xz, drift_scale)
+		: terrain_ground_noise(terrain_world_pos.xz, drift_scale);
 	float grain = terrain_ground_noise(terrain_world_pos.xz, grain_scale);
 
 	float ash_edge = slope + (drift - 0.5) * 0.22 - rock_slope;
@@ -255,8 +257,8 @@ void fragment() {
 			for (int i = -2; i <= 2; i++) {
 				vec2 cell = window_base + vec2(float(i), float(j));
 				vec2 jitter = vec2(
-					terrain_hash3(vec3(cell, 0.0)),
-					terrain_hash3(vec3(cell, 7.0)));
+					terrain_cell_hash(cell, 0u),
+					terrain_cell_hash(cell, 7u));
 				vec2 centre = cell + 0.15 + 0.7 * jitter;
 				float d = length(plate_uv - centre);
 				float weight = terrain_plate_window_weight(d, f1, plate_fw);
@@ -349,8 +351,8 @@ void fragment() {
 			for (int i = -2; i <= 2; i++) {
 				vec2 cell = window_base + vec2(float(i), float(j));
 				vec2 jitter = vec2(
-					terrain_hash3(vec3(cell, 0.0)),
-					terrain_hash3(vec3(cell, 7.0)));
+					terrain_cell_hash(cell, 0u),
+					terrain_cell_hash(cell, 7u));
 				vec2 centre = cell + 0.15 + 0.7 * jitter;
 				float d = length(plate_uv - centre);
 				float weight = terrain_plate_window_weight(d, f1, plate_fw);

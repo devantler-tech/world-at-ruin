@@ -235,7 +235,9 @@ void fragment() {
 	float detail = 1.0 - smoothstep(detail_fade_start, detail_fade_end, dist);
 
 	// Broad drifts, then grain on top of them.
-	float drift = ground_noise(world_pos.xz, drift_scale);
+	float drift = plates_enabled
+		? terrain_stone_drift(world_pos.xz, drift_scale)
+		: ground_noise(world_pos.xz, drift_scale);
 	float grain = ground_noise(world_pos.xz, grain_scale);
 
 	// Ash banks where the ground lies flat and where drifts pile it; rock is
@@ -503,8 +505,8 @@ void fragment() {
 			for (int i = -2; i <= 2; i++) {
 				vec2 cell = window_base + vec2(float(i), float(j));
 				vec2 jitter = vec2(
-					hash3(vec3(cell, 0.0)),
-					hash3(vec3(cell, 7.0)));
+					terrain_cell_hash(cell, 0u),
+					terrain_cell_hash(cell, 7u));
 				vec2 centre = cell + 0.15 + 0.7 * jitter;
 				float d = length(plate_uv - centre);
 				float weight = terrain_plate_window_weight(d, f1, plate_fw);
@@ -683,8 +685,8 @@ void fragment() {
 			for (int i = -2; i <= 2; i++) {
 				vec2 cell = window_base + vec2(float(i), float(j));
 				vec2 jitter = vec2(
-					hash3(vec3(cell, 0.0)),
-					hash3(vec3(cell, 7.0)));
+					terrain_cell_hash(cell, 0u),
+					terrain_cell_hash(cell, 7u));
 				vec2 centre = cell + 0.15 + 0.7 * jitter;
 				float d = length(plate_uv - centre);
 				float weight = terrain_plate_window_weight(d, f1, plate_fw);

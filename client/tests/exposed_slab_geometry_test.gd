@@ -58,14 +58,14 @@ func _ready() -> void:
 ## The three field helpers the geometry consumes mirror the shader laws the
 ## existing field fixtures already pin.
 func _test_field_additions(field: ExposedSlabField) -> void:
-	if not field.is_slab_identity(Vector3i(1409, -84, -86)):
-		_fail("the field's exposed fixture cell (-84, -86) is not a slab")
+	if not field.is_slab_identity(Vector3i(1409, -82, -61)):
+		_fail("the field's exposed fixture cell (-82, -61) is not a slab")
 	var at_site := field.sample(1409, field.site_for(Vector3i(1409, 0, 0)), {&"rock_mix": 0.0})
 	if at_site.get(&"id") != Vector2i.ZERO:
 		_fail("site_for(0, 0) is owned by %s, expected (0, 0)" % [at_site.get(&"id")])
-	var drift := field.ground_drift(Vector2(-13.75, -20.0))
-	if absf(drift - 0.64235711097717) > 0.000001:
-		_fail("ground_drift at the interior fixture is %.9f, expected 0.642357111" % drift)
+	var drift := field.ground_drift(Vector2(-18.0, -54.0))
+	if absf(drift - 0.66733187437057) > 0.000001:
+		_fail("ground_drift at the interior fixture is %.9f, expected 0.667331874" % drift)
 	if field.rock_mix_for(0.0, 0.5) != 0.0:
 		_fail("flat ground at neutral drift has rock_mix %.6f, expected 0"
 			% field.rock_mix_for(0.0, 0.5))

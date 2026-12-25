@@ -5,11 +5,10 @@ extends RefCounted
 ## The arithmetic in this first slice matches the shipping terrain shader for
 ## the current world: one 3×3 jittered-cell ownership search, the same
 ## three-octave drift field, the same named-substance bands, and the same
-## discrete slab decision. Every scalar transcendental/mix step is rounded back
-## to binary32, matching the shader's precision instead of GDScript's float64.
-## GPU vendors may still approximate `sin` differently; the mesh child must
-## compare these fixed fixtures on its actual render device before enabling
-## visible topology. This child deliberately creates none.
+## discrete slab decision. Every random number comes from one whole-number hash,
+## so a graphics card and this script agree bit for bit, and every mix step is
+## rounded back to binary32, matching the shader's precision instead of
+## GDScript's float64.
 
 const PLATE_SCALE := 0.85
 const DRIFT_SCALE := 0.055
@@ -27,8 +26,6 @@ const DRIFT_TILT := 0.22
 ## of each slab's own hash, so neighbours are mostly the same stone.
 const BED_SCALE := 0.13
 const BED_JITTER := 0.16
-## The shader literal rounded to the binary32 value its scalar path receives.
-const HASH_SCALE_F32 := 43758.546875
 ## A fragment searches 3×3 cells around itself. Relative to one possible owner,
 ## that admits competitors two lattice cells away: a 5×5 window, minus itself.
 const MAX_VERTICES_PER_POLYGON := 24
@@ -43,7 +40,7 @@ const CLIP_EPSILON := 0.0000001
 ## Jittered cell sites, memoised per identity: a site is asked for by every
 ## fragment-style sample in its 3×3 window, by every neighbour clip in
 ## `polygon_for`, and once by `site_for`, so a 36,100-cell world would otherwise
-## recompute each of its two sin-hashes some sixteen times over.
+## recompute each of its two hashes some sixteen times over.
 var _centres := {}
 
 
@@ -55,11 +52,11 @@ var _centres := {}
 ## a rendered parity probe supplies the measured footprint explicitly.
 ## `region_context.drift`, when present, is the caller's own `ground_drift()` of
 ## this point — the geometry builder needs it to form `rock_mix` and would
-## otherwise pay its 24 hashes twice; absent, it is computed here as before.
+## otherwise pay its 12 hashes twice; absent, it is computed here as before.
 func sample(world_seed: int, world_xz: Vector2, region_context: Dictionary) -> Dictionary:
 	var id := _plate_id(world_xz * PLATE_SCALE)
 	var drift := float(region_context[&"drift"]) if region_context.has(&"drift") \
-		else _ground_noise(world_xz, DRIFT_SCALE)
+		else _stone_drift(world_xz, DRIFT_SCALE)
 	var rock_mix := _f32(clampf(
 		float(region_context.get(&"rock_mix", 0.0)), 0.0, 1.0))
 	var exposure_width := _f32(clampf(
@@ -130,13 +127,12 @@ func polygon_for(identity: Vector3i) -> PackedVector2Array:
 
 
 ## Whether one seeded identity carries stone at all — the shader's
-## `step(0.60, hash3(vec3(plate_id * 2.3, 19.0)))` slab pick, resolved from the
+## `terrain_is_slab` pick, resolved from the
 ## cell id alone. Geometry asks this before spending a full `sample()` on a cell:
 ## a cell that is not a slab has no top or lip whatever the ash sheet does.
 func is_slab_identity(identity: Vector3i) -> bool:
 	var id := block_of(Vector2i(identity.y, identity.z))
-	return _hash3(Vector3(float(id.x), float(id.y), 0.0) * Vector3(2.3, 2.3, 0.0)
-		+ Vector3(0.0, 0.0, 19.0)) >= 0.60
+	return cell_hash(id, 19) >= 0.60
 
 
 ## The jittered site one seeded identity's cell is measured from, in world XZ
@@ -155,7 +151,7 @@ func cell_at(world_xz: Vector2) -> Vector2i:
 ## value noise `sample()` folds into its exposure decision, exposed so a caller
 ## can build the region context that decision takes.
 func ground_drift(world_xz: Vector2) -> float:
-	return _ground_noise(world_xz, DRIFT_SCALE)
+	return _stone_drift(world_xz, DRIFT_SCALE)
 
 
 ## The terrain shader's slope-aware bare-rock term on the opt-in path, mirrored
@@ -244,8 +240,8 @@ func _centre(id: Vector2i) -> Vector2:
 		return _centres[id]
 	var cell := Vector2(id)
 	var jitter := Vector2(
-		_hash3(Vector3(cell.x, cell.y, 0.0)),
-		_hash3(Vector3(cell.x, cell.y, 7.0)))
+		cell_hash(id, 0),
+		cell_hash(id, 7))
 	var centre := cell + Vector2(0.15, 0.15) + 0.7 * jitter
 	_centres[id] = centre
 	return centre
@@ -255,7 +251,7 @@ func _centre(id: Vector2i) -> Vector2:
 ## into blocks of one, two or four that share a stone, a slab pick and a thickness.
 func block_of(id: Vector2i) -> Vector2i:
 	var q := Vector2i(floori(id.x * 0.5), floori(id.y * 0.5))
-	var h := _hash3(Vector3(float(q.x), float(q.y), 31.0))
+	var h := cell_hash(q, 31)
 	if h < 0.30:
 		return q * 2
 	if h < 0.55:
@@ -267,8 +263,7 @@ func block_of(id: Vector2i) -> Vector2i:
 
 func _substance(cell_id: Vector2i) -> StringName:
 	var id := block_of(cell_id)
-	var cell := Vector2(id) * 1.7
-	var own := _hash3(Vector3(cell.x, cell.y, 3.0))
+	var own := cell_hash(id, 3)
 	var pick := clampf(_f32(_stone_bed(id) + _f32((own - 0.5) * BED_JITTER)), 0.0, 1.0)
 	if pick < 0.38:
 		return &"rock"
@@ -281,61 +276,42 @@ func _substance(cell_id: Vector2i) -> StringName:
 
 ## The broad field stone kinds follow — the shader's `terrain_stone_bed`.
 func _stone_bed(id: Vector2i) -> float:
-	var p := Vector2(id) * BED_SCALE
-	var cell := p.floor()
-	var fraction := p - cell
-	var blend := fraction * fraction * (Vector2.ONE * 3.0 - fraction * 2.0)
-	return _lerp_f32(
-		_lerp_f32(_hash3(Vector3(cell.x, cell.y, 23.0)),
-			_hash3(Vector3(cell.x + 1.0, cell.y, 23.0)), blend.x),
-		_lerp_f32(_hash3(Vector3(cell.x, cell.y + 1.0, 23.0)),
-			_hash3(Vector3(cell.x + 1.0, cell.y + 1.0, 23.0)), blend.x), blend.y)
+	return _cell_noise(Vector2(id) * BED_SCALE, 23)
 
 
-func _ground_noise(world_xz: Vector2, scale: float) -> float:
-	return _fbm(Vector3(world_xz.x, 0.0, world_xz.y) * scale)
-
-
-func _fbm(p_in: Vector3) -> float:
-	var p := p_in
+## The shader's `terrain_stone_drift`.
+func _stone_drift(world_xz: Vector2, scale: float) -> float:
+	var p := world_xz * scale
 	var amplitude := 0.5
 	var total := 0.0
 	for _octave in 3:
-		total = _f32(total + _f32(amplitude * _value_noise(p)))
+		total = _f32(total + _f32(amplitude * _cell_noise(p, 43)))
 		p *= 2.03
 		amplitude = _f32(amplitude * 0.5)
 	return total
 
 
-func _value_noise(p: Vector3) -> float:
+func _cell_noise(p: Vector2, salt: int) -> float:
 	var cell := p.floor()
 	var fraction := p - cell
-	var blend := fraction * fraction * (Vector3.ONE * 3.0 - fraction * 2.0)
-	var n000 := _hash3(cell)
-	var n100 := _hash3(cell + Vector3(1.0, 0.0, 0.0))
-	var n010 := _hash3(cell + Vector3(0.0, 1.0, 0.0))
-	var n110 := _hash3(cell + Vector3(1.0, 1.0, 0.0))
-	var n001 := _hash3(cell + Vector3(0.0, 0.0, 1.0))
-	var n101 := _hash3(cell + Vector3(1.0, 0.0, 1.0))
-	var n011 := _hash3(cell + Vector3(0.0, 1.0, 1.0))
-	var n111 := _hash3(cell + Vector3(1.0, 1.0, 1.0))
+	var blend := fraction * fraction * (Vector2.ONE * 3.0 - fraction * 2.0)
+	var id := Vector2i(cell)
 	return _lerp_f32(
-		_lerp_f32(
-			_lerp_f32(n000, n100, blend.x),
-			_lerp_f32(n010, n110, blend.x),
-			blend.y),
-		_lerp_f32(
-			_lerp_f32(n001, n101, blend.x),
-			_lerp_f32(n011, n111, blend.x),
-			blend.y),
-		blend.z)
+		_lerp_f32(cell_hash(id, salt), cell_hash(id + Vector2i(1, 0), salt), blend.x),
+		_lerp_f32(cell_hash(id + Vector2i(0, 1), salt), cell_hash(id + Vector2i(1, 1), salt),
+			blend.x), blend.y)
 
 
-func _hash3(p: Vector3) -> float:
-	var dotted := p.dot(Vector3(127.1, 311.7, 74.7))
-	var wave := _f32(sin(dotted))
-	var value := _f32(wave * HASH_SCALE_F32)
-	return _f32(value - floor(value))
+## One cell's random number in [0, 1) — the shader's `terrain_cell_hash`: 32-bit
+## whole-number steps, so no rounding differs between a graphics card and here.
+static func cell_hash(id: Vector2i, salt: int) -> float:
+	var h := ((id.x * 73856093) ^ (id.y * 19349663) ^ (salt * 83492791)) & 0xffffffff
+	h ^= h >> 16
+	h = (h * 0x7feb352d) & 0xffffffff
+	h ^= h >> 15
+	h = (h * 0x846ca68b) & 0xffffffff
+	h ^= h >> 16
+	return float(h >> 8) / 16777216.0
 
 
 func _lerp_f32(from: float, to: float, weight: float) -> float:

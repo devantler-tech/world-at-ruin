@@ -49,6 +49,42 @@ float terrain_value_noise_flat(vec2 p) {
 			terrain_hash3(vec3(i.x + 1.0, 0.0, i.y + 1.0)), u.x), u.y);
 }
 
+// One slab cell's random number, in whole-number arithmetic. The hash above
+// takes sin() of large values, which graphics cards round differently, so the
+// raised edges built on the CPU did not follow the slabs drawn here. This gives
+// the same bits everywhere; `ExposedSlabField.cell_hash` is the same rule.
+float terrain_cell_hash(vec2 cell, uint salt) {
+	uvec2 u = uvec2(ivec2(cell));
+	uint h = (u.x * 73856093u) ^ (u.y * 19349663u) ^ (salt * 83492791u);
+	h ^= h >> 16u;
+	h *= 0x7feb352du;
+	h ^= h >> 15u;
+	h *= 0x846ca68bu;
+	h ^= h >> 16u;
+	return float(h >> 8u) / 16777216.0;
+}
+
+// Where the ash was swept off the stone: the ground's three-octave drift, read
+// through the exact hash so the geometry lifts slabs where stone is drawn.
+float terrain_stone_drift(vec2 xz, float scale) {
+	vec2 p = xz * scale;
+	float amp = 0.5;
+	float sum = 0.0;
+	for (int o = 0; o < 3; o++) {
+		vec2 i = floor(p);
+		vec2 f = p - i;
+		vec2 u = f * f * (3.0 - 2.0 * f);
+		sum += amp * mix(
+			mix(terrain_cell_hash(i, 43u),
+				terrain_cell_hash(i + vec2(1.0, 0.0), 43u), u.x),
+			mix(terrain_cell_hash(i + vec2(0.0, 1.0), 43u),
+				terrain_cell_hash(i + vec2(1.0, 1.0), 43u), u.x), u.y);
+		p *= 2.03;
+		amp *= 0.5;
+	}
+	return sum;
+}
+
 float terrain_ground_noise(vec2 xz, float scale) {
 	vec2 p = xz * scale;
 	float amp = 0.5;
@@ -124,8 +160,8 @@ void terrain_plates(
 				continue;
 			}
 			vec2 jitter = vec2(
-				terrain_hash3(vec3(cell, 0.0)),
-				terrain_hash3(vec3(cell, 7.0)));
+				terrain_cell_hash(cell, 0u),
+				terrain_cell_hash(cell, 7u));
 			vec2 centre = cell + 0.15 + 0.7 * jitter;
 			float d = length(uv - centre);
 			if (d < f1) {
@@ -281,8 +317,8 @@ float terrain_plate_window_separator_footprint(
 		for (int i = -2; i <= 2; i++) {
 			vec2 cell = base + vec2(float(i), float(j));
 			vec2 jitter = vec2(
-				terrain_hash3(vec3(cell, 0.0)),
-				terrain_hash3(vec3(cell, 7.0)));
+				terrain_cell_hash(cell, 0u),
+				terrain_cell_hash(cell, 7u));
 			vec2 centre = cell + 0.15 + 0.7 * jitter;
 			vec2 e = uv - centre;
 			float d = length(e);
@@ -755,10 +791,10 @@ float terrain_stone_bed(vec2 id) {
 	vec2 f = p - i;
 	vec2 u = f * f * (3.0 - 2.0 * f);
 	return mix(
-		mix(terrain_hash3(vec3(i, 23.0)),
-			terrain_hash3(vec3(i + vec2(1.0, 0.0), 23.0)), u.x),
-		mix(terrain_hash3(vec3(i + vec2(0.0, 1.0), 23.0)),
-			terrain_hash3(vec3(i + vec2(1.0, 1.0), 23.0)), u.x), u.y);
+		mix(terrain_cell_hash(i, 23u),
+			terrain_cell_hash(i + vec2(1.0, 0.0), 23u), u.x),
+		mix(terrain_cell_hash(i + vec2(0.0, 1.0), 23u),
+			terrain_cell_hash(i + vec2(1.0, 1.0), 23u), u.x), u.y);
 }
 
 // Cells join into blocks of one, two or four, so slabs differ in size and
@@ -767,7 +803,7 @@ float terrain_stone_bed(vec2 id) {
 vec2 terrain_slab_block(vec2 id) {
 	vec2 q = floor(id * 0.5);
 	vec2 pair = q * 2.0;
-	float h = terrain_hash3(vec3(q, 31.0));
+	float h = terrain_cell_hash(q, 31u);
 	if (h < 0.30) {
 		return pair;
 	}
@@ -782,7 +818,7 @@ vec2 terrain_slab_block(vec2 id) {
 
 // Whether one cell carries stone at all.
 float terrain_is_slab(vec2 id) {
-	return step(0.60, terrain_hash3(vec3(terrain_slab_block(id) * 2.3, 19.0)));
+	return step(0.60, terrain_cell_hash(terrain_slab_block(id), 19u));
 }
 
 // How far this fragment is past the joint to the nearest DIFFERENT block, and
@@ -823,14 +859,14 @@ vec4 terrain_plate_substance(
 	// mosaic floor.
 	id = terrain_slab_block(id);
 	float bed = terrain_stone_bed(id);
-	float own = terrain_hash3(vec3(id * 1.7, 3.0));
+	float own = terrain_cell_hash(id, 3u);
 	float pick = clamp(bed + (own - 0.5) * 0.16, 0.0, 1.0);
 	vec3 c = rock;
 	c = mix(c, basalt, step(0.38, pick));
 	c = mix(c, ferric, step(0.66, pick));
 	c = mix(c, pale, step(0.86, pick));
 	// Slabs of one bed still differ a little, as broken stone does.
-	c *= 0.88 + 0.24 * terrain_hash3(vec3(id * 3.1, 11.0));
+	c *= 0.88 + 0.24 * terrain_cell_hash(id, 11u);
 	float r = rock_rough;
 	r = mix(r, 0.88, step(0.38, pick));
 	r = mix(r, 0.72, step(0.66, pick));
