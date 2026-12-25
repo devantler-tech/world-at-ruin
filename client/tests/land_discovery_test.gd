@@ -110,11 +110,26 @@ func _check_save() -> void:
 	if _restarted:
 		_finish("all %d regions are named once, saved, and stay found after a restart" % GroundRegions.REGIONS.size())
 		return
+	_restart()
+
+
+## Starts the game again with only what the first session saved.
+func _restart() -> void:
 	_restarted = true
 	_stops.clear()
 	_ticks = 0
-	_main.queue_free()
-	_main = (load(IsolatedBoot.MAIN_SCENE) as PackedScene).instantiate()
+	var vault := FileAccess.get_file_as_bytes(SaveVault.vault_path())
+	_main.free()
+	if not _save.real_save_untouched():
+		_fail("the first session touched the player's real save")
+		return
+	_main = _save.boot()
+	if _main == null:
+		_fail("save isolation did not take — refusing to boot into the real save")
+		return
+	var file := FileAccess.open(SaveVault.vault_path(), FileAccess.WRITE)
+	file.store_buffer(vault)
+	file.close()
 	add_child(_main)
 
 
