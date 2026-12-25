@@ -105,7 +105,6 @@ render_base() {
   run_timed 180 env \
     WAR_CAPTURE=1 \
     WAR_SCENARIO=first_run \
-    WAR_LAYERED_OUTFIT_PICKERS=1 \
     WAR_SHOT_DIR="$base_shots" \
     WAR_SAVE_PATH="$work_dir/no_such_save_base.json" \
     WAR_VAULT_PATH="$work_dir/no_such_save_base_vault.json" \

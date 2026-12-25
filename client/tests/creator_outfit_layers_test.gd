@@ -3,46 +3,18 @@ extends Node
 ## under wardrobe epic #222).
 ##
 ## v0.50.0 baked capability-2 reads without a production writer. This test pins
-## the separate writer release that follows it:
+## the writer that follows it, offered to every player since #336:
 ##
-##  1. The shipped creator keeps its single read-only region control for a
-##     layered recipe unless the preview is explicitly enabled.
-##  2. The opt-in surface exposes distinct clothing and armour controls.
-##  3. Editing either real UI control preserves the untouched layer.
-##  4. The layered writer remains active when later vocabulary contracts raise
+##  1. The creator exposes distinct clothing and armour controls.
+##  2. Editing either real UI control preserves the untouched layer.
+##  3. The layered writer remains active when later vocabulary contracts raise
 ##     writes to 5 and independent reader expansions raise the
 ##     project-wide read ceiling to 7.
 ##
 ## Run: godot --headless --path client res://tests/creator_outfit_layers_test.tscn
 
-const LAYERED_OUTFIT_ENV := "WAR_LAYERED_OUTFIT_PICKERS"
-
-
-var _original_flag := ""
-
 
 func _ready() -> void:
-	_original_flag = OS.get_environment(LAYERED_OUTFIT_ENV)
-
-	# A plain boot retains the honest safe default: one disabled region picker
-	# for a recipe it cannot fully represent. #336 owns retiring this flag after
-	# the creator receives an authored wardrobe surface.
-	if WardrobeTestSupport.layers_are_switched_off():
-		OS.set_environment(LAYERED_OUTFIT_ENV, "")
-		var default_player := Player.new()
-		add_child(default_player)
-		var default_creator := CharacterCreator.new()
-		add_child(default_creator)
-		default_creator.open(default_player, _layered_recipe(), false)
-		if not _has_one_disabled_feet_picker(default_creator):
-			_fail("the expansion build changed the default layered-recipe writer surface")
-			return
-		default_creator.free()
-		default_player.free()
-
-	# The separate contract release may now activate the already-baked writer,
-	# but only behind the deliberate preview opt-in.
-	OS.set_environment(LAYERED_OUTFIT_ENV, "1")
 	var player := Player.new()
 	add_child(player)
 	var creator := CharacterCreator.new()
@@ -53,7 +25,12 @@ func _ready() -> void:
 	var armour := feet_pickers[1] as OptionButton
 	if clothing == null or armour == null or clothing == armour \
 			or clothing.disabled or armour.disabled:
-		_fail("the contract build did not expose distinct enabled clothing and armour controls")
+		_fail("the creator did not expose distinct enabled clothing and armour controls")
+		return
+
+	# Both are worn on opening, so the shoes are under the boots.
+	if clothing.text != "Cloth shoes, hidden" or armour.text != "Worn boots":
+		_fail("the rows did not say what is hidden: '%s', '%s'" % [clothing.text, armour.text])
 		return
 
 	if not SaveContractStage.refusal_reason().is_empty():
@@ -74,6 +51,9 @@ func _ready() -> void:
 	if equipment.get("feet", null) != "shoes_cloth":
 		_fail("removing feet armour changed the clothing layer: %s" % str(equipment.get("feet", null)))
 		return
+	if clothing.text != "Cloth shoes":
+		_fail("shoes without boots over them still read '%s'" % clothing.text)
+		return
 
 	if not _select_item(armour, "boots_worn"):
 		return
@@ -81,6 +61,9 @@ func _ready() -> void:
 	if equipment.get("feet", null) != ["shoes_cloth", "boots_worn"] \
 			or int(creator._recipe.get("version", 0)) != CharacterFactory.LAYERED_EQUIPMENT_VERSION:
 		_fail("the capability-2 writer did not persist and stamp both layers: %s" % str(creator._recipe))
+		return
+	if clothing.text != "Cloth shoes, hidden":
+		_fail("putting boots over the shoes left their row at '%s'" % clothing.text)
 		return
 
 	if not _select_item(clothing, ""):
@@ -108,15 +91,7 @@ func _layered_recipe() -> Dictionary:
 	}
 
 
-func _has_one_disabled_feet_picker(creator: CharacterCreator) -> bool:
-	var pickers := _feet_pickers(creator)
-	var clothing := pickers[0] as OptionButton
-	var armour := pickers[1] as OptionButton
-	return clothing != null and clothing == armour and clothing.disabled
-
-
-## Returns [clothing picker, armour picker]. During expansion both entries point
-## at the same read-only region picker. A later contract release may expose two.
+## Returns [clothing picker, armour picker].
 func _feet_pickers(creator: CharacterCreator) -> Array:
 	var clothing: OptionButton = null
 	var armour: OptionButton = null
@@ -157,7 +132,3 @@ func _fail(message: String) -> void:
 	push_error(message)
 	print("TEST FAIL — %s" % message)
 	get_tree().quit(1)
-
-
-func _exit_tree() -> void:
-	OS.set_environment(LAYERED_OUTFIT_ENV, _original_flag)

@@ -1,0 +1,12 @@
+{
+  "version": "next",
+  "date": "2026-12-24",
+  "title": "Dress in layers, from head to hands",
+  "notes": [
+    "The character creator now also offers goggles, a helm and gloves, without any launch setting.",
+    "Clothing and armour are chosen separately, so you can wear boots over your shoes and take them off again.",
+    "Characters you have already made keep exactly what they wear.",
+    "A garment under another one now says that it is hidden, such as goggles under the helm.",
+    "Still to improve: the helm, goggles and gloves have plain, flat materials, fingernails can show through the gloves up close, and there are only one or two pieces for each part of the body."
+  ]
+}

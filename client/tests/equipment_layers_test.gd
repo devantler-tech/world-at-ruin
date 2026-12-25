@@ -182,11 +182,9 @@ func _ready() -> void:
 			_fail("invalid layered recipe was accepted: %s" % JSON.stringify(bad))
 			return
 
-	# 8. THE EDITOR MUST NOT SILENTLY UNDRESS ANYONE. The creator has one picker
-	#    per region, so editing a region of a layered outfit used to replace the
-	#    whole list with one name — dropping the layer the picker cannot show.
-	#    Nothing produces a layered recipe yet, but THIS change is what makes the
-	#    array a valid persisted value, so the guard belongs with it.
+	# 8. THE EDITOR MUST NOT SILENTLY UNDRESS ANYONE. Editing one
+	#    layer of a region must never replace the whole list with one name, which
+	#    would drop the other layer.
 	var creator := preload("res://scripts/character_creator.gd").new()
 	creator._recipe = { "version": 4, "equipment": { "feet": ["shoes_cloth", "boots_worn"] } }
 	# It reads BOTH layers rather than stringifying the list — that misread is

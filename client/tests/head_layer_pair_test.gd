@@ -6,25 +6,19 @@ extends Node
 ##  1. eyewear and a helm are real baked pieces sharing the head region;
 ##  2. the helm occludes eyewear through registry data, including a real build;
 ##  3. both names are anchored in every forward-only equipment ledger;
-##  4. the new below-bar pair is not offered by the default creator, while the
-##     existing layered-outfit preview exposes independent clothing/armour
-##     controls and can originate the pair without flattening either layer;
-##  5. turning the preview off never makes an already-authored recipe unreadable.
+##  4. the creator exposes independent clothing/armour controls and can
+##     originate the pair without flattening either layer.
 ##
 ## Run: godot --headless --path client res://tests/head_layer_pair_test.tscn
 
 const EYEWEAR := "relic_goggles"
 const HELM := "ruin_drake_helm"
-const PREVIEW_ENV := "WAR_LAYERED_OUTFIT_PICKERS"
 const SHIPPED := "res://tests/data/shipped_equipment.txt"
 const SLOTS := "res://tests/data/shipped_piece_slots.txt"
 const LAYERS := "res://tests/data/shipped_piece_layers.txt"
 
-var _original_preview := ""
-
 
 func _ready() -> void:
-	_original_preview = OS.get_environment(PREVIEW_ENV)
 	var registry := CharacterFactory.equipment_registry()
 	var pieces: Dictionary = registry.get("pieces", {})
 	if EYEWEAR not in pieces or HELM not in pieces:
@@ -53,15 +47,13 @@ func _ready() -> void:
 		_fail("helm did not data-occlude eyewear: %s" % str(both))
 		return
 
-	# A real layered recipe must keep building even when the authoring preview
-	# is disabled. Flags control origination, never whether saved state survives.
-	OS.set_environment(PREVIEW_ENV, "")
+	# A saved recipe that wears both must keep building.
 	var built := CharacterFactory.build({
 		"version": CharacterFactory.LAYERED_EQUIPMENT_VERSION,
 		"equipment": {"head": [EYEWEAR, HELM]},
 	})
 	if built == null:
-		_fail("an already-authored head pair stopped building with the preview off")
+		_fail("an already-authored head pair stopped building")
 		return
 	add_child(built)
 	var skeleton := CharacterFactory.find_skeleton(built)
@@ -82,24 +74,8 @@ func _ready() -> void:
 			_fail("%s does not anchor '%s'" % [contract[0], contract[1]])
 			return
 
-	# Default-off means a new character cannot originate the below-bar pieces
-	# through the ordinary creator. The reader/build path above stays live.
-	if WardrobeTestSupport.layers_are_switched_off():
-		var default_player := Player.new()
-		add_child(default_player)
-		var default_creator := CharacterCreator.new()
-		add_child(default_creator)
-		default_creator.open(default_player, {"version": 1}, false)
-		if _picker_with(default_creator, EYEWEAR) != null \
-				or _picker_with(default_creator, HELM) != null:
-			_fail("the default creator offered the experimental head pair")
-			return
-		default_creator.free()
-		default_player.free()
-
-	# The existing opt-in layered editor exposes one control per head layer and
-	# writes both names without one replacing the other.
-	OS.set_environment(PREVIEW_ENV, "1")
+	# The creator has one control for each head layer and writes both names
+	# without one replacing the other.
 	var player := Player.new()
 	add_child(player)
 	var creator := CharacterCreator.new()
@@ -109,7 +85,7 @@ func _ready() -> void:
 	var armour := _picker_with(creator, HELM)
 	if clothing == null or armour == null or clothing == armour \
 			or clothing.disabled or armour.disabled:
-		_fail("the opted-in creator did not expose independent head-layer controls")
+		_fail("the creator did not expose independent head-layer controls")
 		return
 	if not _select(clothing, EYEWEAR) or not _select(armour, HELM):
 		return
@@ -119,7 +95,7 @@ func _ready() -> void:
 		_fail("the head controls flattened or misstamped the pair: %s" % str(creator._recipe))
 		return
 
-	print("TEST PASS — first head pair is baked, ledgered, data-occluded and opt-in authorable without making saved state flag-dependent")
+	print("TEST PASS — first head pair is baked, ledgered, data-occluded and offered by the creator")
 	get_tree().quit(0)
 
 
@@ -148,7 +124,3 @@ func _fail(message: String) -> void:
 	push_error(message)
 	print("TEST FAIL — %s" % message)
 	get_tree().quit(1)
-
-
-func _exit_tree() -> void:
-	OS.set_environment(PREVIEW_ENV, _original_preview)

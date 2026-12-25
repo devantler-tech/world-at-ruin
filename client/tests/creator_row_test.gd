@@ -6,7 +6,6 @@ func _ready() -> void:
 	var creator := CharacterCreator.new()
 	var host := VBoxContainer.new()
 	creator.call("_add_layer_outfit_picker", host, "torso", "clothing")
-	creator.set("_outfit_pickers", {})
 	creator.call("_add_layer_outfit_picker", host, "torso", "armor")
 	creator.call("_add_skin_picker", host)
 	var slider: HSlider = creator.call("_labeled_slider", host, "shape", -0.5, 0.75)

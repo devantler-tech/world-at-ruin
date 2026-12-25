@@ -2,9 +2,9 @@
   "date": "2026-07-23",
   "notes": [
     "The v0.50.0 reader release is now a published rollback target, so this separate build can safely write layered outfit saves for the first time.",
-    "Set WAR_LAYERED_OUTFIT_PICKERS=1 before launch to edit clothing and armour independently. Changing or removing one layer preserves the other exactly and stamps the layered recipe honestly.",
-    "The ordinary creator stays on its safe read-only region control for layered outfits. #336 tracks replacing these raw preview controls with an authored wardrobe before the flag becomes unnecessary."
+    "Clothing and armour can be edited independently. This began as a preview, and the character creator now offers it to every player. Changing or removing one layer preserves the other exactly and stamps the layered recipe honestly.",
+    "In this version the ordinary creator could show a layered outfit but not change it."
   ],
-  "title": "Layered outfit editing opens as a guarded preview",
+  "title": "Layered outfits can be edited for the first time",
   "version": "0.51.0"
 }

@@ -1,12 +1,11 @@
 extends Node
 ## Writer contract for the first hand-slot armour (#544, epic #222).
 ##
-## Capability 5 has a retained reader and an explicitly guarded writer:
+## Capability 5 has a retained reader and a writer:
 ##  1. the real reader registry and CharacterFactory can render `ashen_bindings`;
 ##  2. the stable update envelope advertises project-wide capability 7 reads
 ##     and the supported write stage without removing capability-5 vocabulary;
-##  3. the shipped default creator cannot originate the preview-only hand piece;
-##  4. the explicit layered-outfit preview can select, apply, save and reload it.
+##  3. the creator can select, apply, save and reload it.
 ##
 ## Run: godot --headless --path client res://tests/ashen_bindings_reader_test.tscn
 ## Visual evidence:
@@ -16,17 +15,12 @@ extends Node
 
 const PIECE := "ashen_bindings"
 const SLOT := "hands"
-const PREVIEW_ENV := "WAR_LAYERED_OUTFIT_PICKERS"
 const SHOT_ENV := "WAR_ASHEN_BINDINGS_SHOT"
 const MANIFEST_SEQUENCE := 43
 const MANIFEST_NOT_AFTER := "2026-07-30T12:00:00Z"
 
-var _original_preview := ""
-
 
 func _ready() -> void:
-	_original_preview = OS.get_environment(PREVIEW_ENV)
-
 	var registry := CharacterFactory.equipment_registry()
 	var pieces: Dictionary = registry.get("pieces", {})
 	if PIECE not in pieces:
@@ -95,25 +89,8 @@ func _ready() -> void:
 		return
 	built.free()
 
-	# The raw layered controls remain opt-in. A plain boot must not expose this
-	# below-bar preview piece through the single-region default surface.
-	if WardrobeTestSupport.layers_are_switched_off():
-		OS.set_environment(PREVIEW_ENV, "")
-		var default_player := Player.new()
-		add_child(default_player)
-		var default_creator := CharacterCreator.new()
-		add_child(default_creator)
-		default_creator.open(default_player, {"version": 1}, false)
-		if _picker_with(default_creator, PIECE) != null:
-			_fail("the default creator offered preview-only '%s'" % PIECE)
-			return
-		default_creator._close(false)
-		await get_tree().process_frame
-		default_player.free()
-
-	# The explicit preview drives the real OptionButton and apply signal, then
+	# The creator drives the real OptionButton and apply signal, then
 	# persists that emitted recipe through CharacterStore and reads it back.
-	OS.set_environment(PREVIEW_ENV, "1")
 	var player := Player.new()
 	add_child(player)
 	var creator := CharacterCreator.new()
@@ -121,7 +98,7 @@ func _ready() -> void:
 	creator.open(player, {"version": 1}, false)
 	var picker := _picker_with(creator, PIECE)
 	if picker == null or picker.disabled:
-		_fail("the layered-outfit preview did not expose enabled '%s'" % PIECE)
+		_fail("the creator did not offer '%s'" % PIECE)
 		return
 	if not _select_item(picker, PIECE):
 		return
@@ -150,7 +127,7 @@ func _ready() -> void:
 		return
 	player.free()
 
-	print("TEST PASS — capability-5 writer keeps ashen bindings preview-only while the opt-in creator applies, saves and reloads the hand armour")
+	print("TEST PASS — the creator applies, saves and reloads the hand armour")
 	get_tree().quit(0)
 
 
@@ -263,7 +240,3 @@ func _fail(message: String) -> void:
 	push_error(message)
 	print("TEST FAIL — %s" % message)
 	get_tree().quit(1)
-
-
-func _exit_tree() -> void:
-	OS.set_environment(PREVIEW_ENV, _original_preview)

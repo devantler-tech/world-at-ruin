@@ -199,18 +199,13 @@ stamp `N` only when the new shape is present, reports the real write version in 
 The first active use of that sequence is capability 2: recipe-version-4 layered equipment became
 readable in v0.32.0, but builds through v0.49.0 still published a capability-1 read ceiling. v0.50.0
 is the retained expansion release: it publishes reads 2 while writes remain 1 and keeps every
-production writer unreachable. The separate contract release may now activate the opt-in writer,
-raise writes to 2 and append 2 to the capability ledger. The raw preview remains behind
-`WAR_LAYERED_OUTFIT_PICKERS=1` until #336 delivers an authored wardrobe surface; the flag controls
-exposure, not the already-completed two-release compatibility sequence.
+production writer unreachable. The separate contract release activated the writer, raised writes to 2
+and appended 2 to the capability ledger. The character creator offers every layer to every player.
 
 The current character writer vocabulary is capability 5. The reader registry and production writer vocabulary
 contain `ashen_bindings` at `hands/armor`, backed by the retained v0.69.0 capability-5 reader.
-The shipped default creator keeps this below-bar hand piece hidden, while
-`WAR_LAYERED_OUTFIT_PICKERS=1` exposes the raw armour-layer control that may originate, save and
-reload it. The project-wide read and write capability is 7 for the active vault-v5 mastery
-contract. That
-does not change which character vocabulary capability 5 permits the creator to originate.
+The character creator may originate, save and reload it. The project-wide write capability is
+7 for the active vault-v5 mastery contract, and the read capability is 8. That does not change which character vocabulary capability 5 permits the creator to originate.
 
 ### Progression vault
 

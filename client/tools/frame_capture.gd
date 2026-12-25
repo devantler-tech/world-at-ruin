@@ -1574,33 +1574,32 @@ func _capture_first_run(dir: String, main: Node) -> void:
 	shots += 1
 
 	# A row of names is not frame evidence for the wearable meshes behind those
-	# names. Drive the opted-in creator through every production-active
+	# names. Drive the creator through every production-active
 	# region/layer while its real control is visible. This includes the head pair
 	# in layer order (eyewear, then the helm suppressing it) and the activated
 	# hand armour; these are real player authoring calls, not meshes instanced
 	# around the creator (#329, #653).
-	if CharacterCreator.layered_outfit_pickers_enabled():
-		var capture_player := creator.get("_player") as Player
-		if capture_player == null:
-			_fail("the first-run creator lost its player — cannot render the wardrobe evidence")
+	var capture_player := creator.get("_player") as Player
+	if capture_player == null:
+		_fail("the first-run creator lost its player — cannot render the wardrobe evidence")
+		return
+	for state: Dictionary in outfit_capture_states(CharacterFactory.equipment_registry()):
+		var slot := String(state["slot"])
+		var layer := String(state["layer"])
+		var slot_pickers: Variant = (creator.get("_outfit_pickers") as Dictionary).get(slot)
+		if not (slot_pickers is Dictionary) or not (slot_pickers as Dictionary).has(layer):
+			_fail("the creator has no %s %s control — cannot render its evidence"
+				% [slot, layer])
 			return
-		for state: Dictionary in outfit_capture_states(CharacterFactory.equipment_registry()):
-			var slot := String(state["slot"])
-			var layer := String(state["layer"])
-			var slot_pickers: Variant = (creator.get("_outfit_pickers") as Dictionary).get(slot)
-			if not (slot_pickers is Dictionary) or not (slot_pickers as Dictionary).has(layer):
-				_fail("the opted-in creator has no %s %s control — cannot render its evidence"
-					% [slot, layer])
-				return
-			creator.call("_set_recipe_equipment", slot, layer, state["piece"])
-			capture_player.set_character(creator.get("_recipe"))
-			creator.call("_sync_sliders_from_recipe")
-			scroll.ensure_control_visible((slot_pickers as Dictionary)[layer] as Control)
-			for i in UI_SETTLE_FRAMES:
-				await get_tree().process_frame
-			if not await _shoot(dir, state["shot"], creator):
-				return
-			shots += 1
+		creator.call("_set_recipe_equipment", slot, layer, state["piece"])
+		capture_player.set_character(creator.get("_recipe"))
+		creator.call("_sync_sliders_from_recipe")
+		scroll.ensure_control_visible((slot_pickers as Dictionary)[layer] as Control)
+		for i in UI_SETTLE_FRAMES:
+			await get_tree().process_frame
+		if not await _shoot(dir, state["shot"], creator):
+			return
+		shots += 1
 	scroll.scroll_vertical = 0
 	await get_tree().process_frame
 	# The shaping controls now sit inside a section that is COLLAPSED by default
@@ -1679,10 +1678,6 @@ func _capture_first_run(dir: String, main: Node) -> void:
 		for layer: String in CharacterCreator.pickable_layers(
 				CharacterFactory.equipment_registry(), slot):
 			creator.call("_set_recipe_equipment", slot, layer, "")
-	var capture_player := creator.get("_player") as Player
-	if capture_player == null:
-		_fail("the first-run creator lost its player — cannot render the empty-wardrobe base layer")
-		return
 	capture_player.set_character(creator.get("_recipe"))
 	creator.call("_sync_sliders_from_recipe")
 	for i in UI_SETTLE_FRAMES:
@@ -3942,8 +3937,7 @@ func _find_scroll(node: Node) -> ScrollContainer:
 	return null
 
 
-## The lowest real wardrobe control, regardless of whether the creator exposes
-## one picker per region or the opted-in dictionary of layer-specific pickers.
+## The lowest real wardrobe control, across every region and layer.
 ## Choosing by rendered position rather than dictionary order keeps the capture
 ## tied to what can actually fall below the viewport.
 func _bottom_outfit_picker(creator: CharacterCreator) -> Control:
@@ -3952,16 +3946,9 @@ func _bottom_outfit_picker(creator: CharacterCreator) -> Control:
 		return null
 	var bottom: Control = null
 	for slot: Variant in by_slot:
-		var controls: Variant = (by_slot as Dictionary)[slot]
-		if controls is Dictionary:
-			for layer: Variant in controls:
-				var candidate: Variant = (controls as Dictionary)[layer]
-				if candidate is Control and (bottom == null \
-						or (candidate as Control).global_position.y > bottom.global_position.y):
-					bottom = candidate as Control
-		elif controls is Control and (bottom == null \
-				or (controls as Control).global_position.y > bottom.global_position.y):
-			bottom = controls as Control
+		for candidate: Control in (by_slot[slot] as Dictionary).values():
+			if bottom == null or candidate.global_position.y > bottom.global_position.y:
+				bottom = candidate
 	return bottom
 
 

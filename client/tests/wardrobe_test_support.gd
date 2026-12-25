@@ -19,9 +19,3 @@ static func select_item(picker: OptionButton, item_name: String) -> bool:
 			picker.item_selected.emit(index)
 			return true
 	return false
-
-
-## Whether the creator still hides separate armour layers behind a switch (#336).
-## Tests of the hidden state apply only while the switch exists.
-static func layers_are_switched_off() -> bool:
-	return (CharacterCreator as Script).get_script_constant_map().has("LAYERED_OUTFIT_PICKERS_ENV")

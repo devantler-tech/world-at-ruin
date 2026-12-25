@@ -28,33 +28,9 @@ given, saved characters must keep their shape and equipment.
 
 | Preview | Launch setting | Retirement issue | Waiting since | Decision due |
 |---|---|---|---|---|
-| [Layered outfit pickers](#layered-outfit-pickers) | `WAR_LAYERED_OUTFIT_PICKERS` | [#336](https://github.com/devantler-tech/world-at-ruin/issues/336) | 2026-07-22 | — |
 | [Regional exposed stone](#regional-exposed-stone) | `WAR_REGION_STONE` | [#1287](https://github.com/devantler-tech/world-at-ruin/issues/1287) | 2026-10-08 | 2026-11-07 |
 
 "Waiting since" is the day the retirement issue was opened.
-
-## Layered outfit pickers
-
-**Launch setting:** `WAR_LAYERED_OUTFIT_PICKERS=1`. **Retires through:**
-[#336](https://github.com/devantler-tech/world-at-ruin/issues/336).
-
-**What the player sees change:** the character creator offers one row per body region and
-layer, so clothing and armour can be chosen separately, including the head, feet and hand
-armour pieces.
-
-| Switch off | Switch on |
-|---|---|
-| ![Three outfit rows](../evidence/issue-1457-preview-judgement/layered-outfit-off.png) | ![Seven outfit rows with raw piece names](../evidence/issue-1457-preview-judgement/layered-outfit-on.png) |
-
-[All frames and how they were taken](../evidence/issue-1457-preview-judgement/README.md#layered-outfit-pickers-war_layered_outfit_pickers-336)
-
-**Still unfinished, from #336:**
-
-> The reserved controls still use raw registry names and text-only rows.
-
-> #227 delivers player-facing wardrobe labels and authored visual choices for every exposed layer control.
-
-**Decide:** flip on · iterate (name the gap) · remove.
 
 ## Regional exposed stone
 
