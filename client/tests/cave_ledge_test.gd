@@ -15,7 +15,8 @@ extends DelayedBootScenario
 ## Run: godot --headless --path client res://tests/cave_ledge_test.tscn
 
 const START_TICK := 40
-const TICKS := 480
+const LEDGE_TICKS := 240
+const OUTSIDE_TICKS := 480
 ## How far the tunnel has to be walked to be past the ledge, metres. It lies about 7 m in.
 const PAST := 9.0
 ## How far below the waking point the cave floor lies at most, metres.
@@ -27,11 +28,14 @@ const OUTSIDE_FROM := Vector2(38.0, 6.0)
 const OUTSIDE_DIRECTION := 80.0
 ## A step up onto the low rocks around the cave is fine, metres above the ground.
 const OUTSIDE_CLIMB := 4.0
+## The outside walk gets this high at least, or it never reached the rock.
+const OUTSIDE_REACHED := 2.0
 
 var _walkers: Dictionary[String, Player] = {}
 var _from := Vector3.ZERO
 var _ahead := Vector3.ZERO
 var _climber: Player
+var _climbed := 0.0
 var _world: WorldGen
 var _fell: PackedStringArray = []
 
@@ -53,17 +57,22 @@ func _physics_process(_delta: float) -> void:
 			walker.queue_free()
 			_walkers.erase(walk)
 	var at := _climber.global_position
-	if at.y > _world.walkable_height_at(at.x, at.z) + OUTSIDE_CLIMB:
+	_climbed = maxf(_climbed, at.y - _world.walkable_height_at(at.x, at.z))
+	if _climbed > OUTSIDE_CLIMB:
 		_fail("a player can climb onto the cave from outside, at %s" % at.snapped(Vector3.ONE * 0.1))
 		return
-	if _fell.is_empty() and _ticks < START_TICK + TICKS:
+	var patience := OUTSIDE_TICKS if _walkers.is_empty() else LEDGE_TICKS
+	if _fell.is_empty() and _ticks < START_TICK + patience:
 		return
 	Input.action_release("move_forward")
 	if not _fell.is_empty():
 		_fail("fell out of the world: " + "; ".join(_fell))
 		return
 	if _walkers.is_empty():
-		_finish("%d walks passed the ledge" % (TURNS.size() * SIDES.size()))
+		if _climbed < OUTSIDE_REACHED:
+			_fail("the outside walk only got %.1f m high, so it never reached the cave's rock" % _climbed)
+			return
+		_finish("%d walks passed the ledge, and the outside walk got %.1f m high" % [TURNS.size() * SIDES.size(), _climbed])
 		return
 	var stuck: PackedStringArray = []
 	for walk: String in _walkers:
