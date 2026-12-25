@@ -37,6 +37,9 @@ const STICK_DEADZONE := 0.2
 const BODY_GROUND_MARGIN_M := 0.05
 
 var spawn_point := Vector3.ZERO
+## What the wanderer looks at after waking at [member spawn_point]. The origin is
+## the Wardens' Shrine; the starter cave looks along its way out instead.
+var respawn_facing := Vector3.ZERO
 ## Analytic terrain height lookup (set by main.gd to WorldGen.height_at). The
 ## terrain is a pure heightfield, so a body below it is always an invalid
 ## physics state — used to self-heal embedding/tunneling instead of wedging.
@@ -644,7 +647,7 @@ func respawn() -> void:
 	velocity = Vector3.ZERO
 	_step_stride_speed = 0.0
 	_step_stride_direction = Vector3.ZERO
-	face_toward(Vector3.ZERO)
+	face_toward(respawn_facing)
 	respawned.emit()
 
 ## Move where the wanderer wakes after a fall — attuning a respawn point (the
@@ -653,6 +656,7 @@ func respawn() -> void:
 ## the live world re-derives for the attuned shrine.
 func set_respawn_point(point: Vector3) -> void:
 	spawn_point = point
+	respawn_facing = Vector3.ZERO
 
 ## The direction the wanderer is aiming, flattened to the ground plane — the
 ## camera's look direction. The interaction controller uses it to decide what

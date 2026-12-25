@@ -1,0 +1,9 @@
+{
+  "version": "next",
+  "date": "2026-12-25",
+  "title": "You wake facing the way out",
+  "notes": [
+    "In the starter cave you now wake looking along the tunnel that leads outside, not at a dark wall. The same happens when you wake there again after a fall.",
+    "The tunnel still bends before it reaches daylight, so you follow the torches first and see the sky a little later."
+  ]
+}

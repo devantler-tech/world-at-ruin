@@ -7,10 +7,14 @@ extends DelayedBootScenario
 ##     not eject him from below the heightfield (the v0.1.5 net exemption).
 ##  3. The spine is walkable: consecutive path waypoints see each other
 ##     (no collapsed tunnel), and the mouth opens to the sky at grade.
+##  4. The wanderer wakes, and wakes again after a fall, looking along the way out
+##     and can walk that way; attuning the shrine turns later waking to the shrine.
 ##
 ## Run: godot --headless --path client res://tests/starter_cave_test.tscn
 
 const ASSERT_TICK := 40
+## Open space a waking wanderer needs in front of them, metres.
+const MIN_CLEAR_VIEW := 6.0
 
 var _spawn := Vector3.ZERO
 
@@ -64,6 +68,11 @@ func _physics_process(_delta: float) -> void:
 			_fail("tunnel %d is blocked at %s" % [i, hit["position"]])
 			return
 
+	var problem := _waking_problem(space, world, player, to_world * path[2])
+	if problem != "":
+		_fail(problem)
+		return
+
 	# The mouth opens at grade. The hull may roof the walk-out as a rock
 	# porch, so measure at WALKING height: the doorway must be clear straight
 	# out, and the ground under the porch must sit near mouth level.
@@ -85,6 +94,27 @@ func _physics_process(_delta: float) -> void:
 		return
 
 	_finish("spawn %s, mouth %s, outside step %.2f" % [spawn, mouth_world, step])
+
+
+func _waking_problem(space: PhysicsDirectSpaceState3D, world: WorldGen, player: Player,
+		bend: Vector3) -> String:
+	var eye := world.cave_spawn_point() + Vector3.UP * 0.6
+	var way_out := bend - eye
+	way_out.y = 0.0
+	for waking: String in ["first waking", "waking after a fall"]:
+		if player.aim_forward().dot(way_out.normalized()) < 0.999:
+			return "%s does not look along the way out" % waking
+		if not _ray(space, eye, eye + player.aim_forward() * MIN_CLEAR_VIEW).is_empty():
+			return "%s looks at a wall less than %.0f m away" % [waking, MIN_CLEAR_VIEW]
+		player.face_toward(player.global_position - way_out)
+		player.respawn()
+	player.set_respawn_point(world.shrine_respawn_point())
+	player.respawn()
+	var to_shrine := -player.global_position
+	to_shrine.y = 0.0
+	if player.aim_forward().dot(to_shrine.normalized()) < 0.999:
+		return "waking at the attuned shrine does not look at the shrine"
+	return ""
 
 
 func _ray(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3) -> Dictionary:
