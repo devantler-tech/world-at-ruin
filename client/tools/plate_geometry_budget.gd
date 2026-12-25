@@ -32,6 +32,8 @@ extends Node
 ## `WAR_PLATE_BUDGET_SHOT_DIR=<dir>` to write `plates-off.png`, `plates-shader.png`
 ## (the shader's plate paint with the overlay hidden) and `plates-on.png` of the
 ## measured frame — the close-range before/after evidence the PR carries.
+## Set `WAR_PLATE_BUDGET_SIZE=2560x1440` to draw at another size. The picture is drawn at
+## that size and scaled to the window, so it may be larger than the screen.
 ## Exit 0 is a pass within budget, 1 a measured failure, 2 an unusable
 ## measurement (headless, wrong resolution, no volumetrics, GPU timer silent).
 
@@ -65,6 +67,10 @@ func _ready() -> void:
 	if DisplayServer.get_name() == "headless":
 		_unusable("run WINDOWED — a headless run renders nothing and measures nothing")
 		return
+	var wanted := _wanted_size()
+	if wanted == Vector2i.ZERO:
+		_unusable("WAR_PLATE_BUDGET_SIZE must look like 2560x1440")
+		return
 	_main = load("res://scenes/main.tscn").instantiate()
 	get_tree().root.add_child.call_deferred(_main)
 	await get_tree().process_frame
@@ -75,10 +81,10 @@ func _ready() -> void:
 	if _world == null:
 		_unusable("no WorldGen under World — nothing to measure")
 		return
-	var size := get_viewport().get_visible_rect().size
-	if Vector2i(size) != EXPECTED_SIZE:
-		_unusable("the viewport is %s, the budget is defined at %s — pass --resolution 1280x720"
-			% [Vector2i(size), EXPECTED_SIZE])
+	var size := get_viewport().get_texture().get_size()
+	if Vector2i(size) != wanted:
+		_unusable("the viewport is %s, wanted %s — pass --resolution 1280x720"
+			% [Vector2i(size), wanted])
 		return
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
@@ -160,7 +166,7 @@ func _ready() -> void:
 		+ "wall_off_p50=%.3f wall_off_p95=%.3f wall_shader_p95=%.3f wall_on_p50=%.3f wall_on_p95=%.3f wall_off_again_p95=%.3f "
 		+ "wall_overlay_delta_p95=%.3f wall_treatment_delta_p95=%.3f "
 		+ "state_difference=%.4f eye=%s site=%s")
-		% [EXPECTED_SIZE.x, EXPECTED_SIZE.y, "on" if volumetrics else "off", MEASURE_FRAMES,
+		% [wanted.x, wanted.y, "on" if volumetrics else "off", MEASURE_FRAMES,
 			int(stats[&"candidates"]), int(stats[&"slabs"]), int(stats[&"exposed"]),
 			int(stats[&"built"]), int(stats[&"vertices"]), int(stats[&"triangles"]),
 			int(stats[&"surfaces"]), int(off[&"draw_calls"]), int(on[&"draw_calls"]), draw_delta,
@@ -247,6 +253,22 @@ func _measure(state: String, plates: bool, overlay_visible: bool) -> Dictionary:
 		&"primitives": primitives,
 	}
 
+
+
+## The size to draw at: the budget's own, or the one asked for. Zero when it cannot be read.
+func _wanted_size() -> Vector2i:
+	var asked := OS.get_environment("WAR_PLATE_BUDGET_SIZE")
+	if asked.is_empty():
+		return EXPECTED_SIZE
+	var parts := asked.split("x")
+	if parts.size() != 2 or not parts[0].is_valid_int() or not parts[1].is_valid_int():
+		return Vector2i.ZERO
+	var size := Vector2i(int(parts[0]), int(parts[1]))
+	var window := get_window()
+	window.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
+	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE
+	window.content_scale_size = size
+	return size
 
 
 func _save_frame(state: String) -> void:
