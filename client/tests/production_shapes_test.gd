@@ -2,6 +2,12 @@ extends Node
 ## Frozen public outputs from main 7f9fa91, before helper extraction. The
 ## baseline is generated once from the original implementations, never from
 ## the helpers under test.
+##
+## Godot 4.8 draws the leaf and grass cutouts slightly differently (at most 4 of 255 colour
+## steps, 1 of transparency), so their 24 checksums are kept per engine version (#1623).
+## Names, recipes, terrain and shapes are the same in both.
+
+const TEXTURES_4_8 := "res://tests/data/production_shapes_textures_4_8.json"
 
 func _ready() -> void:
 	var actual := _observations()
@@ -19,6 +25,8 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var expected = JSON.parse_string(file.get_as_text())
+	if Engine.get_version_info()["hex"] >= 0x040800:
+		expected["textures"] = JSON.parse_string(FileAccess.get_file_as_string(TEXTURES_4_8))
 	if actual != expected:
 		print("TEST FAIL -- production shape outputs changed: ", JSON.stringify(actual))
 		get_tree().quit(1)
