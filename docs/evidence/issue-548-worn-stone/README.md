@@ -33,8 +33,14 @@ raised edges** (1.229 and 1.010 ms); the other four measured 0.17–0.42 ms. Thi
 touch those edges, so other load is the likely cause, but that is not proven. Repeat this on a
 quiet machine before the preview is switched on.
 
-Not measured: slower computers, Windows and Linux graphics, and higher resolutions. Only still
-frames were compared, not movement.
+Not measured: slower computers, Windows and Linux graphics, and higher resolutions.
+
+## Shimmer while moving
+
+`plate_crawl.tscn` moves the camera a quarter of a pixel and counts how much ground flickers.
+With only `WAR_GROUND_PLATES=1`, on the same machine, 0.0004 of the ground flickered before
+and 0.0003 after (two runs, same result). With `WAR_REGION_STONE=1` as well, the filmed spot
+holds no slabs, so the tool gave no verdict.
 
 ## Reference and remaining gap
 
