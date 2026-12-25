@@ -222,6 +222,14 @@ const SHRINE_WARDENS := "wardens_shrine"
 const DISCOVERY_STARTER_CAVE := "starter_cave"
 const DISCOVERY_WARDENS_SHRINE := SHRINE_WARDENS
 const KNOWN_DISCOVERIES := [DISCOVERY_STARTER_CAVE, DISCOVERY_WARDENS_SHRINE]
+## The regions a wanderer can find, saved with the places above and just as
+## permanent: shipped_lands.txt anchors each id to its region. The Ashflats are
+## not here, because everyone starts there.
+const KNOWN_LANDS := {
+	"land_bonepale": &"bonepale",
+	"land_cinderreach": &"cinderreach",
+	"land_rustmoor": &"rustmoor",
+}
 
 ## Every attunement name this build RECOGNISES — i.e. can still act on, not
 ## merely preserve. This is the live half of the forward-only guarantee, and it
@@ -248,7 +256,7 @@ static func recognises(name: String) -> bool:
 
 ## Whether this build can still register and act on a persisted discovery id.
 static func recognises_discovery(name: String) -> bool:
-	return name in KNOWN_DISCOVERIES
+	return name in KNOWN_DISCOVERIES or name in KNOWN_LANDS
 
 
 ## The active vault path: the WAR_VAULT_PATH override when set, else the shipped

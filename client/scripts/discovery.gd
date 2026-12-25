@@ -67,6 +67,15 @@ func observe(position: Vector3) -> Array[String]:
 	return found
 
 
+## Mark a place found that has no centre and radius, such as a whole region: the
+## caller knows the wanderer is there. Returns true only the first time.
+func mark(id: String) -> bool:
+	if id.is_empty() or _discovered.has(id):
+		return false
+	_discovered[id] = true
+	return true
+
+
 ## Whether the place `id` has been found. Safe (false) for an unknown id.
 func is_discovered(id: String) -> bool:
 	return _discovered.has(id)
