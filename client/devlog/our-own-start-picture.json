@@ -4,6 +4,6 @@
   "title": "The game starts with its own emblem",
   "notes": [
     "While the game loads you now see World at Ruin's emblem on a dark background, not the logo of the engine it is built on.",
-    "The picture is still plain and does not show how far the loading has come."
+    "The picture is still plain. It shows neither the name of the game nor how far the loading has come."
   ]
 }
