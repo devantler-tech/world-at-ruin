@@ -197,9 +197,15 @@ func TestListAttemptUsesExactAttemptAndFleetSelector(t *testing.T) {
 			if len(actions) != 1 {
 				t.Fatalf("client actions = %d, want one list: %#v", len(actions), actions)
 			}
-			listAction, ok := actions[0].(clienttesting.ListAction)
+			listAction, ok := actions[0].(clienttesting.ListActionImpl)
 			if !ok {
-				t.Fatalf("action = %T, want ListAction", actions[0])
+				t.Fatalf("action = %T, want ListActionImpl", actions[0])
+			}
+			// An empty resource version asks for the most recent state. "0" would
+			// accept an old cached list, which can hide a duplicate allocation.
+			if options := listAction.ListOptions; options.ResourceVersion != "" ||
+				options.ResourceVersionMatch != "" {
+				t.Fatalf("list options = %+v, want a consistent read", options)
 			}
 			selector := listAction.GetListRestrictions().Labels
 			if !selector.Matches(mapLabels{
