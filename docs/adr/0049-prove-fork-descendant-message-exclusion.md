@@ -34,6 +34,6 @@ comparison accepts that exact packet. It does not prevent fork or in-process
 proxying, establish claim custody or prove independent gameplay authority.
 Those remain #1345/#1346/#1341. Retirement remains #1192.
 
-Contracts: [clone and pidfds](https://man7.org/linux/man-pages/man2/clone.2.html),
-[exact terminal waits](https://man7.org/linux/man-pages/man2/wait.2.html),
+Contracts: [clone and pidfds](https://manpages.debian.org/trixie/manpages-dev/clone.2.en.html),
+[exact terminal waits](https://manpages.debian.org/trixie/manpages-dev/wait.2.en.html),
 [multithreaded Go fork constraints](https://github.com/golang/go/blob/go1.27.2/src/syscall/exec_linux.go).
