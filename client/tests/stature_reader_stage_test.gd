@@ -102,11 +102,13 @@ func _check_historical_inputs() -> void:
 		return
 	var document: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(HISTORICAL_INPUTS))
 	# Godot 4.7.2 and 4.8 write different default settings into the import files, and
-	# the engine rewrites them on its first scan. Each file may match either version.
+	# the engine rewrites them on its first scan. A file listed for 4.8 may match either
+	# version; every other file has one. A missing file has an empty hash and matches none.
 	var godot_4_8: Dictionary = document["godot_4_8_sha256"]
 	for path: String in document["sha256"]:
 		var actual := FileAccess.get_sha256(path)
-		_check(actual == document["sha256"][path] or actual == godot_4_8.get(path, ""),
+		var pinned: String = document["sha256"][path]
+		_check(actual == pinned or actual == godot_4_8.get(path, pinned),
 			"historical source/asset input stays exact: %s" % path)
 
 
