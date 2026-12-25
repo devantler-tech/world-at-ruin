@@ -13,7 +13,8 @@ const MAX_DRIFT_ERROR := 0.000002
 const KINDS := [&"rock", &"basalt", &"ferric", &"pale"]
 const POINTS: Array[Vector2] = [Vector2(-18.0, -54.0), Vector2(0.939652, 0.905279), Vector2(0.962708, 0.910316),
 	Vector2(7.074132, 18.511341), Vector2(7.097732, 18.511341), Vector2(7.085932, 18.499540),
-	Vector2(7.085932, 18.523142), Vector2(-96.0, -71.0), Vector2(6.0, 16.0)]
+	Vector2(7.085932, 18.523142), Vector2(-96.0, -71.0), Vector2(6.0, 16.0),
+	Vector2(-97.0, 55.0), Vector2(-95.0, -30.0)]
 const SHADER := """shader_type canvas_item;
 render_mode unshaded;
 #include "res://shaders/terrain_surface.gdshaderinc"

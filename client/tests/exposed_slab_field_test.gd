@@ -156,8 +156,8 @@ func _test_exposure_fixture(field: RefCounted) -> void:
 ## the shader rounds it one ULP lower before adding rock_mix and exposes it.
 func _test_smoothstep_precision_fixture(field: RefCounted) -> void:
 	var result := field.call("sample", 1409, Vector2(6.0, 16.0), {
-		&"rock_mix": 0.23912811279297,
-		&"exposure_width": 0.19711712002754,
+		&"rock_mix": 0.23912248015404,
+		&"exposure_width": 0.19712212681770,
 	}) as Dictionary
 	var drift := float(result.get(&"drift", -1.0))
 	if absf(drift - 0.40477067232132) > EPS:

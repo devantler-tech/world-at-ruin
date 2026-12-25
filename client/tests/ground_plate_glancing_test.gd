@@ -2,13 +2,15 @@ extends "res://tools/plate_crossing_sweep.gd"
 ## Regressions from the shipped sweep: actual uphill crossings, not arrival
 ## tolerance beside an edge.
 
-## Lips at the top of steep slopes, with the approach that used to stop a player:
-## one stride left the body on the lip's edge, whose rounded contact read as too
-## steep to stand on (#548).
+## Every lip of the shipped seed, 10 cm or taller, that used to stop a player, with
+## the approach: one stride left the body on the lip's edge, whose rounded contact
+## read as too steep to stand on (#548).
 const STEEP := [
 	[Vector2(89.28792, -92.3275), 45.0], [Vector2(63.31719, -84.08609), 90.0],
 	[Vector2(-92.59369, -62.25723), 90.0], [Vector2(17.23977, -52.70345), 90.0],
-	[Vector2(75.2477, -37.03333), 90.0],
+	[Vector2(75.2477, -37.03333), 90.0], [Vector2(-79.3781, 55.18402), 90.0],
+	[Vector2(57.95663, 58.22574), 90.0], [Vector2(44.4736, 88.7513), 90.0],
+	[Vector2(-84.76933, 92.62291), 90.0],
 ]
 
 
@@ -39,7 +41,7 @@ func _ready() -> void:
 		print("TEST FAIL: fewer than twelve regression paths were exercised: ", crossed)
 		get_tree().quit(1)
 		return
-	var every_lip := _cases(1, 500)
+	var every_lip := _cases(1, 100000)
 	for steep: Array in STEEP:
 		var at := every_lip.filter(func(c: Dictionary) -> bool:
 			return (c[&"mid"] as Vector2).distance_to(steep[0]) < 0.001)

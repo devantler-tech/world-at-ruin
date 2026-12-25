@@ -355,6 +355,9 @@ func _check_world_conformance(world: WorldGen, mesh: ArrayMesh) -> void:
 	var half := WorldGen.SIZE * 0.5
 	var slack := 0.001
 	var drawn := _drawn_normals(world)
+	if not _failures.is_empty():
+		return
+	var tops := 0
 	for tri in range(0, indices.size(), 3):
 		var corners := [vertices[indices[tri]], vertices[indices[tri + 1]], vertices[indices[tri + 2]]]
 		var declared := normals[indices[tri]]
@@ -381,6 +384,7 @@ func _check_world_conformance(world: WorldGen, mesh: ArrayMesh) -> void:
 				return
 			offsets.append(v.y - ground)
 		if declared.y > 0.5:
+			tops += 1
 			for offset in offsets:
 				if offset < ExposedSlabGeometry.MIN_THICKNESS - slack \
 						or offset > ExposedSlabGeometry.MAX_THICKNESS + slack:
@@ -412,6 +416,8 @@ func _check_world_conformance(world: WorldGen, mesh: ArrayMesh) -> void:
 				if not is_top and not is_bottom:
 					_fail("a side vertex sits %.4f from the ground — neither lip nor skirt" % offset)
 					return
+	if tops == 0:
+		_fail("the overlay has side faces but no raised top")
 
 
 ## The same-run toggle the measurement tools depend on: it flips the uniform and
@@ -482,10 +488,15 @@ func _lit_like_ground(corners: Array, lights: Array, ground: Callable) -> bool:
 func _drawn_normals(world: WorldGen) -> Dictionary:
 	var arrays := (world.get_node("Terrain") as MeshInstance3D).mesh.surface_get_arrays(0)
 	var vertices := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var normals := arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array
 	var by_point := {}
 	for index in vertices.size():
 		var at := Vector2(vertices[index].x, vertices[index].z) / WorldGen.SIZE * WorldGen.QUADS
-		by_point[Vector2i((at + Vector2.ONE * WorldGen.QUADS * 0.5).round())] = arrays[Mesh.ARRAY_NORMAL][index]
+		var point := Vector2i((at + Vector2.ONE * WorldGen.QUADS * 0.5).round())
+		if normals[index].dot(by_point.get(point, normals[index])) < 0.9999:
+			_fail("the drawn ground is not smooth at %s, so raised tops cannot be lit like it" % vertices[index])
+			break
+		by_point[point] = normals[index]
 	return by_point
 
 
