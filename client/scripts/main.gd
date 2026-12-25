@@ -239,8 +239,12 @@ func _ready() -> void:
 	# With the raised exposed-stone preview on, its slab lips are ledges the
 	# wanderer has to be able to walk up (#548); 0 otherwise, which is no step.
 	_player.enable_step(world.ground_plates_step_height())
-	# The mouth faces the shrine, so facing the shrine faces the light.
-	_player.face_toward(Vector3.ZERO)
+	# Look along the first tunnel on the way out. The shrine lies behind solid rock
+	# from here, so facing it showed a dark wall instead of the light. The spine runs
+	# mouth, entrance, bend, main chamber; the wanderer wakes in that chamber.
+	var spine: Array = CaveSystemGen.layout(WorldGen.CAVE_SEED)["path"]
+	_player.respawn_facing = world.cave_to_world() * (spine[2] as Vector3)
+	_player.face_toward(_player.respawn_facing)
 	# Save only stable semantic ids, never generated coordinates: both places
 	# can move when world generation evolves without invalidating progression.
 	_discovery.add(DISCOVERY_STARTER_CAVE, world.cave_spawn_point(),

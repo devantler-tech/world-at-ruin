@@ -39,8 +39,16 @@ const STICK_DEADZONE := 0.2
 ## How far past a resting capsule's slope ride the body may stand off the ground
 ## under it and still have the gaits plant their feet on that ground (#909).
 const BODY_GROUND_MARGIN_M := 0.05
+## The steepest ground the wanderer walks up inside a cave, radians. The tunnel out
+## of the starter cave crosses a low ledge of 49 degrees, just over the engine's 45,
+## and stopped everyone who did not jump (#1992). Open ground keeps the 45.
+const CAVE_FLOOR_MAX_ANGLE := deg_to_rad(55.0)
+const OPEN_FLOOR_MAX_ANGLE := deg_to_rad(45.0)
 
 var spawn_point := Vector3.ZERO
+## What the wanderer looks at after waking at [member spawn_point]. The origin is
+## the Wardens' Shrine; the starter cave looks along its way out instead.
+var respawn_facing := Vector3.ZERO
 ## Analytic terrain height lookup (set by main.gd to WorldGen.height_at). The
 ## terrain is a pure heightfield, so a body below it is always an invalid
 ## physics state — used to self-heal embedding/tunneling instead of wedging.
@@ -318,6 +326,9 @@ func _physics_process(delta: float) -> void:
 	if is_predicted():
 		_predicted_physics(delta)
 		return
+	var in_cave: bool = underground_provider.is_valid() \
+		and underground_provider.call(global_position.x, global_position.z)
+	floor_max_angle = CAVE_FLOOR_MAX_ANGLE if in_cave else OPEN_FLOOR_MAX_ANGLE
 	if is_on_floor() and velocity.y <= 0.0:
 		_jumped = false
 	if not is_on_floor():
@@ -685,7 +696,7 @@ func respawn() -> void:
 	velocity = Vector3.ZERO
 	_step_stride_speed = 0.0
 	_step_stride_direction = Vector3.ZERO
-	face_toward(Vector3.ZERO)
+	face_toward(respawn_facing)
 	respawned.emit()
 
 ## Move where the wanderer wakes after a fall — attuning a respawn point (the
@@ -694,6 +705,7 @@ func respawn() -> void:
 ## the live world re-derives for the attuned shrine.
 func set_respawn_point(point: Vector3) -> void:
 	spawn_point = point
+	respawn_facing = Vector3.ZERO
 
 ## The direction the wanderer is aiming, flattened to the ground plane — the
 ## camera's look direction. The interaction controller uses it to decide what
@@ -704,8 +716,8 @@ func aim_forward() -> Vector3:
 	f.y = 0.0
 	return f.normalized() if f.length() > 0.0001 else Vector3(0, 0, -1)
 
-## Point the camera (and body) toward a world position — used at spawn so the
-## opening frame shows the shrine.
+## Point the camera (and body) toward a world position — used on waking so the
+## opening frame shows the way out, or the shrine once it is attuned.
 func face_toward(target: Vector3) -> void:
 	var dir := target - global_position
 	dir.y = 0.0
