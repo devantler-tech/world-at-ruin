@@ -22,6 +22,7 @@ const EXPECTED_WORLD_CANDIDATES := 36_100
 const EXPECTED_MAX_VERTICES := 24
 
 var _failures: Array[String] = []
+var _layout := &""
 
 
 func _ready() -> void:
@@ -51,6 +52,12 @@ func _ready() -> void:
 		_report()
 		return
 
+	_test_layout_recognition(field_script.get_script_constant_map())
+	_layout = SlabLayout.recognise()
+	if _layout.is_empty():
+		_fail(SlabLayout.UNKNOWN)
+		_report()
+		return
 	_test_shader_source_contract(field_script.get_script_constant_map())
 	_test_shader_interior_fixture(field)
 	_test_shader_boundary_fixture(field)
@@ -70,22 +77,23 @@ func _ready() -> void:
 ## floating-point tie disguised as a parity test.
 func _test_shader_interior_fixture(field: RefCounted) -> void:
 	var context := {&"rock_mix": 0.0}
-	var a := field.call("sample", 1409, Vector2(-13.75, -20.0), context) as Dictionary
-	var b := field.call("sample", 1409, Vector2(-13.75, -20.0), context) as Dictionary
+	var a := field.call("sample", 1409, _by(Vector2(-13.75, -20.0), Vector2(-18.0, -54.0)), context) as Dictionary
+	var b := field.call("sample", 1409, _by(Vector2(-13.75, -20.0), Vector2(-18.0, -54.0)), context) as Dictionary
 	if a != b:
 		_fail("the same seed, position, and region context produced different samples")
 		return
-	if a.get(&"id") != Vector2i(-12, -18):
-		_fail("shader interior fixture belongs to %s, expected (-12, -18)"
-			% [a.get(&"id")])
-	if a.get(&"substance") != &"basalt":
-		_fail("shader interior fixture resolved substance %s, expected basalt"
-			% [a.get(&"substance")])
+	if a.get(&"id") != _by(Vector2i(-12, -18), Vector2i(-16, -46)):
+		_fail("shader interior fixture belongs to %s, expected %s"
+			% [a.get(&"id"), _by(Vector2i(-12, -18), Vector2i(-16, -46))])
+	if a.get(&"substance") != _by(&"basalt", &"pale"):
+		_fail("shader interior fixture resolved substance %s, expected %s"
+			% [a.get(&"substance"), _by(&"basalt", &"pale")])
 	if a.get(&"exposed") != false:
 		_fail("shader interior fixture is exposed, expected buried")
 	var drift := float(a.get(&"drift", -1.0))
-	if absf(drift - 0.64235711097717) > EPS:
-		_fail("shader interior fixture drift %.9f != 0.642357111" % drift)
+	if absf(drift - _by(0.64235711097717, 0.66733187437057)) > EPS:
+		_fail("shader interior fixture drift %.9f, expected %.9f"
+			% [drift, _by(0.64235711097717, 0.66733187437057)])
 
 
 ## Points on opposite sides of the bisector between shader cells (0, 0) and
@@ -94,30 +102,35 @@ func _test_shader_interior_fixture(field: RefCounted) -> void:
 func _test_shader_boundary_fixture(field: RefCounted) -> void:
 	var context := {&"rock_mix": 0.0}
 	var left := field.call(
-		"sample", 1409, Vector2(0.885244, 0.457407), context) as Dictionary
+		"sample", 1409, _by(Vector2(0.885244, 0.457407), Vector2(0.939652, 0.905279)), context) as Dictionary
 	var right := field.call(
-		"sample", 1409, Vector2(0.907955, 0.451256), context) as Dictionary
+		"sample", 1409, _by(Vector2(0.907955, 0.451256), Vector2(0.962708, 0.910316)), context) as Dictionary
 	if left.get(&"id") != Vector2i(0, 0):
 		_fail("shader boundary fixture's left side belongs to %s, expected (0, 0)"
 			% [left.get(&"id")])
 	if right.get(&"id") != Vector2i(1, 0):
 		_fail("shader boundary fixture's right side belongs to %s, expected (1, 0)"
 			% [right.get(&"id")])
-	if left.get(&"substance") != &"rock" or right.get(&"substance") != &"ferric":
-		_fail("shader boundary substances are %s/%s, expected rock/ferric"
-			% [left.get(&"substance"), right.get(&"substance")])
+	if left.get(&"substance") != &"rock" or right.get(&"substance") != _by(&"ferric", &"rock"):
+		_fail("shader boundary substances are %s/%s, expected rock/%s"
+			% [left.get(&"substance"), right.get(&"substance"), _by(&"ferric", &"rock")])
 
 
 ## A fixed isolated triple junction from the shader partition's existing
 ## continuity fixture. Four 0.01 plate-uv probes surround three decided owners.
 func _test_shader_triple_fixture(field: RefCounted) -> void:
 	var context := {&"rock_mix": 0.0}
-	var fixtures := [
+	var fixtures: Array = _by([
 		[Vector2(11.814926, 14.060237), Vector2i(9, 12), &"basalt"],
 		[Vector2(11.838456, 14.060237), Vector2i(10, 11), &"basalt"],
 		[Vector2(11.826691, 14.048471), Vector2i(9, 11), &"pale"],
 		[Vector2(11.826691, 14.072001), Vector2i(9, 12), &"basalt"],
-	]
+	], [
+		[Vector2(7.074132, 18.511341), Vector2i(5, 15), &"basalt"],
+		[Vector2(7.097732, 18.511341), Vector2i(6, 15), &"ferric"],
+		[Vector2(7.085932, 18.499540), Vector2i(5, 15), &"basalt"],
+		[Vector2(7.085932, 18.523142), Vector2i(5, 16), &"basalt"],
+	])
 	var owners: Dictionary = {}
 	for fixture in fixtures:
 		var result := field.call("sample", 1409, fixture[0], context) as Dictionary
@@ -137,31 +150,33 @@ func _test_shader_triple_fixture(field: RefCounted) -> void:
 
 func _test_exposure_fixture(field: RefCounted) -> void:
 	var result := field.call(
-		"sample", 1409, Vector2(-99.0, -100.0), {&"rock_mix": 0.0}) as Dictionary
-	if result.get(&"id") != Vector2i(-84, -86):
-		_fail("exposed fixture belongs to %s, expected (-84, -86)"
-			% [result.get(&"id")])
+		"sample", 1409, _by(Vector2(-99.0, -100.0), Vector2(-96.0, -71.0)), {&"rock_mix": 0.0}) as Dictionary
+	if result.get(&"id") != _by(Vector2i(-84, -86), Vector2i(-82, -61)):
+		_fail("exposed fixture belongs to %s, expected %s"
+			% [result.get(&"id"), _by(Vector2i(-84, -86), Vector2i(-82, -61))])
 	if result.get(&"substance") != &"basalt":
-		_fail("exposed fixture resolved %s, expected basalt"
-			% [result.get(&"substance")])
+		_fail("exposed fixture resolved %s, expected %s"
+			% [result.get(&"substance"), &"basalt"])
 	if result.get(&"exposed") != true:
 		_fail("shader exposure fixture is buried, expected exposed")
 	var drift := float(result.get(&"drift", -1.0))
-	if absf(drift - 0.50994616746902) > EPS:
-		_fail("shader exposure fixture drift %.9f != 0.509946167" % drift)
+	if absf(drift - _by(0.50994616746902, 0.52581846714020)) > EPS:
+		_fail("shader exposure fixture drift %.9f, expected %.9f"
+			% [drift, _by(0.50994616746902, 0.52581846714020)])
 
 
 ## This threshold-neighbour was evaluated independently with binary32 shader
 ## operations. Float64 smoothstep rounds the sheet to 0.5 and buries the slab;
 ## the shader rounds it one ULP lower before adding rock_mix and exposes it.
 func _test_smoothstep_precision_fixture(field: RefCounted) -> void:
-	var result := field.call("sample", 1409, Vector2(-100.0, -110.0), {
-		&"rock_mix": 0.06429079174995,
-		&"exposure_width": 0.20760688185692,
+	var result := field.call("sample", 1409, _by(Vector2(-100.0, -110.0), Vector2(6.0, 16.0)), {
+		&"rock_mix": _by(0.06429079174995, 0.23912248015404),
+		&"exposure_width": _by(0.20760688185692, 0.19712212681770),
 	}) as Dictionary
 	var drift := float(result.get(&"drift", -1.0))
-	if absf(drift - 0.45215979218483) > EPS:
-		_fail("smoothstep precision fixture drift %.9f != 0.452159792" % drift)
+	if absf(drift - _by(0.45215979218483, 0.40477067232132)) > EPS:
+		_fail("smoothstep precision fixture drift %.9f, expected %.9f"
+			% [drift, _by(0.45215979218483, 0.40477067232132)])
 	if result.get(&"exposed") != true:
 		_fail("binary32 smoothstep fixture is buried, expected exposed")
 
@@ -185,18 +200,18 @@ func _test_seeded_identity(field: RefCounted) -> void:
 
 
 func _test_region_context(field: RefCounted) -> void:
-	var point := Vector2(-88.0, -100.0)
+	var point: Vector2 = _by(Vector2(-88.0, -100.0), Vector2(-97.0, 55.0))
 	var buried := field.call(
 		"sample", 1409, point, {&"rock_mix": 0.0}) as Dictionary
 	var regional := field.call(
 		"sample", 1409, point, {&"rock_mix": 1.0}) as Dictionary
-	if buried.get(&"id") != Vector2i(-76, -85):
-		_fail("region-context fixture belongs to %s, expected (-76, -85)"
-			% [buried.get(&"id")])
+	if buried.get(&"id") != _by(Vector2i(-76, -85), Vector2i(-83, 46)):
+		_fail("region-context fixture belongs to %s, expected %s"
+			% [buried.get(&"id"), _by(Vector2i(-76, -85), Vector2i(-83, 46))])
 	if buried.get(&"exposed") != false or regional.get(&"exposed") != true:
 		_fail("rock_mix 0/1 resolved exposure %s/%s, expected false/true"
 			% [buried.get(&"exposed"), regional.get(&"exposed")])
-	var footprint_point := Vector2(-13.0, 48.0)
+	var footprint_point: Vector2 = _by(Vector2(-13.0, 48.0), Vector2(-95.0, -30.0))
 	var close := field.call("sample", 1409, footprint_point, {
 		&"rock_mix": 0.3,
 		&"exposure_width": 0.035,
@@ -216,9 +231,9 @@ func _test_region_context(field: RefCounted) -> void:
 		&"rock_mix": 0.3,
 		&"exposure_width": 1.0,
 	}) as Dictionary
-	if close.get(&"id") != Vector2i(-12, 40):
-		_fail("exposure-width fixture belongs to %s, expected (-12, 40)"
-			% [close.get(&"id")])
+	if close.get(&"id") != _by(Vector2i(-12, 40), Vector2i(-81, -26)):
+		_fail("exposure-width fixture belongs to %s, expected %s"
+			% [close.get(&"id"), _by(Vector2i(-12, 40), Vector2i(-81, -26))])
 	if close.get(&"exposed") != false or wide.get(&"exposed") != true:
 		_fail("exposure_width 0.035/0.25 resolved %s/%s, expected false/true"
 			% [close.get(&"exposed"), wide.get(&"exposed")])
@@ -285,18 +300,18 @@ func _test_polygons(field: RefCounted, field_script: Script) -> void:
 		_fail("changing the seed moved the current world-coordinate shader polygon")
 
 	# The fixed shader boundary must be an edge of both cells' geometry.
-	var boundary := Vector2(0.896599, 0.454331)
+	var boundary: Vector2 = _by(Vector2(0.896599, 0.454331), Vector2(0.951180, 0.907797))
 	for identity in [Vector3i(1409, 0, 0), Vector3i(1409, 1, 0)]:
 		var polygon := field.call("polygon_for", identity) as PackedVector2Array
 		if _distance_to_edges(boundary, polygon) > 0.00001:
 			_fail("shader boundary fixture is not on polygon %s" % [identity])
 
 	# The three fixed shader owners must share the pinned triple vertex.
-	var triple := Vector2(11.826691, 14.060237)
+	var triple: Vector2 = _by(Vector2(11.826691, 14.060237), Vector2(7.085932, 18.511341))
 	for identity in [
-		Vector3i(1409, 9, 12),
-		Vector3i(1409, 10, 11),
-		Vector3i(1409, 9, 11),
+		_by(Vector3i(1409, 9, 12), Vector3i(1409, 5, 15)),
+		_by(Vector3i(1409, 10, 11), Vector3i(1409, 6, 15)),
+		_by(Vector3i(1409, 9, 11), Vector3i(1409, 5, 16)),
 	]:
 		var polygon := field.call("polygon_for", identity) as PackedVector2Array
 		if _distance_to_vertices(triple, polygon) > 0.0002:
@@ -396,20 +411,40 @@ func _test_shader_source_contract(constants: Dictionary) -> void:
 		"sum+=amp*terrain_value_noise(p);",
 		"p*=2.03;",
 		"amp*=0.5;",
+		"vec2centre=cell+0.15+0.7*jitter;",
+		"floatd=length(uv-centre);",
+		"if(d<f1){",
+		"f1=d;c1=centre;id=cell;",
+		"c=mix(c,basalt,step(0.38,pick));",
+		"c=mix(c,ferric,step(0.66,pick));",
+		"c=mix(c,pale,step(0.86,pick));",
+	]
+	partition_laws.append_array(_by([
 		"returnterrain_fbm(vec3(xz.x,0.0,xz.y)*scale);",
 		"for(intj=-2;j<=2;j++){",
 		"for(inti=-2;i<=2;i++){",
 		"vec2cell=base+vec2(float(i),float(j));",
 		"terrain_hash3(vec3(cell,0.0)),terrain_hash3(vec3(cell,7.0)));",
-		"vec2centre=cell+0.15+0.7*jitter;",
-		"floatd=length(uv-centre);",
-		"if(d<f1){",
-		"f1=d;c1=centre;id=cell;",
 		"floatpick=terrain_hash3(vec3(id*1.7,3.0));",
-		"c=mix(c,basalt,step(0.38,pick));",
-		"c=mix(c,ferric,step(0.66,pick));",
-		"c=mix(c,pale,step(0.86,pick));",
-	]
+	], [
+		"vec2i=floor(p);vec2f=fract(p);vec2u=f*f*(3.0-2.0*f);returnmix(mix(terrain_hash3(vec3(i.x,0.0,i.y)),terrain_hash3(vec3(i.x+1.0,0.0,i.y)),u.x),mix(terrain_hash3(vec3(i.x,0.0,i.y+1.0)),terrain_hash3(vec3(i.x+1.0,0.0,i.y+1.0)),u.x),u.y);",
+		"vec2p=xz*scale;floatamp=0.5;floatsum=0.0;for(inti=0;i<3;i++){sum+=amp*terrain_value_noise_flat(p);p*=2.03;amp*=0.5;}returnsum;",
+		"for(intj=0;j<5;j++){",
+		"for(inti=0;i<5;i++){",
+		"vec2cell=base+ceil(turn*0.5)*(2.0*mod(turn,2.0)-1.0);",
+		"vec2gap=max(max(cell+0.15-uv,uv-cell-0.85),vec2(0.0));if(dot(gap,gap)>f4*f4){continue;}",
+		"floatterrain_cell_hash(vec2cell,uintsalt){uvec2u=uvec2(ivec2(cell));uinth=(u.x*73856093u)^(u.y*19349663u)^(salt*83492791u);h^=h>>16u;h*=0x7feb352du;h^=h>>15u;h*=0x846ca68bu;h^=h>>16u;returnfloat(h>>8u)/16777216.0;}",
+		"floatterrain_stone_drift(vec2xz,floatscale){vec2p=xz*scale;floatamp=0.5;floatsum=0.0;for(into=0;o<3;o++){vec2i=floor(p);vec2f=p-i;vec2u=f*f*(3.0-2.0*f);sum+=amp*mix(mix(terrain_cell_hash(i,43u),terrain_cell_hash(i+vec2(1.0,0.0),43u),u.x),mix(terrain_cell_hash(i+vec2(0.0,1.0),43u),terrain_cell_hash(i+vec2(1.0,1.0),43u),u.x),u.y);p*=2.03;amp*=0.5;}returnsum;}",
+		"terrain_cell_hash(cell,0u),terrain_cell_hash(cell,7u));",
+		"returnstep(0.60,terrain_cell_hash(terrain_slab_block(id),19u));",
+		"vec2q=floor(id*0.5);vec2pair=q*2.0;floath=terrain_cell_hash(q,31u);if(h<0.30){returnpair;}if(h<0.55){returnvec2(pair.x,id.y);}if(h<0.80){returnvec2(id.x,pair.y);}returnid;",
+		"id=terrain_slab_block(id);",
+		"vec2p=id*%s;" % constants.get(&"BED_SCALE"),
+		"returnmix(mix(terrain_cell_hash(i,23u),terrain_cell_hash(i+vec2(1.0,0.0),23u),u.x),mix(terrain_cell_hash(i+vec2(0.0,1.0),23u),terrain_cell_hash(i+vec2(1.0,1.0),23u),u.x),u.y);",
+		"floatbed=terrain_stone_bed(id);",
+		"floatown=terrain_cell_hash(id,3u);",
+		"floatpick=clamp(bed+(own-0.5)*%s,0.0,1.0);" % constants.get(&"BED_JITTER"),
+	]))
 	for law in partition_laws:
 		if not compact_partition.contains(law):
 			_fail("shader partition parity law is missing: %s" % law)
@@ -421,8 +456,6 @@ func _test_shader_source_contract(constants: Dictionary) -> void:
 		"floatexposed_edge=drift-0.47;",
 		"floatew=clamp(max(ash_contact,fwidth(exposed_edge)*1.2),ash_contact,max(ash_contact,0.25));",
 		"floatsheet=clamp(smoothstep(-ew,ew,exposed_edge)+rock_mix,0.0,1.0);",
-		"floatslab_pick=hash3(vec3(plate_id*2.3,19.0));",
-		"floatis_slab=step(0.60,slab_pick);",
 		# The slope-aware bare-rock term ExposedSlabField.rock_mix_for mirrors (#547).
 		# Built FROM the mirror's constants — read through the loaded script, never a
 		# parse-time class reference, so a missing field still reports TEST FAIL — so
@@ -434,12 +467,43 @@ func _test_shader_source_contract(constants: Dictionary) -> void:
 		"floataw=clamp(max(ash_contact,fwidth(ash_edge)*1.2),ash_contact,max(ash_contact,0.25));",
 		"floatrock_mix=plates_enabled?smoothstep(-aw,aw,ash_edge):smoothstep(rock_slope-0.12,rock_slope+0.12,slope+(drift-0.5)*0.22);",
 	]
+	ground_laws.append_array(_by([
+		"floatslab_pick=hash3(vec3(plate_id*2.3,19.0));",
+		"floatis_slab=step(0.60,slab_pick);",
+	], [
+		"floatdrift=plates_enabled?terrain_stone_drift(world_pos.xz,drift_scale):ground_noise(world_pos.xz,drift_scale);",
+		"floatis_slab=stone_here?terrain_is_slab(plate_id):0.0;",
+	]))
 	for law in ground_laws:
 		if not compact_ground.contains(law):
 			_fail("ground shader parity law is missing: %s" % law)
 	var slab_hash_law := "returnfract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);"
 	if not (compact_ground + compact_noise).contains(slab_hash_law):
 		_fail("ground slab hash parity law is missing from terrain/noise source")
+
+
+## A renamed mark, or one half of the change without the other, must stop the
+## suite rather than pass as the layout it used to be.
+func _test_layout_recognition(constants: Dictionary) -> void:
+	const JOINED_SHADER := "float terrain_cell_hash( vec2 terrain_slab_block("
+	const TILED_SHADER := "terrain_hash3(vec3(cell, 7.0))"
+	var shader := _source(PARTITION_PATH)
+	if SlabLayout.judge(constants, shader).is_empty():
+		_fail(SlabLayout.UNKNOWN)
+	for mark: StringName in [&"BED_SCALE", &"BED_JITTER", &"HASH_SCALE_F32"]:
+		var changed := constants.duplicate()
+		if not changed.erase(mark):
+			changed[mark] = 1.0
+		if not SlabLayout.judge(changed, shader).is_empty():
+			_fail("a layout with %s changed on its own is still recognised" % mark)
+	for half: Array in [[{}, shader], [constants, ""], [{}, ""],
+			[{&"HASH_SCALE_F32": 1.0}, JOINED_SHADER], [{&"BED_SCALE": 1.0, &"BED_JITTER": 1.0}, TILED_SHADER]]:
+		if not SlabLayout.judge(half[0], half[1]).is_empty():
+			_fail("half a layout is recognised as a whole one")
+
+
+func _by(tiled: Variant, joined: Variant) -> Variant:
+	return joined if _layout == SlabLayout.JOINED else tiled
 
 
 func _source(path: String) -> String:

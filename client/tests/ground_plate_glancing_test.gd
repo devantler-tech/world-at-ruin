@@ -7,7 +7,16 @@ func _ready() -> void:
 	await _prepare_crossing_world()
 	var cases := _cases()
 	var crossed := 0
-	for target in [Vector2(51.09569, -73.95025), Vector2(48.04568, -67.80566), Vector2(2.851202, -76.22473)]:
+	# Joining slabs into blocks (#548) moves the lips, so each layout has its own.
+	var targets := [Vector2(51.09569, -73.95025), Vector2(48.04568, -67.80566), Vector2(2.851202, -76.22473)]
+	var layout := SlabLayout.recognise()
+	if layout.is_empty():
+		print("TEST FAIL: ", SlabLayout.UNKNOWN)
+		get_tree().quit(1)
+		return
+	if layout == SlabLayout.JOINED:
+		targets = [Vector2(-82.45296, -60.06143), Vector2(78.21063, -84.57283), Vector2(56.73273, -35.09241)]
+	for target: Vector2 in targets:
 		var found := false
 		for c in cases:
 			if (c[&"mid"] as Vector2).distance_to(target) > 0.001:
