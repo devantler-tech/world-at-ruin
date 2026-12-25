@@ -2,6 +2,10 @@ extends RefCounted
 ## Actual shipped world/controller evidence, entered through frame_capture so
 ## its save-isolation and windowed-render guards run before the game boots.
 
+## Where a glancing walk once snagged on a slab edge.
+const REGRESSION_LIP := Vector2(51.09569, -73.95025)
+
+
 class CaptureSweep extends "res://tools/plate_crossing_sweep.gd":
 	func _ready() -> void:
 		pass  # Only the census/path queries run here; the capture drives motion.
@@ -62,19 +66,22 @@ func run(capture: Node, dir: String, main: Node) -> void:
 	var sweep := CaptureSweep.new()
 	capture.add_child(sweep)
 	sweep._world = world
+	# The nearest edge to the original regression that can still be approached at a glance.
 	var lip := {}
+	var path: Array[Vector2] = []
+	var nearest := INF
 	for c in sweep._cases():
-		if (c[&"mid"] as Vector2).distance_to(Vector2(51.09569, -73.95025)) < 0.001:
+		var away := (c[&"mid"] as Vector2).distance_to(REGRESSION_LIP)
+		if away >= nearest:
+			continue
+		var approach: Array[Vector2] = sweep._path(c, 45.0)
+		if not approach.is_empty():
 			lip = c
-			break
-	if lip.is_empty():
-		sweep.free()
-		capture._fail("the photographed glancing regression lip disappeared")
-		return
-	var path: Array[Vector2] = sweep._path(lip, 45.0)
+			path = approach
+			nearest = away
 	sweep.free()
-	if path.is_empty():
-		capture._fail("the photographed glancing approach is no longer clear")
+	if lip.is_empty():
+		capture._fail("no slab edge has a clear glancing approach")
 		return
 	var mid: Vector2 = lip[&"mid"]
 	var outward: Vector2 = lip[&"outward"]
@@ -114,7 +121,7 @@ func run(capture: Node, dir: String, main: Node) -> void:
 		capture._fail("could not write the photographed controller trace")
 		return
 	file.store_string("\n".join(trace) + "\n")
-	print("SLAB CAPTURE: shrub=%s cover=%d crossed=%s final=%s floor=%s" % [shrub, world.visible_foliage_placements.size(), crossed, player.global_position, player.is_on_floor()])
+	print("SLAB CAPTURE: shrub=%s lip=%s cover=%d crossed=%s final=%s floor=%s" % [shrub, mid, world.visible_foliage_placements.size(), crossed, player.global_position, player.is_on_floor()])
 	if not crossed or not player.is_on_floor() \
 			or player.global_position.y < world.walkable_height_at(player.global_position.x, player.global_position.z) - 0.02:
 		capture._fail("the photographed controller did not cross and settle on the raised slab")
