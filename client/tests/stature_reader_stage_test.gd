@@ -6,7 +6,7 @@ const EQUIPMENT_ORACLE := preload("res://tests/equipment_visibility_test.gd")
 const PLANNED := "res://tests/data/planned_recipe_v5.json"
 const HISTORICAL := preload("res://tests/historical/character_factory_v4.gd")
 const HISTORICAL_INPUTS := "res://tests/data/stature_historical_inputs.json"
-const HISTORICAL_INPUTS_SHA256 := "889296c755569fc46905fd6c60fa751bb0ed97a620d7d7b02094c730e7042def"
+const HISTORICAL_INPUTS_SHA256 := "3ac326bd73bf8c56077b3b4fb85acaf819f7d5b38ef1739df015a057dab4836e"
 const PRESET_DIR := "res://recipes/"
 const HISTORICAL_FLAGS := ["WAR_RAGGED_CLOTH_DRAPE", "WAR_RAGGED_WRAP_REFINEMENT", "WAR_RAGGED_CLOTH_DETAIL"]
 var _art_flags := {}
@@ -101,8 +101,13 @@ func _check_historical_inputs() -> void:
 	if _failed:
 		return
 	var document: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(HISTORICAL_INPUTS))
+	# Godot 4.7.2 and 4.8 write different default settings into the import files, and
+	# the engine rewrites them on its first scan. Each file may match either version.
+	var godot_4_8: Dictionary = document["godot_4_8_sha256"]
 	for path: String in document["sha256"]:
-		_check(FileAccess.get_sha256(path) == document["sha256"][path], "historical source/asset input stays exact: %s" % path)
+		var actual := FileAccess.get_sha256(path)
+		_check(actual == document["sha256"][path] or actual == godot_4_8.get(path, ""),
+			"historical source/asset input stays exact: %s" % path)
 
 
 func _prepare_historical_references() -> void:
