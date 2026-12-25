@@ -22,6 +22,7 @@ var _runners: Array[Player] = []
 var _goals: Array[Vector3] = []
 var _told: Array[int] = []
 var _fell := ""
+var _crossed := ""
 
 
 func _ready() -> void:
@@ -37,11 +38,12 @@ func _physics_process(_delta: float) -> void:
 		_line_up()
 		return
 	var run := _ticks - START_TICK
+	_watch_the_edge()
 	if run % JUMP_EVERY == 0 and run < RUN_TICKS - LANDING_TICKS:
 		Input.action_press("jump")
 	elif run % JUMP_EVERY == 2:
 		Input.action_release("jump")
-	if run < RUN_TICKS and _fell.is_empty():
+	if run < RUN_TICKS and _fell.is_empty() and _crossed.is_empty():
 		return
 	for action: String in ["move_forward", "sprint", "jump"]:
 		Input.action_release(action)
@@ -86,18 +88,27 @@ func _line_up() -> void:
 	Input.action_press("sprint")
 
 
+## Looks on every tick, so that crossing the edge and coming back counts too.
+func _watch_the_edge() -> void:
+	for i: int in _runners.size():
+		var at := _runners[i].global_position
+		var stop := _runners[i].world_half_extent - Player.EDGE_STOP
+		if maxf(absf(at.x), absf(at.z)) > stop + 0.1 and _crossed.is_empty():
+			_crossed = "%s got past the edge, to %s" % [_goals[i], at]
+
+
 func _judge() -> void:
 	if not _fell.is_empty():
 		_fail("the wanderer running towards %s fell out of the world" % _fell)
+		return
+	if not _crossed.is_empty():
+		_fail("the wanderer running towards %s" % _crossed)
 		return
 	var closest := INF
 	for i: int in _runners.size():
 		var at := _runners[i].global_position
 		var stop := _runners[i].world_half_extent - Player.EDGE_STOP
 		for axis: int in [Vector3.AXIS_X, Vector3.AXIS_Z]:
-			if absf(at[axis]) > stop + 0.1:
-				_fail("the wanderer running towards %s got past the edge, to %s" % [_goals[i], at])
-				return
 			if _goals[i][axis] != 0.0 and stop - absf(at[axis]) > ARRIVED:
 				_fail("the wanderer running towards %s never came near the edge: %s" % [_goals[i], at])
 				return
