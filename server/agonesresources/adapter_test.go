@@ -495,11 +495,17 @@ func (f *fixture) actions(verb string) int {
 	return count
 }
 
-// deletedUIDs returns the UID precondition of every recorded delete, failing
-// when any delete was issued without one.
-func (f *fixture) deletedUIDs() []types.UID {
+// deletion is one recorded delete: the object it named and the UID it required.
+type deletion struct {
+	name string
+	uid  types.UID
+}
+
+// deletions returns every recorded delete, failing when any delete was issued
+// without a UID precondition.
+func (f *fixture) deletions() []deletion {
 	f.t.Helper()
-	var uids []types.UID
+	var deletions []deletion
 	for _, action := range f.clientset.Actions() {
 		deleteAction, ok := action.(clienttesting.DeleteAction)
 		if !ok {
@@ -509,7 +515,17 @@ func (f *fixture) deletedUIDs() []types.UID {
 		if options.Preconditions == nil || options.Preconditions.UID == nil {
 			f.t.Fatalf("delete of %s carried no UID precondition", deleteAction.GetName())
 		}
-		uids = append(uids, *options.Preconditions.UID)
+		deletions = append(deletions, deletion{deleteAction.GetName(), *options.Preconditions.UID})
+	}
+	return deletions
+}
+
+// deletedUIDs returns the UID precondition of every recorded delete.
+func (f *fixture) deletedUIDs() []types.UID {
+	f.t.Helper()
+	var uids []types.UID
+	for _, deleted := range f.deletions() {
+		uids = append(uids, deleted.uid)
 	}
 	return uids
 }
@@ -520,22 +536,55 @@ func (f *fixture) deletedUIDs() []types.UID {
 // belongs to another object would otherwise go unnoticed.
 func (f *fixture) requireDeletedByOwnUID(want map[string]types.UID) {
 	f.t.Helper()
-	deletes := 0
+	deletions := f.deletions()
 	got := map[string]types.UID{}
-	for _, action := range f.clientset.Actions() {
-		deleteAction, ok := action.(clienttesting.DeleteAction)
-		if !ok {
-			continue
-		}
-		options := deleteAction.GetDeleteOptions()
-		if options.Preconditions == nil || options.Preconditions.UID == nil {
-			f.t.Fatalf("delete of %s carried no UID precondition", deleteAction.GetName())
-		}
-		deletes++
-		got[deleteAction.GetName()] = *options.Preconditions.UID
+	for _, deleted := range deletions {
+		got[deleted.name] = deleted.uid
 	}
-	if deletes != len(want) || !maps.Equal(got, want) {
-		f.t.Fatalf("%d deletes with UID preconditions %v, want each of %v once", deletes, got, want)
+	if len(deletions) != len(want) || !maps.Equal(got, want) {
+		f.t.Fatalf("deletes with UID preconditions %v, want each of %v once", deletions, want)
+	}
+}
+
+// requireDuplicatesReleased checks the outcome of finding zone-1 and zone-2 on
+// one attempt: the wanted refusal, no material, and one delete of each by its
+// own UID.
+func (f *fixture) requireDuplicatesReleased(got handoffalloc.Provisioned, err, wantErr error) {
+	f.t.Helper()
+	assertCode(f.t, err, wantErr, codes.Aborted)
+	if !isZeroProvisioned(got) {
+		f.t.Fatalf("duplicate outcome returned material: %+v", got)
+	}
+	f.requireDeletedByOwnUID(map[string]types.UID{"zone-1": "uid-1", "zone-2": "uid-2"})
+}
+
+// requireAlteredResponseRefused commits an allocation, alters the allocator's
+// answer, and checks that provisioning refuses it without returning material,
+// deleting the committed object or dispatching again.
+func (f *fixture) requireAlteredResponseRefused(
+	alter func(*allocationpb.AllocationResponse), wantErr error, wantCode codes.Code,
+) {
+	f.t.Helper()
+	f.seed(f.readyGameServer("zone-1", "uid-1"))
+	f.allocations.setHandler(func(request *allocationpb.AllocationRequest) (*allocationpb.AllocationResponse, error) {
+		response, err := f.commitAllocation(request)
+		if err != nil {
+			return nil, err
+		}
+		alter(response)
+		return response, nil
+	})
+
+	got, err := f.adapter.Provision(context.Background(), request(), testExpiry)
+	assertCode(f.t, err, wantErr, wantCode)
+	if !isZeroProvisioned(got) {
+		f.t.Fatalf("mismatched outcome returned material: %+v", got)
+	}
+	if f.actions("delete") != 0 || !f.exists("zone-1") {
+		f.t.Fatal("a mismatched response deleted the committed object")
+	}
+	if f.allocations.count() != 1 {
+		f.t.Fatalf("allocation RPCs = %d, want exactly one", f.allocations.count())
 	}
 }
 
@@ -683,11 +732,7 @@ func TestDuplicateMatchesAreReleasedByTheirOwnUIDAndFailClosed(t *testing.T) {
 			} else {
 				got, err = f.adapter.Reconcile(context.Background(), request(), testExpiry)
 			}
-			assertCode(t, err, ErrDuplicateAttempt, codes.Aborted)
-			if !isZeroProvisioned(got) {
-				t.Fatalf("duplicate outcome returned material: %+v", got)
-			}
-			f.requireDeletedByOwnUID(map[string]types.UID{"zone-1": "uid-1", "zone-2": "uid-2"})
+			f.requireDuplicatesReleased(got, err, ErrDuplicateAttempt)
 			if f.exists("zone-1") || f.exists("zone-2") || !f.exists("zone-3") {
 				t.Fatal("duplicate release touched the wrong objects")
 			}
@@ -786,29 +831,14 @@ func TestProvisionRecoversALateCommitThroughReconcile(t *testing.T) {
 // envelope evidence without exposing material or deleting the committed server.
 func TestProvisionRefusesAnObjectThatDisagreesWithTheResponse(t *testing.T) {
 	f := newFixture(t, nil)
-	f.seed(f.readyGameServer("zone-1", "uid-1"))
 	// Sealed on the test's own goroutine: t.Fatalf may only be called there,
-	// and the handler below runs on the gRPC server's.
+	// and the alteration below runs on the gRPC server's.
 	foreignEnvelope := sealedEnvelope(
 		f.t, f.key, "zone-1", "uid-1", f.fingerprint, secretFor("someone-else"),
 	)
-	f.allocations.setHandler(func(request *allocationpb.AllocationRequest) (*allocationpb.AllocationResponse, error) {
-		response, err := f.commitAllocation(request)
-		if err != nil {
-			return nil, err
-		}
+	f.requireAlteredResponseRefused(func(response *allocationpb.AllocationResponse) {
 		response.Metadata.Annotations[agones.AdmissionEnvelopeAnnotation] = foreignEnvelope
-		return response, nil
-	})
-
-	got, err := f.adapter.Provision(context.Background(), request(), testExpiry)
-	assertCode(t, err, ErrInvalidResource, codes.FailedPrecondition)
-	if !isZeroProvisioned(got) {
-		t.Fatalf("mismatched outcome returned material: %+v", got)
-	}
-	if f.actions("delete") != 0 || !f.exists("zone-1") {
-		t.Fatal("a mismatched response deleted the committed object")
-	}
+	}, ErrInvalidResource, codes.FailedPrecondition)
 }
 
 // TestAllocationFailureNeverObservesOrReleases checks that allocator refusal

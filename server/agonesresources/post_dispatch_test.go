@@ -12,15 +12,14 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
-	"k8s.io/apimachinery/pkg/types"
 	clienttesting "k8s.io/client-go/testing"
 
 	"github.com/devantler-tech/world-at-ruin/server/gameserverapi"
 )
 
-// These tests change the attempt's GameServers during the one dispatch, after
-// the adapter's first listing found none. Only the reconciliation that follows
-// the allocator's answer can catch them.
+// These tests cover what can go wrong around the one dispatch: the attempt's
+// GameServers or the allocator's answer change while it runs, or releasing
+// duplicates is itself interrupted.
 
 // TestProvisionReleasesADuplicateThatAppearsDuringDispatch checks that the
 // object named in the allocator's answer is not adopted while a second one
@@ -37,11 +36,7 @@ func TestProvisionReleasesADuplicateThatAppearsDuringDispatch(t *testing.T) {
 	})
 
 	got, err := f.adapter.Provision(context.Background(), request(), testExpiry)
-	assertCode(t, err, ErrDuplicateAttempt, codes.Aborted)
-	if !isZeroProvisioned(got) {
-		t.Fatalf("duplicate outcome returned material: %+v", got)
-	}
-	f.requireDeletedByOwnUID(map[string]types.UID{"zone-1": "uid-1", "zone-2": "uid-2"})
+	f.requireDuplicatesReleased(got, err, ErrDuplicateAttempt)
 	if f.allocations.count() != 1 {
 		t.Fatalf("allocation RPCs = %d, want exactly one", f.allocations.count())
 	}
@@ -50,50 +45,17 @@ func TestProvisionReleasesADuplicateThatAppearsDuringDispatch(t *testing.T) {
 // TestProvisionRefusesAResponseThatNamesAnotherGameServer checks that a single
 // match is adopted only under the name the allocator returned.
 func TestProvisionRefusesAResponseThatNamesAnotherGameServer(t *testing.T) {
-	f := newFixture(t, nil)
-	f.seed(f.readyGameServer("zone-1", "uid-1"))
-	f.allocations.setHandler(func(request *allocationpb.AllocationRequest) (*allocationpb.AllocationResponse, error) {
-		response, err := f.commitAllocation(request)
-		if err != nil {
-			return nil, err
-		}
+	newFixture(t, nil).requireAlteredResponseRefused(func(response *allocationpb.AllocationResponse) {
 		response.GameServerName = "zone-other"
-		return response, nil
-	})
-
-	got, err := f.adapter.Provision(context.Background(), request(), testExpiry)
-	assertCode(t, err, ErrAmbiguousDispatch, codes.Unavailable)
-	if !isZeroProvisioned(got) {
-		t.Fatalf("mismatched name returned material: %+v", got)
-	}
-	if f.actions("delete") != 0 || f.allocations.count() != 1 {
-		t.Fatalf("mismatched name caused %d deletes and %d allocation RPCs, want 0 and 1",
-			f.actions("delete"), f.allocations.count())
-	}
+	}, ErrAmbiguousDispatch, codes.Unavailable)
 }
 
 // TestProvisionRefusesAPortThatDisagreesWithTheResponse checks that connection
 // data is never built from a port the allocator did not confirm.
 func TestProvisionRefusesAPortThatDisagreesWithTheResponse(t *testing.T) {
-	f := newFixture(t, nil)
-	f.seed(f.readyGameServer("zone-1", "uid-1"))
-	f.allocations.setHandler(func(request *allocationpb.AllocationRequest) (*allocationpb.AllocationResponse, error) {
-		response, err := f.commitAllocation(request)
-		if err != nil {
-			return nil, err
-		}
+	newFixture(t, nil).requireAlteredResponseRefused(func(response *allocationpb.AllocationResponse) {
 		response.Ports[0].Port++
-		return response, nil
-	})
-
-	got, err := f.adapter.Provision(context.Background(), request(), testExpiry)
-	assertCode(t, err, ErrInvalidResource, codes.FailedPrecondition)
-	if !isZeroProvisioned(got) {
-		t.Fatalf("mismatched port returned material: %+v", got)
-	}
-	if f.actions("delete") != 0 {
-		t.Fatal("a mismatched port deleted the committed object")
-	}
+	}, ErrInvalidResource, codes.FailedPrecondition)
 }
 
 // TestDuplicateReleaseReportsASurvivor checks that one failed delete neither
@@ -105,18 +67,14 @@ func TestDuplicateReleaseReportsASurvivor(t *testing.T) {
 		f.allocatedGameServer("zone-2", "uid-2", testAttemptID),
 	)
 	f.clientset.PrependReactor("delete", "gameservers", func(action clienttesting.Action) (bool, runtime.Object, error) {
-		if action.(clienttesting.DeleteAction).GetName() != "zone-1" {
+		if deletion, ok := action.(clienttesting.DeleteAction); !ok || deletion.GetName() != "zone-1" {
 			return false, nil, nil
 		}
 		return true, nil, apierrors.NewForbidden(gameServerResource.GroupResource(), "zone-1", errors.New("denied"))
 	})
 
 	got, err := f.adapter.Reconcile(context.Background(), request(), testExpiry)
-	assertCode(t, err, ErrDuplicateAttemptRetained, codes.Aborted)
-	if !isZeroProvisioned(got) {
-		t.Fatalf("retained duplicate returned material: %+v", got)
-	}
-	f.requireDeletedByOwnUID(map[string]types.UID{"zone-1": "uid-1", "zone-2": "uid-2"})
+	f.requireDuplicatesReleased(got, err, ErrDuplicateAttemptRetained)
 	if !f.exists("zone-1") || f.exists("zone-2") {
 		t.Fatal("want only the refused duplicate left behind")
 	}
@@ -161,9 +119,8 @@ func TestDuplicateReleaseSurvivesCallerCancellation(t *testing.T) {
 	}
 	f.adapter.resources = resources
 
-	_, err = f.adapter.Reconcile(ctx, request(), testExpiry)
-	assertCode(t, err, ErrDuplicateAttempt, codes.Aborted)
-	f.requireDeletedByOwnUID(map[string]types.UID{"zone-1": "uid-1", "zone-2": "uid-2"})
+	got, err := f.adapter.Reconcile(ctx, request(), testExpiry)
+	f.requireDuplicatesReleased(got, err, ErrDuplicateAttempt)
 	if f.exists("zone-1") || f.exists("zone-2") {
 		t.Fatal("cancellation left a duplicate behind")
 	}

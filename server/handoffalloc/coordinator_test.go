@@ -1153,10 +1153,10 @@ func TestReconcileExpiredRetainsAmbiguousDispatchUntilFence(t *testing.T) {
 	}
 }
 
-// TestExpiredQuarantineStillBlocksANewerAttempt checks that time alone never
-// ends a quarantine: after the lease expires, a newer attempt still observes the
-// original dispatch, and nothing is released or dispatched again.
-func TestExpiredQuarantineStillBlocksANewerAttempt(t *testing.T) {
+// TestExpiryNeverEndsAQuarantine checks that time alone does not settle an
+// unknown outcome: after the lease expires, the same attempt and a newer one
+// still observe the original dispatch, and a direct release leaves it alone.
+func TestExpiryNeverEndsAQuarantine(t *testing.T) {
 	storage := nakamastoragetest.New()
 	store := newLeaseStore(t, storage)
 	now := testNow
@@ -1167,14 +1167,20 @@ func TestExpiredQuarantineStillBlocksANewerAttempt(t *testing.T) {
 	before := loadTestLease(t, store, "load quarantined dispatch: %v")
 
 	now = before.Lease.ExpiresAt.Add(time.Minute)
-	newer := validRequest()
-	newer.AttemptID = "attempt-8"
-	got, err := coordinator.Allocate(context.Background(), newer)
-	if status.Code(err) != codes.Unavailable || !reflect.DeepEqual(got, handoff.Allocation{}) {
-		t.Fatalf("newer attempt after expiry = %+v, %v; want the ambiguous refusal", got, err)
+	for _, attempt := range []string{"attempt-7", "attempt-8"} {
+		retry := validRequest()
+		retry.AttemptID = attempt
+		got, err := coordinator.Allocate(context.Background(), retry)
+		if status.Code(err) != codes.Unavailable || !reflect.DeepEqual(got, handoff.Allocation{}) {
+			t.Fatalf("%s after expiry = %+v, %v; want the ambiguous refusal", attempt, got, err)
+		}
 	}
-	if want := []string{"provision:attempt-7", "reconcile:attempt-7"}; !reflect.DeepEqual(resources.events, want) {
-		t.Fatalf("resource events = %v, want %v", resources.events, want)
+	if err := coordinator.Release(context.Background(), validRequest()); err != nil {
+		t.Fatalf("Release after expiry returned an error: %v", err)
+	}
+	want := []string{"provision:attempt-7", "reconcile:attempt-7", "reconcile:attempt-7"}
+	if !reflect.DeepEqual(resources.events, want) || len(resources.releases) != 0 {
+		t.Fatalf("resource events = %v and releases = %+v, want %v and none", resources.events, resources.releases, want)
 	}
 	if after := loadTestLease(t, store, "load expired quarantine: %v"); after != before {
 		t.Fatalf("expired quarantine changed from %+v to %+v", before, after)
