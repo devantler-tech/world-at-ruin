@@ -2,9 +2,6 @@ extends Node
 ## Frozen public outputs from main 7f9fa91, before helper extraction. The
 ## baseline is generated once from the original implementations, never from
 ## the helpers under test.
-## Godot 4.8 draws the leaf and grass cutouts slightly differently (at most 4 of 255 colour
-## steps, 1 of transparency), so the 24 texture hashes were captured again with it (#1623).
-## Names, recipes, terrain and shapes are the original values.
 
 func _ready() -> void:
 	var actual := _observations()
