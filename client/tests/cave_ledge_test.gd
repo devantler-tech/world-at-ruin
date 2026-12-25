@@ -7,22 +7,32 @@ extends DelayedBootScenario
 ## in a slightly different direction, holding forward and never jumping. A body has
 ## passed when it stands on the floor beyond the ledge: one that falls under the world
 ## moves forward too. Not covered: from the middle, 15 degrees and more towards the
-## negative side still stops at a face of 67 degrees.
+## negative side can still stop at steep rock.
+##
+## One more body walks towards the outside of the same rock. The slope limit holds
+## there too, and at 65 degrees that body climbs 11 m onto the roof of the cave.
 ##
 ## Run: godot --headless --path client res://tests/cave_ledge_test.tscn
 
 const START_TICK := 40
-const TICKS := 240
+const TICKS := 480
 ## How far the tunnel has to be walked to be past the ledge, metres. It lies about 7 m in.
 const PAST := 9.0
 ## How far below the waking point the cave floor lies at most, metres.
 const FLOOR_BELOW := 1.5
 const TURNS: Array[float] = [-12.5, -10.0, -5.0, 0.0, 5.0, 10.0, 15.0]
 const SIDES: Array[float] = [-0.5, 0.0, 0.5]
+## Where the outside walk starts, seen from the middle between the waking spot and the mouth.
+const OUTSIDE_FROM := Vector2(38.0, 6.0)
+const OUTSIDE_DIRECTION := 80.0
+## A step up onto the low rocks around the cave is fine, metres above the ground.
+const OUTSIDE_CLIMB := 4.0
 
 var _walkers: Dictionary[String, Player] = {}
 var _from := Vector3.ZERO
 var _ahead := Vector3.ZERO
+var _climber: Player
+var _world: WorldGen
 var _fell: PackedStringArray = []
 
 
@@ -42,7 +52,11 @@ func _physics_process(_delta: float) -> void:
 				and (walker.global_position - _from).dot(_ahead) > PAST:
 			walker.queue_free()
 			_walkers.erase(walk)
-	if _fell.is_empty() and not _walkers.is_empty() and _ticks < START_TICK + TICKS:
+	var at := _climber.global_position
+	if at.y > _world.walkable_height_at(at.x, at.z) + OUTSIDE_CLIMB:
+		_fail("a player can climb onto the cave from outside, at %s" % at.snapped(Vector3.ONE * 0.1))
+		return
+	if _fell.is_empty() and _ticks < START_TICK + TICKS:
 		return
 	Input.action_release("move_forward")
 	if not _fell.is_empty():
@@ -66,21 +80,32 @@ func _set_out() -> void:
 	wanderer.control_enabled = false
 	# He stands where the walkers start, and would push them off their line.
 	wanderer.collision_layer = 0
+	_world = world
 	_from = world.cave_spawn_point()
 	var bend: Vector3 = world.cave_to_world() * (CaveSystemGen.layout(WorldGen.CAVE_SEED)["path"][2] as Vector3)
 	_ahead = ((bend - _from) * Vector3(1, 0, 1)).normalized()
 	for side in SIDES:
 		for turn in TURNS:
-			var walker := Player.new()
-			walker.underground_provider = wanderer.underground_provider
-			walker.ground_height_provider = wanderer.ground_height_provider
-			walker.position = _from + _ahead.cross(Vector3.UP) * side
-			walker.spawn_point = walker.position
-			walker.collision_layer = 0
-			_main.add_child(walker)
-			walker.face_toward(walker.position + _ahead.rotated(Vector3.UP, deg_to_rad(turn)) * 20.0)
-			walker.control_enabled = true
 			var walk := "%.1f m aside, %.1f degrees" % [side, turn]
-			walker.respawned.connect(func() -> void: _fell.append(walk))
-			_walkers[walk] = walker
+			_walkers[walk] = _walker(wanderer, walk, _from + _ahead.cross(Vector3.UP) * side,
+				_ahead.rotated(Vector3.UP, deg_to_rad(turn)))
+	var out := Vector3.FORWARD.rotated(Vector3.UP, deg_to_rad(OUTSIDE_DIRECTION))
+	var mouth: Vector3 = world.cave_to_world() * (CaveSystemGen.layout(WorldGen.CAVE_SEED)["mouth"] as Vector3)
+	var start := (_from + mouth) * 0.5 + out * OUTSIDE_FROM.x + out.cross(Vector3.UP) * OUTSIDE_FROM.y
+	start.y = world.walkable_height_at(start.x, start.z) + 0.3
+	_climber = _walker(wanderer, "outside", start, -out)
 	Input.action_press("move_forward")
+
+
+func _walker(wanderer: Player, walk: String, at: Vector3, way: Vector3) -> Player:
+	var walker := Player.new()
+	walker.underground_provider = wanderer.underground_provider
+	walker.ground_height_provider = wanderer.ground_height_provider
+	walker.position = at
+	walker.spawn_point = at
+	walker.collision_layer = 0
+	_main.add_child(walker)
+	walker.face_toward(at + way * 20.0)
+	walker.control_enabled = true
+	walker.respawned.connect(func() -> void: _fell.append(walk))
+	return walker
