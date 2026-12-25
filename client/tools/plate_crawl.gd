@@ -53,6 +53,10 @@ extends Node
 ## Add `WAR_CRAWL_MAX=<budget>` to turn the report into a pass/fail gate against
 ## a baseline of your own.
 ##
+## Add `WAR_GROUND_PLATES=1` to include the raised slabs. Without it there are none, and
+## the reading covers the painted ground alone; the log says which it was. The reference
+## below was taken without them.
+##
 ## Redirect all three save seams: this boots the real launch path, so an
 ## unredirected run writes the player's own save, vault and recovery ledger
 ## exactly as `frame_capture` warns.
@@ -180,6 +184,8 @@ func _ready() -> void:
 	if off < 0.0 or on < 0.0:
 		return
 
+	print("CRAWL raised slabs %s" % ("included"
+		if _main.has_node("World/" + WorldGen.GROUND_PLATES_NODE) else "NOT included"))
 	var contribution := on - off
 	var budget := _requested_budget()
 	print("CRAWL off=%.4f on=%.4f contribution=%.4f (%s)"

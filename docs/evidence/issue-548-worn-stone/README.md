@@ -44,24 +44,31 @@ running other heavy work:
 | 7 | 7.65 ms | 8.85 ms | 1.20 ms | 29 |
 
 These are median GPU times, and the stone adds a median of 1.18 ms. The old look took 10.6
-and 11.7 ms in two runs. Most of the saving comes from skipping stone work where ash hides it. All seven runs
-passed both budgets. The raised edges cost at most 0.70 ms of their 1.00 ms.
+and 11.7 ms in two runs. Most of the saving comes from skipping stone work where ash hides
+it. All seven runs passed both budgets. The raised edges cost at most 0.70 ms of their 1.00 ms.
 
 Not measured: slower computers, Windows and Linux graphics, and higher resolutions.
 
 ## Shimmer while moving
 
 `plate_crawl.tscn` moves the camera a quarter of a pixel and counts how much ground flickers.
-With `WAR_GROUND_PLATES=1`, 0.0026 of the ground flickered in two runs. The tool's own
-reference is 0.0027. The tool used to hide the raised slabs, and without them it reads
-0.0008 (one run). What flickers now is the outlines and steps of slabs. The old look cannot be
-compared here, because it drew almost no raised slab in this view.
+With `WAR_GROUND_PLATES=1`, raised slabs included:
+
+| Look | Ground that flickers | Runs |
+|---|---:|---:|
+| Old | 0.0004 | 1 |
+| New | 0.0026 | 3 |
+
+The new look flickers about six times as much in this view. Most of it is the outlines and
+steps of slabs: with the raised slabs hidden, the new look reads 0.0008 (one run). The old look
+drew almost no raised slab here. The tool hid raised slabs until this change, so its recorded
+reference of 0.0027 covers painted ground only and is no measure for these numbers.
 
 The upright sides of slabs used to glitter. They stand exactly on the line between two
 stones, so rounding picked one or the other for each pixel. They now read their stone 1 cm
 inside their own slab. In a close view in Bonepale, over 30 small camera steps, the flicker
-fell from 0.0021 to 0.0002. `exposed_slab_geometry_test` checks the sides of every slab, apart from
-slivers under 2 cm at sharp corners.
+fell from 0.0021 to 0.0002. `exposed_slab_geometry_test` checks the middle of every side
+piece, apart from slivers under 2 cm at sharp corners.
 
 ## Slabs are lit like the ground
 
@@ -85,9 +92,10 @@ wherever the way there was open ground. It counted as stuck when it stopped movi
 The two in the second row start at one spot on a steep bank against the cave wall. The four
 in the last row stop at steep ground or the cave wall, and end at the same place when the
 slabs are not solid. Every stuck body tried to leave in eight directions, and each found at
-least three that worked. The nine that the fix solved were slab edges, and `ground_plate_glancing_test` now crosses each of them. The older
-`plate_crossing_sweep.tscn` still lists 7 of 242 walks as stalled, because it also counts a
-body that passes beside its target.
+least three that worked. The nine that the fix solved were slab edges, and
+`ground_plate_glancing_test` now crosses each of them. The older `plate_crossing_sweep.tscn`
+still lists 7 of 242 walks as stalled, because it also counts a body that passes beside its
+target.
 
 ## Reference and remaining gap
 
@@ -96,7 +104,9 @@ where broken stone and covered earth stay distinct in irregular patches along a 
 viewed only, for #550.
 
 Remaining gap: the slabs are flat with straight, clean edges, and they cast no contact
-shadows. Where ash covers a slab's top, only a thin outline of it shows. #1287 decides whether the preview is switched on.
+shadows. Their lit sides are smooth and paler than the top, so up close they can look like a
+strip. Where ash covers a slab's top, only a thin outline of it shows. #1287 decides whether
+the preview is switched on.
 
 ## Originality
 
