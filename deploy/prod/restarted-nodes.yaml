@@ -1,0 +1,16 @@
+# Temporary: some nodes cannot download new versions of our images until they
+# restart. Remove this file once devantler-tech/platform#8632 is closed.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: world-at-ruin-zone
+spec:
+  template:
+    spec:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: ksail.io/autoscaled
+                    operator: Exists
