@@ -36,6 +36,11 @@ static func remove_file(path: String) -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 
+static func remove_files(paths: Array[String]) -> void:
+	for path: String in paths:
+		remove_file(path)
+
+
 static func remove_probe(path: String, stage_suffix: String) -> void:
 	FileLock.remove_dir(FileLock.path_for(path))
 	remove_file(path)
@@ -69,8 +74,7 @@ static func staging_paths(path: String, suffix: String) -> Array[String]:
 
 
 static func remove_staging_files(path: String, suffix: String) -> void:
-	for stage: String in staging_paths(path, suffix):
-		remove_file(stage)
+	remove_files(staging_paths(path, suffix))
 
 
 static func remove_lock_copies(lock: String, suffixes: Array[String]) -> void:
