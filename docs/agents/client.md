@@ -450,7 +450,8 @@
   by a per-slab integer-hashed thickness, closes the lip with side strips buried below the ground,
   and packs all of it into ONE `ArrayMesh` surface sharing the terrain's `ShaderMaterial` — the
   shader derives plate identity, substance and exposure from world position, so a lifted top renders
-  as the slab beneath it and no slab owns a node, material or draw call. **Slabs join into blocks (#548):**
+  as the slab beneath it (its light direction is the DRAWN ground's smooth one,
+  `_rendered_normal_at`, never the face's `surface_normal_at`) and no slab owns a node, material or draw call. **Slabs join into blocks (#548):**
   `block_of()` groups cells into blocks of one, two or four that share stone kind and thickness, and no
   side strip is built between two slabs of one block. **The layout uses one whole-number hash**
   (`ExposedSlabField.cell_hash`, `terrain_cell_hash` in the shader), never the `sin()` hash: graphics

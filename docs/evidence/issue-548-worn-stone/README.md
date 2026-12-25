@@ -22,7 +22,7 @@ leave out the character creator. All save paths were disposable.
 The game builds the raised edges and the shader draws the stone. Both used a hash that
 graphics cards round differently: on the M2 Pro, 38,364 of 40,000 values differed. A
 whole-number hash replaces it. `client/tools/slab_layout_probe.tscn` compares both sides at
-48,409 points across the world, and all agree on this Mac with Forward+ (Vulkan and Metal),
+48,411 points across the world, and all agree on this Mac with Forward+ (Vulkan and Metal),
 Mobile (Vulkan) and Compatibility (OpenGL). With the old hash put back, it fails.
 
 AMD, Intel and NVIDIA cards and Windows were not tested. The CI job uses Mesa's software
@@ -30,18 +30,22 @@ renderer, which does not stand in for their drivers.
 
 ## Frame time
 
-`plate_geometry_budget.tscn`, 1280×720, Vulkan, both settings on, on a machine that was
-running other heavy work (one-minute load 24 to 127):
+`plate_geometry_budget.tscn`, 1280×720, Vulkan, both settings on, seven runs on a Mac that was
+running other heavy work:
 
-| State | Median GPU time | Runs |
-|---|---:|---:|
-| Preview off | 7.73 ms | 7 |
-| Preview on | 8.91 ms | 7 |
+| Run | Preview off | Preview on | Stone adds | One-minute load |
+|---:|---:|---:|---:|---:|
+| 1 | 7.71 ms | 8.91 ms | 1.20 ms | 34 |
+| 2 | 7.69 ms | 8.90 ms | 1.22 ms | 35 |
+| 3 | 7.69 ms | 8.85 ms | 1.15 ms | 26 |
+| 4 | 7.67 ms | 8.83 ms | 1.15 ms | 28 |
+| 5 | 7.65 ms | 8.80 ms | 1.16 ms | 21 |
+| 6 | 7.64 ms | 8.82 ms | 1.18 ms | 25 |
+| 7 | 7.65 ms | 8.85 ms | 1.20 ms | 29 |
 
-Within each run the stone added between 0.91 and 1.24 ms, with a median of 1.18 ms. The old
-look took 10.6 ms (2 runs). Most of the saving comes from skipping stone work where ash hides
-it. All seven runs passed both budgets. The raised edges cost at most 0.37 ms of their
-1.00 ms.
+These are median GPU times, and the stone adds a median of 1.18 ms. The old look took 10.6 ms
+(2 runs). Most of the saving comes from skipping stone work where ash hides it. All seven runs
+passed both budgets. The raised edges cost at most 0.70 ms of their 1.00 ms.
 
 Not measured: slower computers, Windows and Linux graphics, and higher resolutions.
 
@@ -51,21 +55,29 @@ Not measured: slower computers, Windows and Linux graphics, and higher resolutio
 With `WAR_GROUND_PLATES=1`, 0.0008 of the ground flickered, against 0.0004 with the old look
 and the tool's reference of 0.0027. This is one run.
 
+## Slabs are lit like the ground
+
+The drawn ground is smooth, but slab tops were first lit flat, one direction per ground
+triangle. That turned one triangle on a Cinderreach hilltop almost black and drew straight
+lines across slabs in Bonepale. Tops now take the ground's own light direction.
+`exposed_slab_geometry_test` checks every top in the world against the drawn terrain, and fails
+with the flat light put back. It also holds every slab between 6 and 14 cm above the ground.
+
 ## Walking over the edges
 
-A body walked at every open slab edge in the world, at 90, 45 and 25 degrees, and counted as
-stuck when it stopped moving:
+A body walked at one open edge of every raised slab that has one, at 90, 45 and 25 degrees,
+wherever the way there was open ground. It counted as stuck when it stopped moving:
 
 | State | Stuck | Walks |
 |---|---:|---:|
-| Without the climbing fix | 7 | 1,053 |
-| With it | 2 | 1,053 |
+| Without the climbing fix | 11 | 4,975 |
+| With it | 2 | 4,975 |
 
 Both that remain start at one spot on a steep bank against the cave wall, where no slab is
-involved. The five others were edges at the top of steep slopes, and
-`ground_plate_glancing_test` now crosses each of them. The older `plate_crossing_sweep.tscn`
-still lists 7 of 242 walks as stalled, because it also counts a body that passes beside its
-target.
+involved. A stuck body then tried to leave in eight directions, and each one could. The nine
+others were slab edges, and `ground_plate_glancing_test` now crosses each of them. The older
+`plate_crossing_sweep.tscn` still lists 7 of 242 walks as stalled, because it also counts a
+body that passes beside its target.
 
 ## Reference and remaining gap
 
@@ -74,7 +86,7 @@ where broken stone and covered earth stay distinct in irregular patches along a 
 viewed only, for #550.
 
 Remaining gap: the slabs are flat with straight, clean edges, and they cast no contact
-shadows. #1287 decides whether the preview is switched on.
+shadows. Where ash covers a slab's top, only a thin outline of it shows. #1287 decides whether the preview is switched on.
 
 ## Originality
 
