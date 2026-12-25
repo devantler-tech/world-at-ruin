@@ -28,6 +28,11 @@ func _ready() -> void:
 		_fail("the creator did not expose distinct enabled clothing and armour controls")
 		return
 
+	# Both are worn on opening, so the shoes are under the boots.
+	if clothing.text != "Cloth shoes, hidden" or armour.text != "Worn boots":
+		_fail("the rows did not say what is hidden: '%s', '%s'" % [clothing.text, armour.text])
+		return
+
 	if not SaveContractStage.refusal_reason().is_empty():
 		_fail(SaveContractStage.refusal_reason())
 		return
@@ -46,6 +51,9 @@ func _ready() -> void:
 	if equipment.get("feet", null) != "shoes_cloth":
 		_fail("removing feet armour changed the clothing layer: %s" % str(equipment.get("feet", null)))
 		return
+	if clothing.text != "Cloth shoes":
+		_fail("shoes without boots over them still read '%s'" % clothing.text)
+		return
 
 	if not _select_item(armour, "boots_worn"):
 		return
@@ -53,6 +61,9 @@ func _ready() -> void:
 	if equipment.get("feet", null) != ["shoes_cloth", "boots_worn"] \
 			or int(creator._recipe.get("version", 0)) != CharacterFactory.LAYERED_EQUIPMENT_VERSION:
 		_fail("the capability-2 writer did not persist and stamp both layers: %s" % str(creator._recipe))
+		return
+	if clothing.text != "Cloth shoes, hidden":
+		_fail("putting boots over the shoes left their row at '%s'" % clothing.text)
 		return
 
 	if not _select_item(clothing, ""):

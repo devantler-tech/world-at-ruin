@@ -536,11 +536,27 @@ func _add_layer_outfit_picker(into: Container, slot: String, layer: String) -> v
 		if _syncing:
 			return
 		_set_recipe_equipment(slot, layer, CreatorNames.saved_name_at(picker, index))
+		_say_what_is_hidden(slot)
 		_player.set_character(_recipe))
 	row.add_child(picker)
 	if not _outfit_pickers.has(slot):
 		_outfit_pickers[slot] = {}
 	_outfit_pickers[slot][layer] = picker
+
+
+## Says on the row that a chosen garment is hidden by another one. Without it,
+## choosing goggles under a helm looks like a menu that does nothing. Only the
+## words on the button change; the saved name is the item's metadata.
+func _say_what_is_hidden(slot: String) -> void:
+	var visible_pieces := CharacterFactory.pieces_to_wear(_recipe.get("equipment", {}))
+	var pickers: Dictionary = _outfit_pickers[slot]
+	for layer: String in pickers:
+		var picker := pickers[layer] as OptionButton
+		var piece_name := CreatorNames.saved_name_at(picker, picker.selected)
+		var words := picker.get_item_text(picker.selected)
+		if piece_name != "" and piece_name not in visible_pieces:
+			words += ", hidden"
+		picker.text = words
 
 
 ## Adds a garment to a menu with its picture beside its name.
@@ -795,6 +811,7 @@ func _sync_sliders_from_recipe() -> void:
 		var pickers: Dictionary = _outfit_pickers[slot]
 		for layer: String in pickers:
 			CreatorNames.select_saved_name(pickers[layer], String(worn.get(layer, "")))
+		_say_what_is_hidden(slot)
 	if _skin_picker != null:
 		CreatorNames.select_saved_name(_skin_picker, String(_recipe.get("skin", "")))
 	_syncing = false

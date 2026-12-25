@@ -6,6 +6,7 @@
     "The character creator now also offers goggles, a helm and gloves.",
     "Clothing and armour are chosen separately, so you can wear boots over your shoes and take them off again.",
     "Characters you have already made keep exactly what they wear.",
-    "There are still only one or two pieces to choose from for each part of the body, and the helm hides the goggles."
+    "A garment under another one now says that it is hidden, such as goggles under the helm.",
+    "Still to improve: the helm, goggles and gloves have plain, flat materials, fingernails can show through the gloves up close, and there are only one or two pieces for each part of the body."
   ]
 }
