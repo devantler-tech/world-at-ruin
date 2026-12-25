@@ -1153,6 +1153,58 @@ func TestReconcileExpiredRetainsAmbiguousDispatchUntilFence(t *testing.T) {
 	}
 }
 
+// TestExpiryNeverEndsAQuarantine checks that time alone does not settle an
+// unknown outcome: after the lease expires, the same attempt and a newer one
+// still observe the original dispatch, and a direct release leaves it alone.
+func TestExpiryNeverEndsAQuarantine(t *testing.T) {
+	storage := nakamastoragetest.New()
+	store := newLeaseStore(t, storage)
+	now := testNow
+	ambiguous := status.Error(codes.Unavailable, "ambiguous allocation result")
+	resources := &recordingResources{provisionErr: ambiguous, reconcileErr: ambiguous}
+	coordinator := newTestCoordinatorAt(t, resources, store, func() time.Time { return now })
+	requireUnavailableAllocation(t, coordinator)
+	before := loadTestLease(t, store, "load quarantined dispatch: %v")
+
+	now = before.Lease.ExpiresAt.Add(time.Minute)
+	for _, attempt := range []string{"attempt-7", "attempt-8"} {
+		retry := validRequest()
+		retry.AttemptID = attempt
+		got, err := coordinator.Allocate(context.Background(), retry)
+		if status.Code(err) != codes.Unavailable || !reflect.DeepEqual(got, handoff.Allocation{}) {
+			t.Fatalf("%s after expiry = %+v, %v; want the ambiguous refusal", attempt, got, err)
+		}
+	}
+	if err := coordinator.Release(context.Background(), validRequest()); err != nil {
+		t.Fatalf("Release after expiry returned an error: %v", err)
+	}
+	want := []string{"provision:attempt-7", "reconcile:attempt-7", "reconcile:attempt-7"}
+	if !reflect.DeepEqual(resources.events, want) || len(resources.releases) != 0 {
+		t.Fatalf("resource events = %v and releases = %+v, want %v and none", resources.events, resources.releases, want)
+	}
+	if after := loadTestLease(t, store, "load expired quarantine: %v"); after != before {
+		t.Fatalf("expired quarantine changed from %+v to %+v", before, after)
+	}
+}
+
+// TestReleaseKeepsAnAmbiguousDispatchQuarantined checks that a direct release
+// cannot clear a dispatch whose outcome is unknown.
+func TestReleaseKeepsAnAmbiguousDispatchQuarantined(t *testing.T) {
+	f := newAmbiguousCoordinatorFixture(t)
+	requireUnavailableAllocation(t, f.coordinator)
+	before := loadTestLease(t, f.store, "load quarantined dispatch: %v")
+
+	if err := f.coordinator.Release(context.Background(), validRequest()); err != nil {
+		t.Fatalf("Release returned an error: %v", err)
+	}
+	if after := loadTestLease(t, f.store, "load quarantine after release: %v"); after != before {
+		t.Fatalf("release changed the quarantine from %+v to %+v", before, after)
+	}
+	if len(f.resources.releases) != 0 {
+		t.Fatalf("release touched ambiguous resources: %+v", f.resources.releases)
+	}
+}
+
 func TestAllocateRecoversAStagingIntentAfterProcessRestart(t *testing.T) {
 	f := newCoordinatorFixture(t)
 	staging := stagingLease()

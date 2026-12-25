@@ -861,6 +861,32 @@ func TestReplaceRejectsAClaimedLeaseWithoutWriting(t *testing.T) {
 	}
 }
 
+// TestReplaceRefusesADispatchedAttempt checks the store's own guard: a newer
+// attempt cannot take over a record whose dispatch may still commit.
+func TestReplaceRefusesADispatchedAttempt(t *testing.T) {
+	_, store := newLeaseStoreFixture(t)
+	created, err := store.Create(context.Background(), stagingLease())
+	if err != nil {
+		t.Fatalf("create staging lease: %v", err)
+	}
+	dispatched, _, err := store.BeginDispatch(context.Background(), created, created.Lease.AttemptID)
+	if err != nil {
+		t.Fatalf("begin dispatch: %v", err)
+	}
+	newer := stagingLease()
+	newer.AttemptID = "attempt-newer"
+	if _, err := store.Replace(context.Background(), dispatched, newer); !errors.Is(err, ErrDispatched) {
+		t.Fatalf("Replace error = %v, want ErrDispatched", err)
+	}
+	after, err := store.Load(context.Background(), created.Lease.UserID, created.Lease.ReservationID)
+	if err != nil {
+		t.Fatalf("load dispatched lease: %v", err)
+	}
+	if after != dispatched {
+		t.Fatalf("refused Replace changed the record from %+v to %+v", dispatched, after)
+	}
+}
+
 func TestReplaceCannotReplayAStaleUnchangedRecord(t *testing.T) {
 	storage, store := newLeaseStoreFixture(t)
 	stale := mustCreateLease(t, store, validLease())
