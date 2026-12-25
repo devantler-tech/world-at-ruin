@@ -37,13 +37,17 @@ func _ready() -> void:
 		_fail("the live world and telegraph preview must build the same Reach atmosphere")
 		return
 
-	# Without the storage image neither bounced light nor volumetrics may run (#1623).
+	# Volumetrics follow the storage image. Bounced light needs it too, and more on Metal (#1623).
+	var rd := RenderingServer.get_rendering_device()
+	var on_metal := RenderingServer.get_current_rendering_driver_name() == "metal"
+	var feature_ok := rd != null and rd.has_feature(RenderingDevice.SUPPORTS_IMAGE_ATOMIC_32_BIT)
 	for supported: bool in [false, true]:
 		var environment := ReachAtmosphere.build(supported)
-		if environment.sdfgi_enabled != supported or environment.volumetric_fog_enabled != supported:
+		var bounced := ReachAtmosphere.bounced_light_fits(supported, on_metal, feature_ok)
+		if environment.sdfgi_enabled != bounced or environment.volumetric_fog_enabled != supported:
 			main.free()
 			preview.free()
-			_fail("bounced light and volumetrics must both follow the storage image (%s)" % supported)
+			_fail("the atmosphere must only use what this graphics card can draw (%s)" % supported)
 			return
 
 	# Each row: the format works, the driver is Metal, the feature is there, draw it.
