@@ -143,7 +143,7 @@ trusted_wait bash "$phase_runner" "$phase" docker run --name "$container" --rm -
     printf "%s\n" \
       "[gd_resource type=\"EditorSettings\" format=3]" "[resource]" \
       "filesystem/on_save/safe_save_on_backup_then_rename = false" \
-      > /tmp/config/godot/editor_settings-4.7.tres
+      > /tmp/config/godot/editor_settings-4.8.tres
     exec /usr/local/bin/godot --main-loop SceneTree "$@"
   ' sandbox "$@" || status=$?
 if [ "$status" -eq 0 ] && [ "$editor" = true ]; then "$cache_guard" "$project" || status=$?; fi

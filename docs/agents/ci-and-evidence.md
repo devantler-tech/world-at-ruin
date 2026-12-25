@@ -230,7 +230,7 @@ the permanent blocking policy.
     remains advisory; missing or stale transport evidence is not. Run
     `tools/exported-frame-change-report.test.sh` and `tools/preview-flags.test.sh`.
   - `lavapipe-capture.yaml` owns advisory volumetric evidence independently of required CI.
-    Eight isolated 15-minute view jobs retain full warmup/settling, llvmpipe/fog verdicts
+    Eight isolated 25-minute view jobs retain full warmup/settling, llvmpipe/fog verdicts
     and visible failures; a source-bound collector requires every view before publication.
     Selector and render checkouts bind the same event integration SHA; artifacts name that SHA.
     Its selector runs only on pull requests, conservatively captures failed diff observations

@@ -2,7 +2,7 @@
 
 `.github/workflows/lavapipe-capture.yaml` owns the Linux/llvmpipe volumetric
 capture. It runs independently of `CI`, with eight isolated view jobs and a
-complete-union collector. Each view has a 15-minute job budget. Its failures remain visible on the pull request;
+complete-union collector. Each view has a 25-minute job budget. Its failures remain visible on the pull request;
 it is absent from `CI - Required Checks`. The required macOS frame captures,
 their selection job and the independent trusted regressions retain their gates.
 
@@ -66,7 +66,7 @@ artifacts. Missing, duplicated, mixed-source, symlinked, empty or failed evidenc
 cannot produce the final artifact. The established complete-artifact name remains
 unchanged; each per-view log and conditions file keeps its own name.
 
-A 15-minute timeout is a refusal bound, not performance proof. Record full native
+A 25-minute timeout is a refusal bound, not performance proof. Record full native
 run/queue timings and representative repeats before declaring the whole-feedback
 target in #1495 met.
 
