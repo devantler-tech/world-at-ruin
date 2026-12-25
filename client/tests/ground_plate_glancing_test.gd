@@ -7,7 +7,7 @@ func _ready() -> void:
 	await _prepare_crossing_world()
 	var cases := _cases()
 	var crossed := 0
-	for target in [Vector2(51.09569, -73.95025), Vector2(48.04568, -67.80566), Vector2(2.851202, -76.22473)]:
+	for target in [Vector2(49.42534, -61.85706), Vector2(-56.53537, -60.68848), Vector2(-42.94091, -50.56017)]:
 		var found := false
 		for c in cases:
 			if (c[&"mid"] as Vector2).distance_to(target) > 0.001:

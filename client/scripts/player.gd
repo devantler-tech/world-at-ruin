@@ -74,6 +74,9 @@ const STEP_MIN_LEDGE := 0.01
 ## A glancing uphill contact may land on the rounded lip rather than its top.
 ## Try one stride turned toward the stone, never adding travel to the stride.
 const STEP_INWARD_TURNS := [deg_to_rad(25.0), deg_to_rad(30.0), deg_to_rad(35.0)]
+## How far past a lip's edge its top is read, metres: clear of the edge itself,
+## and well inside the narrowest slab.
+const STEP_EDGE_PROBE := 0.05
 ## Set by a jump and cleared on landing, so a body falling from a jump is never
 ## mistaken for one walking off a ledge.
 var _jumped := false
@@ -519,12 +522,31 @@ func _step_landing(from: Transform3D, motion: Vector3, standing_on: Vector3,
 				candidate = _accept_step_landing(from, over, drop, standing_on, along, slid_progress)
 				if not candidate.is_empty():
 					return candidate
+	# Straight up a steep slope one stride still leaves the rounded base on the
+	# lip's edge, whose own contact is steeper than any floor. The stone just past
+	# that edge is what the body is climbing onto, so judge that instead.
+	over = raised.translated(_test_motion(raised, motion)[&"travel"])
+	drop = _test_motion(over, Vector3.DOWN * (step_height * 2.0))
+	if drop[&"hit"] and _walkable_past_edge(drop[&"point"], along):
+		return _accept_step_landing(from, over, drop, standing_on, along, slid_progress, true)
 	return {}
 
 
+## Whether the surface just past a contact point is floor the body may stand on.
+func _walkable_past_edge(point: Vector3, along: Vector2) -> bool:
+	var at := point + Vector3(along.x, 0.0, along.y) * STEP_EDGE_PROBE
+	var query := PhysicsRayQueryParameters3D.create(
+		at + Vector3.UP * step_height, at + Vector3.DOWN * STEP_EDGE_PROBE, collision_mask, [get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	return not hit.is_empty() and (hit[&"normal"] as Vector3).angle_to(Vector3.UP) <= floor_max_angle
+
+
 func _accept_step_landing(from: Transform3D, over: Transform3D, drop: Dictionary,
-		standing_on: Vector3, along: Vector2, slid_progress: float) -> Dictionary:
-	if not drop[&"hit"] or (drop[&"normal"] as Vector3).angle_to(Vector3.UP) > floor_max_angle:
+		standing_on: Vector3, along: Vector2, slid_progress: float,
+		on_edge := false) -> Dictionary:
+	if not drop[&"hit"]:
+		return {}
+	if not on_edge and (drop[&"normal"] as Vector3).angle_to(Vector3.UP) > floor_max_angle:
 		return {}
 	var landed := over.translated(drop[&"travel"])
 	var rise := landed.origin.y - from.origin.y
@@ -570,6 +592,7 @@ func _test_motion(from: Transform3D, motion: Vector3) -> Dictionary:
 		&"hit": hit,
 		&"travel": result.get_travel() if hit else motion,
 		&"normal": result.get_collision_normal() if hit else Vector3.UP,
+		&"point": result.get_collision_point() if hit else from.origin,
 	}
 
 
