@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strconv"
 	"strings"
@@ -133,6 +134,32 @@ func TestPublishedRootIsTheProdOverlay(t *testing.T) {
 func TestPublishedZoneRunsUntilSignalled(t *testing.T) {
 	for _, entry := range publishedEntryPoints {
 		t.Run("deploy/"+entry, func(t *testing.T) { assertZoneRunsUntilSignalled(t, renderPublishedBundle(t, entry)) })
+	}
+}
+
+// TestPublishedZoneKeepsTheOldServerUntilTheNewOneIsReady keeps a version that
+// cannot start from taking the running server down (#2004).
+func TestPublishedZoneKeepsTheOldServerUntilTheNewOneIsReady(t *testing.T) {
+	want := map[string]any{
+		"type":          "RollingUpdate",
+		"rollingUpdate": map[string]any{"maxSurge": 1, "maxUnavailable": 0},
+	}
+	for _, entry := range publishedEntryPoints {
+		t.Run("deploy/"+entry, func(t *testing.T) {
+			deployments := 0
+			for _, document := range decodeRendered(t, renderPublishedBundle(t, entry)) {
+				if document["kind"] != "Deployment" {
+					continue
+				}
+				deployments++
+				if got := document["spec"].(map[string]any)["strategy"]; !reflect.DeepEqual(got, want) {
+					t.Errorf("published zone strategy is %v, want %v", got, want)
+				}
+			}
+			if deployments != 1 {
+				t.Fatalf("published bundle contains %d Deployments, want 1", deployments)
+			}
+		})
 	}
 }
 
