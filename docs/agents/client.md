@@ -450,7 +450,15 @@
   by a per-slab integer-hashed thickness, closes the lip with side strips buried below the ground,
   and packs all of it into ONE `ArrayMesh` surface sharing the terrain's `ShaderMaterial` — the
   shader derives plate identity, substance and exposure from world position, so a lifted top renders
-  as the slab beneath it and no slab owns a node, material or draw call. The overlay casts no shadow:
+  as the slab beneath it and no slab owns a node, material or draw call. **Slabs join into blocks (#548):**
+  `block_of()` groups cells into blocks of one, two or four that share stone kind and thickness, and no
+  side strip is built between two slabs of one block. **The layout uses one whole-number hash**
+  (`ExposedSlabField.cell_hash`, `terrain_cell_hash` in the shader), never the `sin()` hash: graphics
+  cards round that one differently, which once put the edges beside other slabs than the ones drawn.
+  After any change to the layout run `client/tools/slab_layout_probe.tscn` in a window; it compares
+  shader and script over the whole world and prints the card's own values for the points
+  `exposed_slab_field_test` pins. CI's `slab-layout` job runs it on Mesa's software renderer, which
+  does not prove AMD, Intel, NVIDIA or Windows drivers. The overlay casts no shadow:
   measured, the shadow passes were most of its cost (p95 wall-clock delta 1.34 ms → 0.52 ms at
   1280×720 on Apple M2 Pro), and a 6–14 cm side face already darkens by the sun's angle. Tops conform to the ground
   EXACTLY: each polygon is split along the terrain grid lines and quad diagonals it crosses so every
@@ -519,7 +527,7 @@
   RGB8 quantum; it does not certify full exposure parity or GPU frame time.
   Inspect the [regional frames, controls and remaining art gap](../../docs/evidence/issue-550-regional-stone/README.md).
   The experiment remains default-off; #1287 owns its decision and flag retirement
-  by 2026-11-07. Repeated tiled shapes, edge wear and contact shadows still need work.
+  by 2026-11-07. Contact shadows still need work.
   The overlay keeps out
   of `cave_protects`. `WorldGen.set_ground_plates_enabled()` flips the terrain uniform, the cave's terrain-contact
   uniform and the overlay together in a running world so a measurement tool can compare both
