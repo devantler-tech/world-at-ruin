@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/world_edge_test.gd" id="1_worldedge"]
+
+[node name="WorldEdgeTest" type="Node"]
+script = ExtResource("1_worldedge")
