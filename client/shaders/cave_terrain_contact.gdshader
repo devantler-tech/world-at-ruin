@@ -118,6 +118,8 @@ void fragment() {
 	float crack = 0.0;
 	float plate_fw = 0.0;
 	float crack_fw = 0.0;
+	float joint = 1.0;
+	vec2 joint_centre = vec2(0.0);
 	// Hoisted for the crack relief below, as terrain.gdshader does: the seam
 	// filter and the boundary average are keyed on the same footprint.
 	float edge_fw = 0.0;
@@ -129,7 +131,9 @@ void fragment() {
 			f3, plate_c3, plate_id3, f4);
 		plate_fw = max(fwidth(plate_uv.x), fwidth(plate_uv.y));
 		plate_resolved = 1.0 - smoothstep(0.30, 0.85, plate_fw);
-		crack_fw = fwidth(f2 - f1);
+		joint = terrain_block_separation(plate_id, plate_id2, plate_id3,
+			f1, f2, f3, f4, plate_c2, plate_c3, joint_centre);
+		crack_fw = fwidth(joint);
 		// Same analytic footprint as terrain.gdshader, for the same reason:
 		// `fwidth(f2 - f1)` collapses on a quad straddling the boundary,
 		// because that quantity is a cusp there rather than a signed
@@ -171,10 +175,10 @@ void fragment() {
 		sub = mix(mean4, sub, plate_resolved);
 		sub_nb = mix(mean4, sub_nb, plate_resolved);
 		sub_nb3 = mix(mean4, sub_nb3, plate_resolved);
-		is_slab2 = step(0.60, terrain_hash3(vec3(plate_id2 * 2.3, 19.0)));
-		is_slab3 = step(0.60, terrain_hash3(vec3(plate_id3 * 2.3, 19.0)));
+		is_slab2 = terrain_is_slab(plate_id2);
+		is_slab3 = terrain_is_slab(plate_id3);
 		float cw = max(crack_width, crack_fw * 1.2);
-		crack = 1.0 - smoothstep(0.0, cw, f2 - f1);
+		crack = 1.0 - smoothstep(0.0, cw, joint);
 		crack *= 1.0 - smoothstep(0.30, 0.85, plate_fw);
 	}
 
@@ -204,8 +208,7 @@ void fragment() {
 		ash_contact,
 		max(ash_contact, 0.25));
 	float sheet = clamp(smoothstep(-ew, ew, exposed_edge) + rock_mix, 0.0, 1.0);
-	float slab_pick = terrain_hash3(vec3(plate_id * 2.3, 19.0));
-	float is_slab = step(0.60, slab_pick);
+	float is_slab = terrain_is_slab(plate_id);
 	// Same split as the ground (#306): the albedo takes the footprint average of
 	// the slab mask, the relief keeps the binary one. This band has to resolve
 	// the IDENTICAL substance as the ground it meets, so a soft mask there and a
@@ -248,8 +251,7 @@ void fragment() {
 				vec2 centre = cell + 0.15 + 0.7 * jitter;
 				float d = length(plate_uv - centre);
 				float weight = terrain_plate_window_weight(d, f1, plate_fw);
-				float cell_is_slab = step(
-					0.60, terrain_hash3(vec3(cell * 2.3, 19.0)));
+				float cell_is_slab = terrain_is_slab(cell);
 				float cell_slab = mix(
 					0.40,
 					cell_is_slab,
@@ -348,7 +350,7 @@ void fragment() {
 					plate_resolved);
 				float cell_slab = mix(
 					0.40,
-					step(0.60, terrain_hash3(vec3(cell * 2.3, 19.0))),
+					terrain_is_slab(cell),
 					plate_resolved);
 				vec3 cell_surface;
 				float cell_rough;
@@ -378,7 +380,7 @@ void fragment() {
 			plate_window_w);
 	}
 	stone_cover = terrain_weather_stone(
-		terrain_world_pos.xz, f2 - f1, rock_exposure, rock_mix, detail,
+		terrain_world_pos.xz, joint, rock_exposure, rock_mix, detail,
 		ash_color, ash_roughness, surface, stone_rough);
 	} else {
 	surface = mix(mix(ash_color, rock_color, rock_mix), scorch_color, scorch_k);
@@ -410,10 +412,10 @@ void fragment() {
 	// where the two meet — which is why it is one helper and not a copy (#464).
 	if (plates_enabled) {
 		terrain_plate_seam_relief(
-			plate_uv, plate_c1, plate_c2,
+			plate_uv, plate_c1, joint_centre,
 			crack_width, plate_scale,
 			plate_mask_relief, plate_mask_relief_nb, plate_mask_relief_nb3,
-			edge_fw, f1, f2, f3,
+			edge_fw, f1, f1 + joint, f3,
 			plate_fw, crack_fw, plate_w,
 			plate_window_gate, plate_window_w, plate_window_slab_share,
 			sheet, plate_resolved, plate_edge_w,

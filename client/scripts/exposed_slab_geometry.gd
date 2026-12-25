@@ -157,7 +157,9 @@ func build(field: ExposedSlabField, world_seed: int, world_size: float, quads: i
 		polygon = _clip_rect(polygon, Vector2(-inset, -inset), Vector2(inset, inset))
 		if polygon.size() < 3:
 			continue
-		var thickness := thickness_for(identity)
+		# Cells of one block share a thickness, so their tops meet flush.
+		var block := field.block_of(Vector2i(identity.y, identity.z))
+		var thickness := thickness_for(Vector3i(identity.x, block.x, block.y))
 		var slab_triangles := _emit_slab(st, polygon, thickness, half, step, height, normal, color)
 		if slab_triangles <= 0:
 			continue

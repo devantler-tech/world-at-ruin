@@ -134,7 +134,8 @@ func polygon_for(identity: Vector3i) -> PackedVector2Array:
 ## cell id alone. Geometry asks this before spending a full `sample()` on a cell:
 ## a cell that is not a slab has no top or lip whatever the ash sheet does.
 func is_slab_identity(identity: Vector3i) -> bool:
-	return _hash3(Vector3(float(identity.y), float(identity.z), 0.0) * Vector3(2.3, 2.3, 0.0)
+	var id := block_of(Vector2i(identity.y, identity.z))
+	return _hash3(Vector3(float(id.x), float(id.y), 0.0) * Vector3(2.3, 2.3, 0.0)
 		+ Vector3(0.0, 0.0, 19.0)) >= 0.60
 
 
@@ -245,7 +246,22 @@ func _centre(id: Vector2i) -> Vector2:
 	return centre
 
 
-func _substance(id: Vector2i) -> StringName:
+## The block one cell belongs to — the shader's `terrain_slab_block`. Cells join
+## into blocks of one, two or four that share a stone, a slab pick and a thickness.
+func block_of(id: Vector2i) -> Vector2i:
+	var q := Vector2i(floori(id.x * 0.5), floori(id.y * 0.5))
+	var h := _hash3(Vector3(float(q.x), float(q.y), 31.0))
+	if h < 0.30:
+		return q * 2
+	if h < 0.55:
+		return Vector2i(q.x * 2, id.y)
+	if h < 0.80:
+		return Vector2i(id.x, q.y * 2)
+	return id
+
+
+func _substance(cell_id: Vector2i) -> StringName:
+	var id := block_of(cell_id)
 	var cell := Vector2(id) * 1.7
 	var own := _hash3(Vector3(cell.x, cell.y, 3.0))
 	var pick := clampf(_f32(_stone_bed(id) + _f32((own - 0.5) * BED_JITTER)), 0.0, 1.0)

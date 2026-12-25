@@ -155,13 +155,13 @@ func _test_exposure_fixture(field: RefCounted) -> void:
 ## operations. Float64 smoothstep rounds the sheet to 0.5 and buries the slab;
 ## the shader rounds it one ULP lower before adding rock_mix and exposes it.
 func _test_smoothstep_precision_fixture(field: RefCounted) -> void:
-	var result := field.call("sample", 1409, Vector2(-100.0, -110.0), {
-		&"rock_mix": 0.06429079174995,
-		&"exposure_width": 0.20760688185692,
+	var result := field.call("sample", 1409, Vector2(67.0, 37.0), {
+		&"rock_mix": 0.31940138339996,
+		&"exposure_width": 0.13163898885250,
 	}) as Dictionary
 	var drift := float(result.get(&"drift", -1.0))
-	if absf(drift - 0.45215979218483) > EPS:
-		_fail("smoothstep precision fixture drift %.9f != 0.452159792" % drift)
+	if absf(drift - 0.40972724556923) > EPS:
+		_fail("smoothstep precision fixture drift %.9f != 0.409727246" % drift)
 	if result.get(&"exposed") != true:
 		_fail("binary32 smoothstep fixture is buried, expected exposed")
 
@@ -405,6 +405,9 @@ func _test_shader_source_contract(constants: Dictionary) -> void:
 		"floatd=length(uv-centre);",
 		"if(d<f1){",
 		"f1=d;c1=centre;id=cell;",
+		"returnstep(0.60,terrain_hash3(vec3(terrain_slab_block(id)*2.3,19.0)));",
+		"vec2q=floor(id*0.5);vec2pair=q*2.0;floath=terrain_hash3(vec3(q,31.0));if(h<0.30){returnpair;}if(h<0.55){returnvec2(pair.x,id.y);}if(h<0.80){returnvec2(id.x,pair.y);}returnid;",
+		"id=terrain_slab_block(id);",
 		"vec2p=id*%s;" % constants.get(&"BED_SCALE"),
 		"returnmix(mix(terrain_hash3(vec3(i,23.0)),terrain_hash3(vec3(i+vec2(1.0,0.0),23.0)),u.x),mix(terrain_hash3(vec3(i+vec2(0.0,1.0),23.0)),terrain_hash3(vec3(i+vec2(1.0,1.0),23.0)),u.x),u.y);",
 		"floatbed=terrain_stone_bed(id);",
@@ -425,8 +428,7 @@ func _test_shader_source_contract(constants: Dictionary) -> void:
 		"floatexposed_edge=drift-0.47;",
 		"floatew=clamp(max(ash_contact,fwidth(exposed_edge)*1.2),ash_contact,max(ash_contact,0.25));",
 		"floatsheet=clamp(smoothstep(-ew,ew,exposed_edge)+rock_mix,0.0,1.0);",
-		"floatslab_pick=hash3(vec3(plate_id*2.3,19.0));",
-		"floatis_slab=step(0.60,slab_pick);",
+		"floatis_slab=terrain_is_slab(plate_id);",
 		# The slope-aware bare-rock term ExposedSlabField.rock_mix_for mirrors (#547).
 		# Built FROM the mirror's constants — read through the loaded script, never a
 		# parse-time class reference, so a missing field still reports TEST FAIL — so

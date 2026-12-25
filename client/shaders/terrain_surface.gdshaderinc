@@ -730,6 +730,46 @@ float terrain_stone_bed(vec2 id) {
 			terrain_hash3(vec3(i + vec2(1.0, 1.0), 23.0)), u.x), u.y);
 }
 
+// Cells join into blocks of one, two or four, so slabs differ in size and
+// outline. Every cell of a block shares one stone, one slab pick and one
+// thickness; `ExposedSlabField.block_of` is the same rule for the geometry.
+vec2 terrain_slab_block(vec2 id) {
+	vec2 q = floor(id * 0.5);
+	vec2 pair = q * 2.0;
+	float h = terrain_hash3(vec3(q, 31.0));
+	if (h < 0.30) {
+		return pair;
+	}
+	if (h < 0.55) {
+		return vec2(pair.x, id.y);
+	}
+	if (h < 0.80) {
+		return vec2(id.x, pair.y);
+	}
+	return id;
+}
+
+// Whether one cell carries stone at all.
+float terrain_is_slab(vec2 id) {
+	return step(0.60, terrain_hash3(vec3(terrain_slab_block(id) * 2.3, 19.0)));
+}
+
+// How far this fragment is past the joint to the nearest DIFFERENT block, and
+// that block's centre. Cells of one block have no joint between them. Skipping
+// a joined neighbour in distance order keeps the answer continuous where two
+// neighbours swap places, so a joint never switches on or off across a line.
+float terrain_block_separation(
+		vec2 id, vec2 id2, vec2 id3, float f1, float f2, float f3, float f4,
+		vec2 c2, vec2 c3, out vec2 other) {
+	vec2 block = terrain_slab_block(id);
+	other = c2;
+	if (terrain_slab_block(id2) != block) {
+		return f2 - f1;
+	}
+	other = c3;
+	return (terrain_slab_block(id3) != block ? f3 : f4) - f1;
+}
+
 // What the slabs average to once one pixel holds a whole slab. The weights are
 // the measured share of each stone over the world's cells.
 vec4 terrain_plate_mean(
@@ -750,6 +790,7 @@ vec4 terrain_plate_substance(
 	// are mostly the same stone and only a bed's edge mixes two. Drawing each
 	// slab on its own put grey, red and pale side by side, which read as a
 	// mosaic floor.
+	id = terrain_slab_block(id);
 	float bed = terrain_stone_bed(id);
 	float own = terrain_hash3(vec3(id * 1.7, 3.0));
 	float pick = clamp(bed + (own - 0.5) * 0.16, 0.0, 1.0);

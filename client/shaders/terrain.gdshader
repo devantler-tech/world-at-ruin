@@ -267,6 +267,8 @@ void fragment() {
 	float crack = 0.0;
 	float plate_fw = 0.0;
 	float crack_fw = 0.0;
+	float joint = 1.0;
+	vec2 joint_centre = vec2(0.0);
 	// Hoisted out of the block below because the crack relief needs the same
 	// footprint: it is the one quantity that measures how far the separator
 	// moves in a pixel, and both the boundary average and the seam filter are
@@ -291,7 +293,9 @@ void fragment() {
 
 	// Footprint of the boundary itself, needed before the substance is chosen so
 	// the step between two plates can be averaged over the pixel that draws it.
-	crack_fw = fwidth(f2 - f1);
+	joint = terrain_block_separation(plate_id, plate_id2, plate_id3,
+		f1, f2, f3, f4, plate_c2, plate_c3, joint_centre);
+	crack_fw = fwidth(joint);
 
 	// A plate boundary is a step of ZERO width: `plate_substance` is a function
 	// of the owning cell id, so a fragment does not shade across a contact, it
@@ -360,18 +364,18 @@ void fragment() {
 	// The neighbour's slab pick belongs on the opt-in path with the rest of the
 	// plate work: it is a hash, and the default-off ground must not pay for a
 	// preview it never draws.
-	is_slab2 = step(0.60, hash3(vec3(plate_id2 * 2.3, 19.0)));
+	is_slab2 = terrain_is_slab(plate_id2);
 	// The third candidate takes the same mask as the other two. The mask is the
 	// DOMINANT half of the boundary residual (see the note at `slab` below), so
 	// a third substance blended under the second's mask would leave most of the
 	// junction step exactly where it was.
-	is_slab3 = step(0.60, hash3(vec3(plate_id3 * 2.3, 19.0)));
+	is_slab3 = terrain_is_slab(plate_id3);
 
 	// The crack itself, widened to the local footprint so it stays a line
 	// instead of aliasing, and dissolved once it is thinner than about a pixel
 	// — detail leaves the frame by fading, never by shimmering.
 	float cw = max(crack_width, crack_fw * 1.2);
-	crack = 1.0 - smoothstep(0.0, cw, f2 - f1);
+	crack = 1.0 - smoothstep(0.0, cw, joint);
 	crack *= 1.0 - smoothstep(0.30, 0.85, plate_fw);
 	}
 
@@ -441,8 +445,7 @@ void fragment() {
 	// them. So a cell is not automatically a slab. Each one independently
 	// either carries stone or does not, which turns the net into scattered
 	// slabs whose edges only appear where a stone meets open ground.
-	float slab_pick = hash3(vec3(plate_id * 2.3, 19.0));
-	float is_slab = step(0.60, slab_pick);
+	float is_slab = terrain_is_slab(plate_id);
 	// The slab mask chooses stone-or-not from the SAME cell id as the substance,
 	// so it steps at exactly the same zero-width boundary and crawls the same
 	// way. It takes the same footprint average, or half the contrast at a
@@ -489,8 +492,7 @@ void fragment() {
 				vec2 centre = cell + 0.15 + 0.7 * jitter;
 				float d = length(plate_uv - centre);
 				float weight = terrain_plate_window_weight(d, f1, plate_fw);
-				float cell_is_slab = step(
-					0.60, hash3(vec3(cell * 2.3, 19.0)));
+				float cell_is_slab = terrain_is_slab(cell);
 				float cell_slab = mix(
 					0.40,
 					cell_is_slab,
@@ -671,7 +673,7 @@ void fragment() {
 					window_mean, plate_substance(cell), plate_resolved);
 				float cell_slab = mix(
 					0.40,
-					step(0.60, hash3(vec3(cell * 2.3, 19.0))),
+					terrain_is_slab(cell),
 					plate_resolved);
 				vec3 cell_surface;
 				float cell_rough;
@@ -701,7 +703,7 @@ void fragment() {
 			plate_window_w);
 	}
 	stone_cover = terrain_weather_stone(
-		world_pos.xz, f2 - f1, rock_exposure, rock_mix, detail,
+		world_pos.xz, joint, rock_exposure, rock_mix, detail,
 		ash_color, ash_roughness, surface, stone_rough);
 	} else {
 	surface = mix(mix(ash_color, rock_color, rock_mix), scorch_color,
@@ -798,10 +800,10 @@ void fragment() {
 	// (#464). The derivation, the guards and their measurements are there.
 	if (plates_enabled) {
 		terrain_plate_seam_relief(
-			plate_uv, plate_c1, plate_c2,
+			plate_uv, plate_c1, joint_centre,
 			crack_width, plate_scale,
 			plate_mask_relief, plate_mask_relief_nb, plate_mask_relief_nb3,
-			edge_fw, f1, f2, f3,
+			edge_fw, f1, f1 + joint, f3,
 			plate_fw, crack_fw, plate_w,
 			plate_window_gate, plate_window_w, plate_window_slab_share,
 			sheet, plate_resolved, plate_edge_w,
