@@ -15,6 +15,8 @@ config/description="A source-available, cloud-native MMORPG built almost entirel
 config/version="0.1.17"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.7")
+boot_splash/bg_color=Color(0.0705882, 0.0588235, 0.0509804, 1)
+boot_splash/image="res://assets/ui/start.png"
 config/icon="res://icon.svg"
 
 [display]
