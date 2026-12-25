@@ -21,6 +21,10 @@ const MOUSE_SENS := 0.0028
 const PITCH_MIN := -1.1
 const PITCH_MAX := 0.5
 const FALL_LIMIT_Y := -40.0
+## The ground stops at the world's edge with nothing beyond it. The wanderer is held
+## this far inside it, metres, and slows down over the last stretch before that (#1991).
+const EDGE_STOP := 5.0
+const EDGE_EASE := 10.0
 ## Full-deflection right-stick camera speed, radians per second. Applied per
 ## rendered frame (not per physics tick) so stick look stays smooth at any
 ## frame rate; the mouse path stays event-driven and untouched.
@@ -58,6 +62,13 @@ var control_enabled := true
 var underground_provider: Callable
 ## Emitted when the world reclaims the wanderer (for HUD flavour text).
 signal respawned
+
+## Emitted once each time the wanderer pushes on against the world's edge.
+signal edge_reached
+
+## Half the length of the square world, metres; 0 means no edge to hold inside.
+var world_half_extent := 0.0
+var _at_edge := false
 
 ## Tallest ledge the body climbs in its stride, metres; 0 (the default) never
 ## steps. Only the raised exposed-stone preview turns it on (#548, through
@@ -341,6 +352,7 @@ func _physics_process(delta: float) -> void:
 	var horizontal := Vector3(velocity.x, 0, velocity.z)
 	var stride_before_accel := horizontal
 	horizontal = horizontal.move_toward(wish * target_speed, ACCEL * control * delta)
+	horizontal = _held_inside_the_world(horizontal)
 	velocity.x = horizontal.x
 	velocity.z = horizontal.z
 
@@ -348,7 +360,7 @@ func _physics_process(delta: float) -> void:
 	# The stride the player is ASKING for, not the velocity left after the last
 	# slide: a lip that stopped the body dead has zeroed that, and a step tried
 	# with it would inch forward and never clear the edge.
-	var intended := wish * target_speed
+	var intended := _held_inside_the_world(wish * target_speed)
 	var stepping := step_height > 0.0 and is_on_floor() and velocity.y <= 0.0
 	# Projection against a lip must not erase input history. True airborne
 	# intervals earn only air-control acceleration; rounded-lip support can
@@ -392,8 +404,37 @@ func _physics_process(delta: float) -> void:
 
 	_unstick_from_ground()
 
+	_notice_edge(wish)
+
 	if global_position.y < FALL_LIMIT_Y:
 		respawn()
+
+
+## `motion` with its outward part limited by the room left before [constant EDGE_STOP].
+## It holds in the air too, so a running jump cannot carry the wanderer over.
+func _held_inside_the_world(motion: Vector3) -> Vector3:
+	if world_half_extent <= 0.0:
+		return motion
+	var limit := world_half_extent - EDGE_STOP
+	for axis: int in [Vector3.AXIS_X, Vector3.AXIS_Z]:
+		var outward := signf(motion[axis])
+		var room := maxf(limit - global_position[axis] * outward, 0.0)
+		motion[axis] = outward * minf(absf(motion[axis]), SPRINT_SPEED * room / EDGE_EASE)
+	return motion
+
+
+## Say once why the way is closed, and again only after the wanderer has left the edge.
+func _notice_edge(wish: Vector3) -> void:
+	if world_half_extent <= 0.0:
+		return
+	var near := world_half_extent - EDGE_STOP - EDGE_EASE * 0.2
+	var pushing := (absf(global_position.x) > near and wish.x * global_position.x > 0.0) \
+		or (absf(global_position.z) > near and wish.z * global_position.z > 0.0)
+	if pushing and not _at_edge:
+		_at_edge = true
+		edge_reached.emit()
+	elif maxf(absf(global_position.x), absf(global_position.z)) < near - EDGE_EASE:
+		_at_edge = false
 
 ## Whether the zone prediction drives this body this frame (#812).
 func is_predicted() -> bool:
