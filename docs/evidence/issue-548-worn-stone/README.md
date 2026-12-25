@@ -35,17 +35,18 @@ running other heavy work:
 
 | Run | Preview off | Preview on | Stone adds | One-minute load |
 |---:|---:|---:|---:|---:|
-| 1 | 7.71 ms | 8.91 ms | 1.20 ms | 34 |
-| 2 | 7.69 ms | 8.90 ms | 1.22 ms | 35 |
-| 3 | 7.69 ms | 8.85 ms | 1.15 ms | 26 |
-| 4 | 7.67 ms | 8.83 ms | 1.15 ms | 28 |
-| 5 | 7.65 ms | 8.80 ms | 1.16 ms | 21 |
-| 6 | 7.64 ms | 8.82 ms | 1.18 ms | 25 |
-| 7 | 7.65 ms | 8.85 ms | 1.20 ms | 29 |
+| 1 | 7.66 ms | 8.82 ms | 1.16 ms | 18 |
+| 2 | 7.65 ms | 9.00 ms | 1.35 ms | 16 |
+| 3 | 7.68 ms | 8.86 ms | 1.19 ms | 19 |
+| 4 | 7.73 ms | 8.86 ms | 1.13 ms | 19 |
+| 5 | 7.70 ms | 8.95 ms | 1.25 ms | 21 |
+| 6 | 7.68 ms | 8.83 ms | 1.16 ms | 21 |
+| 7 | 7.63 ms | 8.82 ms | 1.19 ms | 18 |
 
-These are median GPU times, and the stone adds a median of 1.18 ms. The old look took 10.6
+These are median GPU times, and the stone adds a median of 1.19 ms. The old look took 10.6
 and 11.7 ms in two runs. Most of the saving comes from skipping stone work where ash hides
-it. All seven runs passed both budgets. The raised edges cost at most 0.70 ms of their 1.00 ms.
+it. All seven runs passed both budgets. The raised edges cost at most 0.28 ms of their 1.00 ms;
+in seven earlier runs on a busier Mac they cost up to 0.70 ms.
 
 Not measured: slower computers, Windows and Linux graphics, and higher resolutions.
 
