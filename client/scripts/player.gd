@@ -35,6 +35,11 @@ const STICK_DEADZONE := 0.2
 ## How far past a resting capsule's slope ride the body may stand off the ground
 ## under it and still have the gaits plant their feet on that ground (#909).
 const BODY_GROUND_MARGIN_M := 0.05
+## The steepest ground the wanderer walks up inside a cave, radians. The tunnel out
+## of the starter cave crosses a low ledge of 49 degrees, just over the engine's 45,
+## and stopped everyone who did not jump (#1992). Open ground keeps the 45.
+const CAVE_FLOOR_MAX_ANGLE := deg_to_rad(55.0)
+const OPEN_FLOOR_MAX_ANGLE := deg_to_rad(45.0)
 
 var spawn_point := Vector3.ZERO
 ## What the wanderer looks at after waking at [member spawn_point]. The origin is
@@ -310,6 +315,9 @@ func _physics_process(delta: float) -> void:
 	if is_predicted():
 		_predicted_physics(delta)
 		return
+	var in_cave: bool = underground_provider.is_valid() \
+		and underground_provider.call(global_position.x, global_position.z)
+	floor_max_angle = CAVE_FLOOR_MAX_ANGLE if in_cave else OPEN_FLOOR_MAX_ANGLE
 	if is_on_floor() and velocity.y <= 0.0:
 		_jumped = false
 	if not is_on_floor():

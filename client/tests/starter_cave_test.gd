@@ -9,14 +9,23 @@ extends DelayedBootScenario
 ##     (no collapsed tunnel), and the mouth opens to the sky at grade.
 ##  4. The wanderer wakes, and wakes again after a fall, looking along the way out
 ##     and can walk that way; attuning the shrine turns later waking to the shrine.
+##  5. The real body then walks from the spawn along the spine to the mouth and out,
+##     holding forward and never jumping. `cave_connectivity_test` only routes a
+##     capsule over a grid, so it passed while a ledge stopped every player (#1992).
 ##
 ## Run: godot --headless --path client res://tests/starter_cave_test.tscn
 
 const ASSERT_TICK := 40
 ## Open space a waking wanderer needs in front of them, metres.
 const MIN_CLEAR_VIEW := 6.0
+## Physics ticks the whole walk out may take: about 45 m at 6 m/s, twice over.
+const WALK_TICKS := 900
+## How close counts as having reached a point on the way out, metres.
+const WALK_REACH := 1.5
 
 var _spawn := Vector3.ZERO
+var _way_out: Array[Vector3] = []
+var _summary := ""
 
 
 func _ready() -> void:
@@ -32,6 +41,9 @@ func _physics_process(_delta: float) -> void:
 		return
 	if _ticks == 1:
 		_spawn = player.global_position
+	if _ticks > ASSERT_TICK:
+		_walk_out(player)
+		return
 	if _ticks != ASSERT_TICK:
 		return
 
@@ -93,7 +105,31 @@ func _physics_process(_delta: float) -> void:
 		_fail("mouth is a %.2f m cliff above the ground outside" % step)
 		return
 
-	_finish("spawn %s, mouth %s, outside step %.2f" % [spawn, mouth_world, step])
+	_summary = "spawn %s, mouth %s, outside step %.2f" % [spawn, mouth_world, step]
+	for i: int in [2, 1, 0]:
+		_way_out.append(to_world * (path[i] as Vector3))
+	_way_out.append(mouth_world + out_dir * 6.0)
+	player.global_position = spawn
+	player.velocity = Vector3.ZERO
+	player.control_enabled = true
+	Input.action_press("move_forward")
+
+
+func _walk_out(player: Player) -> void:
+	var to_next := _way_out[0] - player.global_position
+	to_next.y = 0.0
+	if to_next.length() < WALK_REACH:
+		_way_out.pop_front()
+		if _way_out.is_empty():
+			Input.action_release("move_forward")
+			_finish("%s, walked out in %d ticks" % [_summary, _ticks - ASSERT_TICK])
+		return
+	if _ticks - ASSERT_TICK > WALK_TICKS:
+		Input.action_release("move_forward")
+		_fail("the wanderer cannot walk out without jumping: stuck at %s, %.1f m from %s"
+			% [player.global_position, to_next.length(), _way_out[0]])
+		return
+	player.face_toward(_way_out[0])
 
 
 func _waking_problem(space: PhysicsDirectSpaceState3D, world: WorldGen, player: Player,
