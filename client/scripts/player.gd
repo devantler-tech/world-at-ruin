@@ -36,9 +36,9 @@ const STICK_DEADZONE := 0.2
 ## under it and still have the gaits plant their feet on that ground (#909).
 const BODY_GROUND_MARGIN_M := 0.05
 ## The steepest ground the wanderer walks up inside a cave, radians. The tunnel out
-## of the starter cave crosses a low ledge of 49 degrees, just over the engine's 45,
-## and stopped everyone who did not jump (#1992). Open ground keeps the 45.
-const CAVE_FLOOR_MAX_ANGLE := deg_to_rad(55.0)
+## of the starter cave crosses a low ledge of 49 to 62 degrees, over the engine's 45,
+## and stopped everyone who did not jump (#1992, #1996). Open ground keeps the 45.
+const CAVE_FLOOR_MAX_ANGLE := deg_to_rad(65.0)
 const OPEN_FLOOR_MAX_ANGLE := deg_to_rad(45.0)
 
 var spawn_point := Vector3.ZERO
