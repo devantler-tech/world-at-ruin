@@ -11,6 +11,8 @@ extends DelayedBootScenario
 const START_TICK := 40
 const RUN_TICKS := 420
 const JUMP_EVERY := 45
+## Ticks without a jump at the end, so that everyone has to be standing.
+const LANDING_TICKS := 90
 ## How far inside the edge each run begins, metres.
 const RUN_UP := 20.0
 ## How close to the stop a wanderer has to come for its run to count, metres.
@@ -29,17 +31,13 @@ func _ready() -> void:
 func _physics_process(_delta: float) -> void:
 	if not _advance():
 		return
-	var world := _main.get_node_or_null("World") as WorldGen
-	var player := _main.get_node_or_null("Wanderer") as Player
-	if not _nodes_ready(world != null and player != null, "main scene did not build a World and Wanderer"):
-		return
 	if _ticks < START_TICK:
 		return
 	if _ticks == START_TICK:
-		_line_up(world, player)
+		_line_up()
 		return
 	var run := _ticks - START_TICK
-	if run % JUMP_EVERY == 0:
+	if run % JUMP_EVERY == 0 and run < RUN_TICKS - LANDING_TICKS:
 		Input.action_press("jump")
 	elif run % JUMP_EVERY == 2:
 		Input.action_release("jump")
@@ -50,7 +48,15 @@ func _physics_process(_delta: float) -> void:
 	_judge()
 
 
-func _line_up(world: WorldGen, wanderer: Player) -> void:
+func _line_up() -> void:
+	var wanderer := _main.get_node_or_null("Wanderer") as Player
+	var world := _main.get_node_or_null("World") as WorldGen
+	if wanderer == null or world == null:
+		_fail("the booted game has no wanderer or no world")
+		return
+	if not is_equal_approx(wanderer.world_half_extent, WorldGen.SIZE / 2.0):
+		_fail("the wanderer thinks the world ends at %.1f m" % wanderer.world_half_extent)
+		return
 	wanderer.control_enabled = false
 	var stop := wanderer.world_half_extent - Player.EDGE_STOP
 	for x: int in [-1, 0, 1]:
@@ -95,6 +101,9 @@ func _judge() -> void:
 			if _goals[i][axis] != 0.0 and stop - absf(at[axis]) > ARRIVED:
 				_fail("the wanderer running towards %s never came near the edge: %s" % [_goals[i], at])
 				return
+		if not _runners[i].is_on_floor():
+			_fail("the wanderer running towards %s is not standing on the ground, at %s" % [_goals[i], at])
+			return
 		if _told[i] != 1:
 			_fail("the wanderer running towards %s was told %d times" % [_goals[i], _told[i]])
 			return
