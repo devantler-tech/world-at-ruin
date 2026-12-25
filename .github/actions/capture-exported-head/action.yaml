@@ -131,6 +131,7 @@ runs:
         # world shot.
         WAR_CAPTURE=1 \
         WAR_SCENARIO=first_run \
+        WAR_LAYERED_OUTFIT_PICKERS=1 \
         WAR_SHOT_DIR="${RUNNER_TEMP}/exported-shots" \
         WAR_SAVE_PATH="${RUNNER_TEMP}/no_such_save.json" \
         WAR_VAULT_PATH="${RUNNER_TEMP}/no_such_save_vault.json" \
