@@ -33,6 +33,8 @@ const FONT_TITLE := 18
 ## player's attention away from what they are reaching for.
 const FONT_TOAST := 16
 const FONT_PROMPT := 15
+## The name of a land, shown large for a moment when the player first reaches it.
+const FONT_LAND := 38
 
 ## The surface every panel is cut from. Shared so the HUD's dev log and the
 ## creator's panels stay one material rather than two that drift.

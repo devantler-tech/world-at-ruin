@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/gentle_start_test.gd" id="1_gentle"]
+
+[node name="GentleStartTest" type="Node"]
+script = ExtResource("1_gentle")
