@@ -1,0 +1,9 @@
+{
+  "version": "next",
+  "date": "2026-12-26",
+  "title": "A lighter start for slow graphics cards",
+  "notes": [
+    "The game could close itself in its first seconds on slow graphics cards, because it drew the whole world for the first time in a single picture. Now the world is drawn bit by bit behind a dark screen, and shadows, fog and bounced light follow one after the other.",
+    "The dark screen lasts under a second on a fast computer and up to about ten seconds on a slow one, and longer the very first time. It doesn't show how far the loading has come."
+  ]
+}
