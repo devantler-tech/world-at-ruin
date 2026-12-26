@@ -468,42 +468,43 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
         run: |
-          LEDGER=client/tests/data/shipped_discoveries.txt
-          if [ ! -f "$LEDGER" ]; then
-            echo "::error::$LEDGER was deleted — the forward-only discovery ledger must exist"
-            exit 1
-          fi
-          if ! git cat-file -e "$BASE_SHA" 2>/dev/null; then
-            echo "::error::base commit $BASE_SHA not present in the checkout — cannot verify the ledger"
-            exit 1
-          fi
-          mappings='/^[[:space:]]*#/d; /^[[:space:]]*$/d; s/^[[:space:]]*//; s/[[:space:]]*$//'
-          if git cat-file -e "$BASE_SHA:$LEDGER" 2>/dev/null; then
-            if ! git show "$BASE_SHA:$LEDGER" > /tmp/discovery-base-raw; then
-              echo "::error::could not read $LEDGER at $BASE_SHA — refusing to compare against an empty base"
+          for LEDGER in client/tests/data/shipped_discoveries.txt client/tests/data/shipped_lands.txt; do
+            if [ ! -f "$LEDGER" ]; then
+              echo "::error::$LEDGER was deleted — the forward-only discovery ledger must exist"
               exit 1
             fi
-            sed -e "$mappings" /tmp/discovery-base-raw | sort -u > /tmp/discovery-base
-          else
-            echo "::notice::$LEDGER does not exist at the base revision — treating the base set as empty (this is the commit that introduces it)"
-            : > /tmp/discovery-base
-          fi
-          sed -e "$mappings" "$LEDGER" | sort -u > /tmp/discovery-head
-          invalid=$(grep -vE '^[a-z0-9_]+=[a-z0-9_]+$' /tmp/discovery-head || true)
-          if [ -n "$invalid" ]; then
-            echo "::error::$LEDGER has invalid id=landmark row(s): $(echo "$invalid" | tr '\n' ' ')"
-            exit 1
-          fi
-          duplicate_ids=$(cut -d= -f1 /tmp/discovery-head | sort | uniq -d)
-          if [ -n "$duplicate_ids" ]; then
-            echo "::error::$LEDGER maps an id more than once: $(echo "$duplicate_ids" | tr '\n' ' ')"
-            exit 1
-          fi
-          removed=$(comm -23 /tmp/discovery-base /tmp/discovery-head)
-          if [ -n "$removed" ]; then
-            echo "::error::Shipped discovery mapping(s) removed or repointed in $LEDGER ($(echo "$removed" | tr '\n' ' ')) — permanent player history would be reinterpreted (no-resets law)"
-            exit 1
-          fi
+            if ! git cat-file -e "$BASE_SHA" 2>/dev/null; then
+              echo "::error::base commit $BASE_SHA not present in the checkout — cannot verify the ledger"
+              exit 1
+            fi
+            mappings='/^[[:space:]]*#/d; /^[[:space:]]*$/d; s/^[[:space:]]*//; s/[[:space:]]*$//'
+            if git cat-file -e "$BASE_SHA:$LEDGER" 2>/dev/null; then
+              if ! git show "$BASE_SHA:$LEDGER" > /tmp/discovery-base-raw; then
+                echo "::error::could not read $LEDGER at $BASE_SHA — refusing to compare against an empty base"
+                exit 1
+              fi
+              sed -e "$mappings" /tmp/discovery-base-raw | sort -u > /tmp/discovery-base
+            else
+              echo "::notice::$LEDGER does not exist at the base revision — treating the base set as empty (this is the commit that introduces it)"
+              : > /tmp/discovery-base
+            fi
+            sed -e "$mappings" "$LEDGER" | sort -u > /tmp/discovery-head
+            invalid=$(grep -vE '^[a-z0-9_]+=[a-z0-9_]+$' /tmp/discovery-head || true)
+            if [ -n "$invalid" ]; then
+              echo "::error::$LEDGER has invalid id=landmark row(s): $(echo "$invalid" | tr '\n' ' ')"
+              exit 1
+            fi
+            duplicate_ids=$(cut -d= -f1 /tmp/discovery-head | sort | uniq -d)
+            if [ -n "$duplicate_ids" ]; then
+              echo "::error::$LEDGER maps an id more than once: $(echo "$duplicate_ids" | tr '\n' ' ')"
+              exit 1
+            fi
+            removed=$(comm -23 /tmp/discovery-base /tmp/discovery-head)
+            if [ -n "$removed" ]; then
+              echo "::error::Shipped discovery mapping(s) removed or repointed in $LEDGER ($(echo "$removed" | tr '\n' ' ')) — permanent player history would be reinterpreted (no-resets law)"
+              exit 1
+            fi
+          done
       - name: Reward mapping ledger is append-only (no-resets law)
         # A reward claim persists only its place id, so the complete reward
         # payload that later boots derive from that id is player history too.
@@ -988,6 +989,9 @@ jobs:
           godot --headless --quit-after 120 --path client 2>&1 | tee smoke.log
           if ! grep -q "BOOT_OK" smoke.log; then
             echo "::error::Smoke boot never reached BOOT_OK — the project did not actually boot"; exit 1
+          fi
+          if ! grep -q "WORLD_SHOWN" smoke.log; then
+            echo "::error::The game never finished showing the world bit by bit (#2015)"; exit 1
           fi
           if grep -qE "SCRIPT ERROR|^ERROR" smoke.log import.log; then
             echo "::error::Errors during headless boot"; exit 1

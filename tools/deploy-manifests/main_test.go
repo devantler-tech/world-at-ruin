@@ -138,7 +138,8 @@ func TestPublishedZoneRunsUntilSignalled(t *testing.T) {
 }
 
 // TestPublishedZoneKeepsTheOldServerUntilTheNewOneIsReady keeps a version that
-// cannot start from taking the running server down (#2004).
+// cannot start, or that crashes right after starting, from taking the running
+// server down (#2004, #2010).
 func TestPublishedZoneKeepsTheOldServerUntilTheNewOneIsReady(t *testing.T) {
 	want := map[string]any{
 		"type":          "RollingUpdate",
@@ -152,8 +153,12 @@ func TestPublishedZoneKeepsTheOldServerUntilTheNewOneIsReady(t *testing.T) {
 					continue
 				}
 				deployments++
-				if got := document["spec"].(map[string]any)["strategy"]; !reflect.DeepEqual(got, want) {
+				spec := document["spec"].(map[string]any)
+				if got := spec["strategy"]; !reflect.DeepEqual(got, want) {
 					t.Errorf("published zone strategy is %v, want %v", got, want)
+				}
+				if got := spec["minReadySeconds"]; got != 30 {
+					t.Errorf("a new zone server must stay ready for %v seconds, want 30", got)
 				}
 			}
 			if deployments != 1 {

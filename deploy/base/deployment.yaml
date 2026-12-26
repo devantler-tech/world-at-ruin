@@ -8,6 +8,9 @@ metadata:
 spec:
   replicas: 1
   revisionHistoryLimit: 2
+  # The port opens before the game runs, so a new server must stay ready for a
+  # while. One that crashes right after starting then never replaces the old one.
+  minReadySeconds: 30
   # The old server keeps running until the new one is ready, so two may overlap
   # for a short time. That is safe only while the server saves nothing: go back
   # to one at a time before it owns player data.

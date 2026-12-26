@@ -225,7 +225,9 @@ For vault version `N`, the expansion pull request must:
    test in the same change. A new writable discovery id similarly enters
    `shipped_discoveries.txt` as an immutable `id=landmark` mapping,
    `SaveVault.KNOWN_DISCOVERIES`, and the real boot's bidirectional
-   point-of-interest registration guard. Unknown discovery names already present in a newer vault
+   point-of-interest registration guard. A region is saved the same way through
+   `shipped_lands.txt` (`id=region`), `SaveVault.KNOWN_LANDS` and `land_discovery_test`.
+   Unknown discovery names already present in a newer vault
    remain preserved, but this build may originate only a registered, ledgered ID. A persisted reward
    also enters `shipped_reward_mappings.tsv` as an immutable
    `place_id → kind → reward_id → display_name` row; the real boot binds every production reward

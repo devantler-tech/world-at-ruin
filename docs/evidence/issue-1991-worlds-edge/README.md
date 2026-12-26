@@ -12,3 +12,17 @@ script pressed the real keys and is not part of the change. Before is release v0
 
 **Remaining gap:** nothing in the world itself marks the border yet, and the dark space behind the ground is
 still visible.
+
+## The slowdown, one picture every half second
+
+A sprint over the northern edge, on one of GitHub's Macs
+([run](https://github.com/devantler-tech/world-at-ruin/actions/runs/51813644581)). Read each sheet from
+left to right.
+
+Before: the player runs over the edge at full speed and falls.
+
+![Before: twelve pictures, half a second apart](before-every-half-second.jpg)
+
+After: the speed falls from 10.5 to 0.2 m/s over four seconds, and the player stands 5.16 m from the edge.
+
+![After: twelve pictures, half a second apart](after-every-half-second.jpg)

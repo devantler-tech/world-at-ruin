@@ -10,6 +10,8 @@ const SUN_COLOR := Color(1.0, 0.72, 0.5)
 const DISCOVERY_STARTER_CAVE := SaveVault.DISCOVERY_STARTER_CAVE
 const DISCOVERY_WARDENS_SHRINE := SaveVault.DISCOVERY_WARDENS_SHRINE
 const STARTER_CAVE_DISCOVERY_RADIUS := 10.0
+## The region around the cave and the shrine, which counts as found from the start.
+const HOME_LAND := &"ashflats"
 ## Shown when a character exists on disk that this build cannot accept. Says the
 ## one thing the player needs and nothing it cannot know: their character is
 ## still there. It deliberately does not advise updating — a recipe from a newer
@@ -71,6 +73,8 @@ var _volumetrics_on := false
 var _hollow_fog: Array[Dictionary] = []
 ## The built pool nodes. Empty when the renderer cannot build volumetric fog.
 var _hollow_fog_volumes: Array[FogVolume] = []
+## Shows the world bit by bit after the start; gone once everything is shown.
+var _gentle_start: GentleStart
 ## The live environment, held so [method _track_cave_atmosphere] can retune the
 ## ash's height pooling as the view moves under rock and back out.
 var _env: Environment = null
@@ -119,6 +123,8 @@ var _replicas: ReplicaView = null
 ## two shipped places are observed into the append-only vault as the wanderer
 ## reaches them.
 var _discovery := Discovery.new()
+## True once the wanderer has stepped out of the cave in this session.
+var _home_land_named := false
 ## The boot-owned exploration-reward state. Vault-v3 claims are restored even
 ## when this rollback build does not register the newer place yet, so a reward
 ## already granted by a newer client can never be granted twice.
@@ -282,7 +288,7 @@ func _ready() -> void:
 	_player.respawned.connect(func() -> void:
 		_hud.toast("The Reach reclaims you. You wake again in the dark."))
 	_player.edge_reached.connect(func() -> void:
-		_hud.toast("Past here there is only ash and empty air. Turn back."))
+		_hud.toast("The ash lies too deep to walk past here. Turn back."))
 
 	# The one interaction verb: look at something near, press E, act on it.
 	_interaction = InteractionController.new()
@@ -412,6 +418,11 @@ func _ready() -> void:
 	if not _boot_notices.is_empty():
 		_hud.toast("   ".join(_boot_notices))
 
+	# Only the game itself: tools and tests that place this scene inside their own
+	# draw it their way and count their own pictures.
+	if get_tree().current_scene == self:
+		_start_gently()
+
 	# The live replication link, when a zone was named (#244). Default-off, so
 	# the shipped single-player boot is unchanged.
 	if ZoneConnection.is_enabled():
@@ -424,6 +435,19 @@ func _ready() -> void:
 		DevLog.VERSION, npcs.npc_names.size(), hounds.creature_names.size()])
 	if UpdateCheck.is_enabled():
 		_check_updates_after_boot.call_deferred()
+
+
+## Slow graphics cards cannot draw the whole world at once (#2015).
+func _start_gently() -> void:
+	var parts: Array[Node3D] = []
+	for parent_name: String in ["World", "Npcs", "Creatures"]:
+		for child in get_node(parent_name).get_children():
+			if child is Node3D:
+				parts.append(child)
+	_gentle_start = GentleStart.new()
+	_gentle_start.name = "GentleStart"
+	add_child(_gentle_start)
+	_gentle_start.begin(parts, _env, $Sun as DirectionalLight3D)
 
 
 ## Advisory experimental checks begin after the installed world is playable.
@@ -619,8 +643,12 @@ func _reconcile_boot_recovery_locked(path: String) -> void:
 func _start_zone_after_boot() -> void:
 	if not is_inside_tree() or is_queued_for_deletion():
 		return
-	# First-frame pipeline compilation can block native polling longer than
+	# Drawing the world for the first time can block native polling longer than
 	# the server's TLS deadline. Open the socket only after that work ends.
+	if is_instance_valid(_gentle_start):
+		await _gentle_start.finished
+		if not is_inside_tree() or is_queued_for_deletion():
+			return
 	# Headless runs have no rendered-frame signal, but still defer past boot.
 	if DisplayServer.get_name() == "headless":
 		await get_tree().process_frame
@@ -788,6 +816,7 @@ func _observe_discoveries(delta: float = 0.0) -> void:
 	if _player == null:
 		return
 	var newly_found := _discovery.observe(_player.global_position)
+	newly_found.append_array(_observe_land())
 	if not newly_found.is_empty():
 		for name: String in newly_found:
 			if name not in _discovery_persistence_pending:
@@ -797,6 +826,39 @@ func _observe_discoveries(delta: float = 0.0) -> void:
 		_claim_exploration_rewards(newly_found)
 	_persist_pending_discoveries(delta)
 	_persist_pending_reward_claims(delta)
+
+
+## Name the region the wanderer has just reached and say how many there are, so
+## there is a reason to keep walking. Each region is named once. The home region
+## is never saved: it is named on the way out of the cave while others are left
+## to find. Underground nothing is named, because the ground above is not in view.
+## A region waits until the message before it has faded, so it never hides one.
+func _observe_land() -> Array[String]:
+	var found: Array[String] = []
+	var world := get_node_or_null("World") as WorldGen
+	var at := _player.global_position
+	if world == null or _booting or _hud.speaking() or _lands_found() > SaveVault.KNOWN_LANDS.size() or world.cave_protects(at.x, at.z):
+		return found
+	var land := world.region_name_at(at.x, at.z)
+	if land == HOME_LAND:
+		if not _home_land_named:
+			_home_land_named = true
+			_name_land(land)
+		return found
+	var id: Variant = SaveVault.KNOWN_LANDS.find_key(land)
+	if id != null and _discovery.mark(id):
+		found.append(id)
+		_name_land(land)
+	return found
+
+
+## How many regions the wanderer knows, the home region included.
+func _lands_found() -> int:
+	return 1 + SaveVault.KNOWN_LANDS.keys().filter(_discovery.is_discovered).size()
+
+
+func _name_land(land: StringName) -> void:
+	_hud.land_title.announce(String(land).capitalize(), _lands_found(), SaveVault.KNOWN_LANDS.size() + 1)
 
 
 ## Apply registered outcomes for newly discovered places, then queue only the
