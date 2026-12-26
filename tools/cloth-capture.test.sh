@@ -173,7 +173,8 @@ run_setup || fail 'verified installer failed'
 [[ $(paste -sd, "$scratch/setup-trace") == download,checksum,extract,wrapper,executable ]] || fail 'installer skipped or reordered verification'
 if CHECKSUM_EXIT=17 run_setup; then fail 'installed after checksum rejection'; fi
 [[ $(paste -sd, "$scratch/setup-trace") == download,checksum ]] || fail 'checksum failure reached installation'
-if DOWNLOAD_EXIT=23 run_setup; then fail 'installed after download failure'; fi
+if DOWNLOAD_EXIT=23 run_setup 2>"$scratch/setup-error"; then fail 'installed after download failure'; fi
+grep -Fq 'Could not download https://github.com/godotengine/' "$scratch/setup-error" || fail 'download failure did not name its address'
 [[ $(paste -sd, "$scratch/setup-trace") == download ]] || fail 'download failure reached verification'
 
 yq -o=json . "$root/.github/workflows/ci.yaml" >"$scratch/dag.json"
