@@ -194,7 +194,6 @@ const ACCESSORY_REGIONS := ["pelvis", "neck", "ring_l", "ring_r", "trinket_1", "
 static var _equipment_registry: Dictionary = {}
 static var _skins_registry: Dictionary = {}
 static var _skin_materials: Dictionary = {}
-static var _waist_skins: Dictionary = {}
 ## The GUARDED bone keys per field — exactly the set the golden recipe
 ## exercises forever. Persisted recipes may only touch these; anything else
 ## would dodge the forward-compat guarantee (a future rig rename could break
@@ -265,15 +264,11 @@ static func build(recipe: Dictionary) -> Node3D:
 
 	for piece_name in pieces_to_wear(recipe.get("equipment", {})):
 		_equip_piece(skeleton, mesh_instance, piece_name, recipe.get("shapes", {}))
-	var worn := {}
-	for child in skeleton.get_children():
-		if String(child.name).begins_with(EQUIP_PREFIX):
-			worn[String(child.name).trim_prefix(EQUIP_PREFIX)] = child
-	GarmentLayers.apply(worn, mesh_instance)
 
 	if recipe.has("skin"):
 		mesh_instance.set_surface_override_material(0, _skin_material(String(recipe["skin"])))
 		instance.set_meta("skin", recipe["skin"])
+	GarmentLayers.apply(skeleton, mesh_instance)
 
 	# The body breathes. Attached here rather than by each caller so that every
 	# character is alive by construction — the player, the settlement, the
@@ -489,12 +484,7 @@ static func _equip_piece(skeleton: Skeleton3D, body_mesh: MeshInstance3D, piece_
 	if piece_name == "loincloth_ragged":
 		piece_mesh.set_meta(RaggedDrape.SOURCE_META, piece_mesh.mesh)
 		body_mesh.set_meta(RaggedDrape.SKIN_SOURCE_META, body_mesh.mesh)
-		# Every person shares the kit's body, so its waist and eyes are made once.
-		if body_mesh.mesh not in _waist_skins:
-			var body := RaggedDrape.waist_skin(body_mesh.mesh as ArrayMesh)
-			Eyes.add(body)
-			_waist_skins[body_mesh.mesh] = body
-		body_mesh.mesh = _waist_skins[body_mesh.mesh]
+		body_mesh.mesh = GarmentLayers.shared_body(body_mesh.mesh as ArrayMesh)
 		var source := piece_mesh.get_active_material(0) as StandardMaterial3D
 		if source != null:
 			piece_mesh.set_surface_override_material(0, RaggedCloth.material(source))

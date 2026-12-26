@@ -26,13 +26,27 @@ const WAIST_TO := 1.02
 const WAIST_HALF_WIDTH := 0.3
 
 static var _uncovered := {}
+static var _bodies := {}
 
 
-## Hides what the worn garments cover. `meshes` maps names to garments.
-static func apply(meshes: Dictionary, body: MeshInstance3D) -> void:
+## The kit's body with its waist refitted and eyes added. Every person shares it, so it is made once.
+static func shared_body(kit_body: ArrayMesh) -> ArrayMesh:
+	if kit_body not in _bodies:
+		var body := RaggedDrape.waist_skin(kit_body)
+		Eyes.add(body)
+		_bodies[kit_body] = body
+	return _bodies[kit_body]
+
+
+## Hides what the garments on `skeleton` cover of each other and of `body`.
+static func apply(skeleton: Skeleton3D, body: MeshInstance3D) -> void:
+	var meshes := {}
 	var whole := {}
-	for piece_name: String in meshes:
-		whole[piece_name] = (meshes[piece_name] as MeshInstance3D).mesh
+	for child in skeleton.get_children():
+		if String(child.name).begins_with(CharacterFactory.EQUIP_PREFIX):
+			var piece_name := String(child.name).trim_prefix(CharacterFactory.EQUIP_PREFIX)
+			meshes[piece_name] = child
+			whole[piece_name] = (child as MeshInstance3D).mesh
 	for rule: Dictionary in RULES:
 		var under := String(rule["under"])
 		if under not in meshes or rule["over"] not in meshes:
@@ -76,10 +90,9 @@ static func hem(mesh: ArrayMesh, height: float) -> PackedVector3Array:
 
 ## The same mesh without the triangles whose corners are all covered.
 static func without(source: ArrayMesh, is_covered: Callable) -> ArrayMesh:
-	var result := ArrayMesh.new()
-	result.blend_shape_mode = source.blend_shape_mode
-	for shape in source.get_blend_shape_count():
-		result.add_blend_shape(source.get_blend_shape_name(shape))
+	# The copy keeps the shape names, which cannot change while there are surfaces.
+	var result := source.duplicate() as ArrayMesh
+	result.clear_surfaces()
 	for surface in source.get_surface_count():
 		var arrays := source.surface_get_arrays(surface)
 		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -96,6 +109,7 @@ static func without(source: ArrayMesh, is_covered: Callable) -> ArrayMesh:
 		result.add_surface_from_arrays(source.surface_get_primitive_type(surface), arrays,
 			source.surface_get_blend_shape_arrays(surface), {}, flags)
 		result.surface_set_material(surface, source.surface_get_material(surface))
+		result.surface_set_name(surface, source.surface_get_name(surface))
 	return result
 
 
