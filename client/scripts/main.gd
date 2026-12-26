@@ -288,7 +288,7 @@ func _ready() -> void:
 	_player.respawned.connect(func() -> void:
 		_hud.toast("The Reach reclaims you. You wake again in the dark."))
 	_player.edge_reached.connect(func() -> void:
-		_hud.toast("Past here there is only ash and empty air. Turn back."))
+		_hud.toast("The ash lies too deep to walk past here. Turn back."))
 
 	# The one interaction verb: look at something near, press E, act on it.
 	_interaction = InteractionController.new()

@@ -117,10 +117,9 @@ const HALF := WorldGen.SIZE / 2.0
 ## (#1969): the rocks at the cave mouth and the shrine's stones, hearth and fire are
 ## shaped instead of plain boxes, a cylinder and a ball.
 ## Their places and angles did not move.
-const GOLDEN_FINGERPRINT := "99faea81"
-## #1991 lets the hills carry on past the playable ground, as one more node. The trusted
-## test pins the world with and without it until that change is in.
-const DISTANT_LAND_FINGERPRINT := "d1054578"
+## (#1991): the hills carry on past the playable ground. One node with one mesh was added;
+## nothing inside the edge moved.
+const GOLDEN_FINGERPRINT := "d1054578"
 
 
 
@@ -145,14 +144,11 @@ func _ready() -> void:
 		return
 
 	# 1b. DETERMINISM — the whole world matches the committed golden (cross-boot).
-	var expected := GOLDEN_FINGERPRINT
-	if w1.has_node("DistantLand"):
-		expected = DISTANT_LAND_FINGERPRINT
-	if expected == "__RECORD__":
+	if GOLDEN_FINGERPRINT == "__RECORD__":
 		print("RECORD world golden: %s" % fp1)
-	elif fp1 != expected:
+	elif fp1 != GOLDEN_FINGERPRINT:
 		_fail("world fingerprint %s != golden %s — the world changed (intended? update the golden) or a boot-varying source crept in" %
-			[fp1, expected])
+			[fp1, GOLDEN_FINGERPRINT])
 		return
 
 	# 2. RUIN KEEP-OUTS and exact count.
