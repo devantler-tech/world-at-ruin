@@ -31,6 +31,22 @@ func TestTrustedCacheRejectsRedirection(t *testing.T) {
 	if err := validateCache(project); err != nil {
 		t.Fatalf("valid cache: %v", err)
 	}
+	write("tests/support.gd", "class_name TrustedSupport\n## Says nothing about a base.\n")
+	if err := validateCache(project); err != nil {
+		t.Fatalf("a script without a base is RefCounted: %v", err)
+	}
+	write(".godot/global_script_class_cache.cfg", strings.Replace(valid, "RefCounted", "Node", 1))
+	if err := validateCache(project); err == nil {
+		t.Fatal("another base than Godot's default accepted")
+	}
+	write(".godot/global_script_class_cache.cfg", valid)
+	for _, base := range []string{"extends \"res://scripts/product.gd\"", "extends Product.Inner", "\textends Node"} {
+		write("tests/support.gd", "class_name TrustedSupport\n"+base+"\n")
+		if err := validateCache(project); err == nil {
+			t.Fatalf("unreadable base accepted: %s", base)
+		}
+	}
+	write("tests/support.gd", "class_name TrustedSupport\nextends RefCounted\n")
 	write(".godot/evil.gd", "class_name TrustedSupport\nextends RefCounted\n")
 	for name, bad := range map[string]string{
 		"redirect":        strings.ReplaceAll(valid, "tests/support.gd", "scripts/product.gd"),

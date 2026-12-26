@@ -25,6 +25,9 @@ type classEntry struct {
 var declaration = regexp.MustCompile(`(?m)^class_name[ \t]+([A-Za-z_][A-Za-z0-9_]*)[ \t]*(?:#[^\n]*)?$`)
 var baseDeclaration = regexp.MustCompile(`(?m)^extends[ \t]+([A-Za-z_][A-Za-z0-9_]*)[ \t]*(?:#[^\n]*)?$`)
 
+// anyExtends also finds the forms that baseDeclaration does not read, such as a path.
+var anyExtends = regexp.MustCompile(`(?m)^[^#\n]*\bextends\b`)
+
 // regularBytes reads a bounded regular file without following a symlink.
 func regularBytes(path string) ([]byte, error) {
 	info, err := os.Lstat(path)
@@ -194,8 +197,8 @@ func main() {
 	fmt.Println("trusted import cache verified")
 }
 
-// trustedClasses reads every named class of the trusted harness. Each must state
-// its base on a line of its own, because the import cache is compared with it.
+// trustedClasses reads every named class of the trusted harness. A base must
+// stand on a line of its own, because the import cache is compared with it.
 func trustedClasses(project string) (map[string]classEntry, error) {
 	reserved := map[string]classEntry{}
 	err := filepath.WalkDir(filepath.Join(project, "tests"), func(path string, entry os.DirEntry, err error) error {
@@ -213,9 +216,13 @@ func trustedClasses(project string) (map[string]classEntry, error) {
 		if match == nil {
 			return nil
 		}
-		base := baseDeclaration.FindSubmatch(data)
-		if base == nil {
-			return fmt.Errorf("unsupported trusted class base: %s needs its own extends line", filepath.Base(path))
+		// Godot gives a script that states no base RefCounted. The import cache must
+		// still name exactly that base. Any other way to state one is refused.
+		base := "RefCounted"
+		if stated := baseDeclaration.FindSubmatch(data); stated != nil {
+			base = string(stated[1])
+		} else if anyExtends.Match(data) {
+			return fmt.Errorf("unsupported trusted class base in %s", filepath.Base(path))
 		}
 		name := string(match[1])
 		if _, exists := reserved[name]; exists {
@@ -225,7 +232,7 @@ func trustedClasses(project string) (map[string]classEntry, error) {
 		if err != nil {
 			return err
 		}
-		reserved[name] = classEntry{Class: name, Base: string(base[1]), Language: "GDScript", Path: "res://" + filepath.ToSlash(relative)}
+		reserved[name] = classEntry{Class: name, Base: base, Language: "GDScript", Path: "res://" + filepath.ToSlash(relative)}
 		return nil
 	})
 	return reserved, err
