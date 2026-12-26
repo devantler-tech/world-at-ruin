@@ -83,10 +83,12 @@ static func recipe_for(npc_name: String, archetype: String) -> Dictionary:
 	var recipe := { "version": 3, "shapes": shapes }
 
 	var female := rng.randf() < 0.5
+	# The kit's two body names are the wrong way round (#2027): "body_male" is
+	# the woman's body. The names stay, because saved characters use them.
 	if female:
-		_put(shapes, "body_female", rng.randf_range(0.85, 1.0))
+		_put(shapes, "body_male", rng.randf_range(0.85, 1.0))
 	else:
-		_put(shapes, "body_male", rng.randf_range(0.0, 0.35))
+		_put(shapes, "body_female", rng.randf_range(0.0, 0.35))
 
 	_put(shapes, PHENOTYPES[rng.randi_range(0, PHENOTYPES.size() - 1)], rng.randf_range(0.6, 1.0))
 
