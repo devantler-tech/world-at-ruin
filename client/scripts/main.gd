@@ -10,6 +10,8 @@ const SUN_COLOR := Color(1.0, 0.72, 0.5)
 const DISCOVERY_STARTER_CAVE := SaveVault.DISCOVERY_STARTER_CAVE
 const DISCOVERY_WARDENS_SHRINE := SaveVault.DISCOVERY_WARDENS_SHRINE
 const STARTER_CAVE_DISCOVERY_RADIUS := 10.0
+## The region around the cave and the shrine, which counts as found from the start.
+const HOME_LAND := &"ashflats"
 ## Shown when a character exists on disk that this build cannot accept. Says the
 ## one thing the player needs and nothing it cannot know: their character is
 ## still there. It deliberately does not advise updating — a recipe from a newer
@@ -121,6 +123,8 @@ var _replicas: ReplicaView = null
 ## two shipped places are observed into the append-only vault as the wanderer
 ## reaches them.
 var _discovery := Discovery.new()
+## True once the wanderer has stepped out of the cave in this session.
+var _home_land_named := false
 ## The boot-owned exploration-reward state. Vault-v3 claims are restored even
 ## when this rollback build does not register the newer place yet, so a reward
 ## already granted by a newer client can never be granted twice.
@@ -812,6 +816,7 @@ func _observe_discoveries(delta: float = 0.0) -> void:
 	if _player == null:
 		return
 	var newly_found := _discovery.observe(_player.global_position)
+	newly_found.append_array(_observe_land())
 	if not newly_found.is_empty():
 		for name: String in newly_found:
 			if name not in _discovery_persistence_pending:
@@ -821,6 +826,39 @@ func _observe_discoveries(delta: float = 0.0) -> void:
 		_claim_exploration_rewards(newly_found)
 	_persist_pending_discoveries(delta)
 	_persist_pending_reward_claims(delta)
+
+
+## Name the region the wanderer has just reached and say how many there are, so
+## there is a reason to keep walking. Each region is named once. The home region
+## is never saved: it is named on the way out of the cave while others are left
+## to find. Underground nothing is named, because the ground above is not in view.
+## A region waits until the message before it has faded, so it never hides one.
+func _observe_land() -> Array[String]:
+	var found: Array[String] = []
+	var world := get_node_or_null("World") as WorldGen
+	var at := _player.global_position
+	if world == null or _booting or _hud.speaking() or _lands_found() > SaveVault.KNOWN_LANDS.size() or world.cave_protects(at.x, at.z):
+		return found
+	var land := world.region_name_at(at.x, at.z)
+	if land == HOME_LAND:
+		if not _home_land_named:
+			_home_land_named = true
+			_name_land(land)
+		return found
+	var id: Variant = SaveVault.KNOWN_LANDS.find_key(land)
+	if id != null and _discovery.mark(id):
+		found.append(id)
+		_name_land(land)
+	return found
+
+
+## How many regions the wanderer knows, the home region included.
+func _lands_found() -> int:
+	return 1 + SaveVault.KNOWN_LANDS.keys().filter(_discovery.is_discovered).size()
+
+
+func _name_land(land: StringName) -> void:
+	_hud.land_title.announce(String(land).capitalize(), _lands_found(), SaveVault.KNOWN_LANDS.size() + 1)
 
 
 ## Apply registered outcomes for newly discovered places, then queue only the
