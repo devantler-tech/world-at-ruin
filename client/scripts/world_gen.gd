@@ -14,6 +14,11 @@ const QUADS := 128 ## Terrain grid resolution per edge.
 const HEIGHT_AMP := 7.0
 const RUIN_SITES := 44
 const SHRINE_CLEAR_RADIUS := 14.0 ## Kept nearly flat and free of ruins.
+## How far past the world edge each ring of the distant land lies, in metres.
+const DISTANT_LAND_RINGS: Array[float] = [0.0, 2.0, 5.0, 10.0, 18.0, 30.0, 48.0, 75.0, 115.0, 175.0, 265.0, 400.0]
+const DISTANT_LAND_NODE := "DistantLand"
+## Grid points closer than this are the same point, metres.
+const EDGE_SNAP := 0.001
 
 ## The starter cave: the system every wanderer wakes in, seamlessly part of
 ## the open world (no loading screens, ever) — a winding multi-chamber cave
@@ -172,6 +177,7 @@ func _ready() -> void:
 	# the terrain grid bakes the cover knoll in.
 	_prepare_starter_cave()
 	_build_terrain()
+	_build_distant_land()
 	_build_starter_cave()
 	_scatter_ruins()
 	_build_shrine()
@@ -399,6 +405,70 @@ func _build_terrain() -> void:
 	shape.shape = trimesh
 	body.add_child(shape)
 	add_child(body)
+
+
+## The hills carry on past the playable ground and fade into the haze (#1991).
+## Without them the dark lower half of the sky shows as a band under the horizon.
+## Only a picture: no collision and no shadow, and [method surface_height_at]
+## still ends at the world edge. The first ring reuses the edge's own grid points,
+## so there is no gap between the two meshes.
+func _build_distant_land() -> void:
+	var half := SIZE / 2.0
+	var edge := PackedVector2Array()
+	for side: Array in [
+		[Vector2(-1, -1), Vector2(1, 0)], [Vector2(1, -1), Vector2(0, 1)],
+		[Vector2(1, 1), Vector2(-1, 0)], [Vector2(-1, 1), Vector2(0, -1)],
+	]:
+		for i in QUADS:
+			edge.append((side[0] as Vector2) * half + (side[1] as Vector2) * SIZE * i / QUADS)
+	var rings: Array[PackedVector3Array] = []
+	for beyond in DISTANT_LAND_RINGS:
+		var ring := PackedVector3Array()
+		for at in edge:
+			var out := at * (half + beyond) / half
+			ring.append(Vector3(out.x, height_at(out.x, out.y), out.y))
+		rings.append(ring)
+
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for r in rings.size() - 1:
+		for i in edge.size():
+			var next := (i + 1) % edge.size()
+			_add_tri(st, rings[r][i], rings[r + 1][next], rings[r + 1][i])
+			_add_tri(st, rings[r][i], rings[r][next], rings[r + 1][next])
+	st.generate_normals()
+	var arrays := st.commit_to_arrays()
+	_light_like_the_ground(arrays)
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var land := MeshInstance3D.new()
+	land.name = DISTANT_LAND_NODE
+	land.mesh = mesh
+	land.mesh.surface_set_material(0, _terrain_material)
+	land.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	land.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	add_child(land)
+
+
+## Give the distant land the playable ground's own normals where the two meet. Each
+## mesh only knows the slopes on its side, and the light would jump along the edge.
+func _light_like_the_ground(land: Array) -> void:
+	var half := SIZE / 2.0
+	var ground := (get_node("Terrain") as MeshInstance3D).mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = ground[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = ground[Mesh.ARRAY_NORMAL]
+	var at_edge: Dictionary[Vector2, Vector3] = {}
+	for i in points.size():
+		var p := points[i]
+		if maxf(absf(p.x), absf(p.z)) >= half - EDGE_SNAP:
+			at_edge[Vector2(p.x, p.z).snappedf(EDGE_SNAP)] = normals[i]
+	points = land[Mesh.ARRAY_VERTEX]
+	normals = land[Mesh.ARRAY_NORMAL]
+	for i in points.size():
+		var key := Vector2(points[i].x, points[i].z).snappedf(EDGE_SNAP)
+		if at_edge.has(key):
+			normals[i] = at_edge[key]
+	land[Mesh.ARRAY_NORMAL] = normals
 
 func _add_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
 	# Colour is sampled PER VERTEX, not once at the triangle centre. One sample
