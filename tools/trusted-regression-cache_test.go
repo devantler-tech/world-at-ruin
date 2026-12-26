@@ -63,3 +63,15 @@ func TestTrustedCacheRejectsRedirection(t *testing.T) {
 		t.Fatal("source symlink accepted")
 	}
 }
+
+// TestShippedHarnessIsAdmissible refuses a helper that the trusted run would
+// refuse only after it is merged, when it already blocks every pull request.
+func TestShippedHarnessIsAdmissible(t *testing.T) {
+	classes, err := trustedClasses(filepath.Join("..", "client"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(classes) == 0 {
+		t.Fatal("no trusted harness classes were examined")
+	}
+}
