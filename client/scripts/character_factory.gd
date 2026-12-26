@@ -489,9 +489,11 @@ static func _equip_piece(skeleton: Skeleton3D, body_mesh: MeshInstance3D, piece_
 	if piece_name == "loincloth_ragged":
 		piece_mesh.set_meta(RaggedDrape.SOURCE_META, piece_mesh.mesh)
 		body_mesh.set_meta(RaggedDrape.SKIN_SOURCE_META, body_mesh.mesh)
-		# Every person shares the kit's body, so its waist is made once.
+		# Every person shares the kit's body, so its waist and eyes are made once.
 		if body_mesh.mesh not in _waist_skins:
-			_waist_skins[body_mesh.mesh] = RaggedDrape.waist_skin(body_mesh.mesh as ArrayMesh)
+			var body := RaggedDrape.waist_skin(body_mesh.mesh as ArrayMesh)
+			Eyes.add(body)
+			_waist_skins[body_mesh.mesh] = body
 		body_mesh.mesh = _waist_skins[body_mesh.mesh]
 		var source := piece_mesh.get_active_material(0) as StandardMaterial3D
 		if source != null:
