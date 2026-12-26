@@ -281,6 +281,8 @@ static func build(recipe: Dictionary) -> Node3D:
 	idle.name = "BreathingIdle"
 	idle.phase_offset = _idle_phase_for(recipe)
 	instance.add_child(idle)
+	# A pose, set once the person is in the world, so the rests above stay as built.
+	instance.ready.connect(StandingArms.apply.bind(skeleton))
 	return instance
 
 static func _lowest_ankle_rest_y(skeleton: Skeleton3D) -> float:
