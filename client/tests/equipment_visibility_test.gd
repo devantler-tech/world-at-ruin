@@ -412,6 +412,14 @@ func _ready() -> void:
 
 		# 2. DRAW.
 		var alpha := effective_alpha(mi)
+		if piece_name == "loincloth_ragged" and "pants_wool" in worn:
+			# Trousers cover the underwear (#2024), so it is judged without them.
+			if alpha > 0.0:
+				_fail("the loincloth is drawn over the trousers")
+			var undressed := CharacterFactory.build({"version": 3})
+			alpha = effective_alpha(CharacterFactory.find_skeleton(undressed).get_node(
+				NodePath(CharacterFactory.EQUIP_PREFIX + piece_name)) as MeshInstance3D)
+			undressed.free()
 		if alpha < MIN_ALPHA:
 			_fail(("piece '%s' DRAWS NOTHING: effective alpha %.3f (floor %.2f) — hidden, or "
 				+ "its material resolves to transparent") % [piece_name, alpha, MIN_ALPHA])

@@ -18,11 +18,18 @@ const RULES := [
 ## How far `under` reaches past the hem, in metres, so that no gap opens.
 const OVERLAP := 0.004
 
+## Under a shirt and trousers this part of the body cannot be seen, but a big
+## belly would push through the shirt. Heights as above; the limit on `x` keeps
+## the hands, which are as low as the waist.
+const WAIST_FROM := 0.86
+const WAIST_TO := 1.02
+const WAIST_HALF_WIDTH := 0.3
+
 static var _uncovered := {}
 
 
-## Hides what the other worn garments cover. `meshes` maps names to garments.
-static func apply(meshes: Dictionary) -> void:
+## Hides what the worn garments cover. `meshes` maps names to garments.
+static func apply(meshes: Dictionary, body: MeshInstance3D) -> void:
 	var whole := {}
 	for piece_name: String in meshes:
 		whole[piece_name] = (meshes[piece_name] as MeshInstance3D).mesh
@@ -35,8 +42,15 @@ static func apply(meshes: Dictionary) -> void:
 			garment.visible = false
 			continue
 		if under not in _uncovered:
-			_uncovered[under] = below(whole[under], hem(whole[rule["over"]], rule["hem_below"]))
+			var edge := hem(whole[rule["over"]], rule["hem_below"])
+			_uncovered[under] = without(whole[under], func(point: Vector3) -> bool:
+				return point.y > _hem_height(point, edge) + OVERLAP)
 		_swap(garment, _uncovered[under])
+	if "shirt_ragged" in meshes and "pants_wool" in meshes:
+		if body.mesh not in _uncovered:
+			_uncovered[body.mesh] = without(body.mesh as ArrayMesh, func(point: Vector3) -> bool:
+				return point.y > WAIST_FROM and point.y < WAIST_TO and absf(point.x) < WAIST_HALF_WIDTH)
+		_swap(body, _uncovered[body.mesh])
 
 
 ## The points on the open edges of a garment below `height`.
@@ -60,8 +74,8 @@ static func hem(mesh: ArrayMesh, height: float) -> PackedVector3Array:
 	return found
 
 
-## The same mesh without the triangles that lie entirely above the hem.
-static func below(source: ArrayMesh, hem_points: PackedVector3Array) -> ArrayMesh:
+## The same mesh without the triangles whose corners are all covered.
+static func without(source: ArrayMesh, is_covered: Callable) -> ArrayMesh:
 	var result := ArrayMesh.new()
 	result.blend_shape_mode = source.blend_shape_mode
 	for shape in source.get_blend_shape_count():
@@ -71,7 +85,7 @@ static func below(source: ArrayMesh, hem_points: PackedVector3Array) -> ArrayMes
 		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var covered := PackedByteArray()
 		for point in points:
-			covered.append(int(point.y > _hem_height(point, hem_points) + OVERLAP))
+			covered.append(int(is_covered.call(point)))
 		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 		var kept := PackedInt32Array()
 		for i in range(0, indices.size(), 3):
