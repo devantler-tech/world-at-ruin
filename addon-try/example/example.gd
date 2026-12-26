@@ -14,8 +14,9 @@ var _person: Node3D
 func _ready() -> void:
 	var camera := Camera3D.new()
 	add_child(camera)
-	camera.position = Vector3(0.6, 1.1, 3.2)
-	camera.look_at(Vector3(0.6, 0.95, 0))
+	camera.fov = 36.0
+	camera.position = Vector3(-0.35, 1.1, 3.2)
+	camera.look_at(Vector3(-0.35, 0.9, 0))
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-35, 30, 0)
 	add_child(sun)
