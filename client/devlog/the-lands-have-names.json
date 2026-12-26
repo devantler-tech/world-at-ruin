@@ -1,10 +1,10 @@
 {
   "version": "next",
-  "date": "2026-12-25",
+  "date": "2026-12-26",
   "title": "The Reach tells you which land you are in",
   "notes": [
-    "The first time you walk into one of the four lands, the game says its name and how many you have found.",
+    "The first time you walk into one of the four lands, its name appears in large letters, with how many lands you have found.",
     "What you have found is saved with your character's other progress.",
-    "The lands themselves are unchanged, and finding all four gives no reward yet. The message is plain text, and the lands still look more alike than they should."
+    "The lands themselves are unchanged. Finding all four gives no reward yet, the name appears without a sound, and the lands still look more alike than they should."
   ]
 }
