@@ -6,10 +6,10 @@ var _paths: Array[String] = []
 
 func _ready() -> void:
 	if not _check_mappings() or not _check_arcs():
-		_cleanup()
+		PersistenceTestSupport.remove_files(_paths)
 		get_tree().quit(1)
 		return
-	_cleanup()
+	PersistenceTestSupport.remove_files(_paths)
 	print("TEST PASS — discovery ledgers refuse malformed rows and arc observers include the closing edge")
 	get_tree().quit(0)
 
@@ -63,14 +63,8 @@ func _check_arcs() -> bool:
 	return true
 
 
-func _cleanup() -> void:
-	for path in _paths:
-		if FileAccess.file_exists(path):
-			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
-
-
 func _exit_tree() -> void:
-	_cleanup()
+	PersistenceTestSupport.remove_files(_paths)
 
 
 func _fail(message: String) -> bool:
