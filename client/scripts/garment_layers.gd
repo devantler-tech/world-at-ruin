@@ -26,13 +26,25 @@ const WAIST_TO := 1.02
 const WAIST_HALF_WIDTH := 0.3
 
 static var _uncovered := {}
+static var _bodies := {}
 
 
-## Hides what the worn garments cover. `meshes` maps names to garments.
-static func apply(meshes: Dictionary, body: MeshInstance3D) -> void:
+## The kit's body with its waist refitted. Every person shares it, so it is made once.
+static func shared_body(kit_body: ArrayMesh) -> ArrayMesh:
+	if kit_body not in _bodies:
+		_bodies[kit_body] = RaggedDrape.waist_skin(kit_body)
+	return _bodies[kit_body]
+
+
+## Hides what the garments on `skeleton` cover of each other and of `body`.
+static func apply(skeleton: Skeleton3D, body: MeshInstance3D) -> void:
+	var meshes := {}
 	var whole := {}
-	for piece_name: String in meshes:
-		whole[piece_name] = (meshes[piece_name] as MeshInstance3D).mesh
+	for child in skeleton.get_children():
+		if String(child.name).begins_with(CharacterFactory.EQUIP_PREFIX):
+			var piece_name := String(child.name).trim_prefix(CharacterFactory.EQUIP_PREFIX)
+			meshes[piece_name] = child
+			whole[piece_name] = (child as MeshInstance3D).mesh
 	for rule: Dictionary in RULES:
 		var under := String(rule["under"])
 		if under not in meshes or rule["over"] not in meshes:
