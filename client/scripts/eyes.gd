@@ -13,7 +13,7 @@ const TEXTURE_SIZE := 128
 ## Sizes as a share of the eyeball's radius.
 const IRIS := 0.42
 const PUPIL := 0.17
-const WHITE := Color(0.74, 0.70, 0.65)
+const WHITE := Color(0.62, 0.58, 0.53)
 const IRIS_OUTER := Color(0.13, 0.08, 0.05)
 const IRIS_INNER := Color(0.38, 0.25, 0.13)
 
