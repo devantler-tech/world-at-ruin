@@ -1,0 +1,10 @@
+{
+  "version": "next",
+  "date": "2026-12-25",
+  "title": "Faster on large, sharp screens",
+  "notes": [
+    "In windows larger than 1920×1080 the world is now drawn at that size and scaled up, so the game runs much faster there.",
+    "Text and menus stay as sharp as before, and nothing changes in smaller windows.",
+    "Still to improve: fine details in the world are slightly softer on large screens, and there is no graphics setting yet."
+  ]
+}
