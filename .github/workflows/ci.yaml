@@ -984,6 +984,9 @@ jobs:
           if ! grep -q "BOOT_OK" smoke.log; then
             echo "::error::Smoke boot never reached BOOT_OK — the project did not actually boot"; exit 1
           fi
+          if ! grep -q "WORLD_SHOWN" smoke.log; then
+            echo "::error::The game never finished showing the world bit by bit (#2015)"; exit 1
+          fi
           if grep -qE "SCRIPT ERROR|^ERROR" smoke.log import.log; then
             echo "::error::Errors during headless boot"; exit 1
           fi

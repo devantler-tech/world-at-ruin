@@ -73,6 +73,8 @@ var _volumetrics_on := false
 var _hollow_fog: Array[Dictionary] = []
 ## The built pool nodes. Empty when the renderer cannot build volumetric fog.
 var _hollow_fog_volumes: Array[FogVolume] = []
+## Shows the world bit by bit after the start; gone once everything is shown.
+var _gentle_start: GentleStart
 ## The live environment, held so [method _track_cave_atmosphere] can retune the
 ## ash's height pooling as the view moves under rock and back out.
 var _env: Environment = null
@@ -416,6 +418,11 @@ func _ready() -> void:
 	if not _boot_notices.is_empty():
 		_hud.toast("   ".join(_boot_notices))
 
+	# Only the game itself: tools and tests that place this scene inside their own
+	# draw it their way and count their own pictures.
+	if get_tree().current_scene == self:
+		_start_gently()
+
 	# The live replication link, when a zone was named (#244). Default-off, so
 	# the shipped single-player boot is unchanged.
 	if ZoneConnection.is_enabled():
@@ -428,6 +435,19 @@ func _ready() -> void:
 		DevLog.VERSION, npcs.npc_names.size(), hounds.creature_names.size()])
 	if UpdateCheck.is_enabled():
 		_check_updates_after_boot.call_deferred()
+
+
+## Slow graphics cards cannot draw the whole world at once (#2015).
+func _start_gently() -> void:
+	var parts: Array[Node3D] = []
+	for parent_name: String in ["World", "Npcs", "Creatures"]:
+		for child in get_node(parent_name).get_children():
+			if child is Node3D:
+				parts.append(child)
+	_gentle_start = GentleStart.new()
+	_gentle_start.name = "GentleStart"
+	add_child(_gentle_start)
+	_gentle_start.begin(parts, _env, $Sun as DirectionalLight3D)
 
 
 ## Advisory experimental checks begin after the installed world is playable.
@@ -623,8 +643,12 @@ func _reconcile_boot_recovery_locked(path: String) -> void:
 func _start_zone_after_boot() -> void:
 	if not is_inside_tree() or is_queued_for_deletion():
 		return
-	# First-frame pipeline compilation can block native polling longer than
+	# Drawing the world for the first time can block native polling longer than
 	# the server's TLS deadline. Open the socket only after that work ends.
+	if is_instance_valid(_gentle_start):
+		await _gentle_start.finished
+		if not is_inside_tree() or is_queued_for_deletion():
+			return
 	# Headless runs have no rendered-frame signal, but still defer past boot.
 	if DisplayServer.get_name() == "headless":
 		await get_tree().process_frame
