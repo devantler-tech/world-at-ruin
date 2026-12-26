@@ -258,6 +258,8 @@ static func build(recipe: Dictionary) -> Node3D:
 				for bone in _bones_for(skeleton, STATURE_JOINTS[key]):
 					_scale_joint_origin(skeleton, bone, _applied_factor("joint_push", key, pushes[key]))
 		instance.position.y += historical_ankle - _lowest_ankle_rest_y(skeleton)
+	# A pose, set once the person is in the world, so the rests stay as built.
+	instance.ready.connect(StandingArms.apply.bind(skeleton))
 	KitAssembly.commit_rests_and_apply_shapes(skeleton, mesh_instance, recipe.get("shapes", {}))
 
 	for piece_name in pieces_to_wear(recipe.get("equipment", {})):
@@ -281,8 +283,6 @@ static func build(recipe: Dictionary) -> Node3D:
 	idle.name = "BreathingIdle"
 	idle.phase_offset = _idle_phase_for(recipe)
 	instance.add_child(idle)
-	# A pose, set once the person is in the world, so the rests above stay as built.
-	instance.ready.connect(StandingArms.apply.bind(skeleton))
 	return instance
 
 static func _lowest_ankle_rest_y(skeleton: Skeleton3D) -> float:
