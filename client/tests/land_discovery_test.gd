@@ -92,7 +92,7 @@ func _plan() -> void:
 
 
 func _named(land: StringName, found: int) -> String:
-	return "%s. %d of %d lands found." % [String(land).capitalize(), found, GroundRegions.REGIONS.size()]
+	return "%s. %d of %d lands found." % [String(land).to_upper(), found, GroundRegions.REGIONS.size()]
 
 
 func _find_places() -> void:
@@ -113,7 +113,10 @@ func _well_inside(land: StringName, x: float, z: float) -> bool:
 
 
 func _go_to(stop: Dictionary) -> void:
-	# The message before this one has faded, unless this stop is about hiding one.
+	# What was said before has faded, unless this stop is about hiding a message.
+	_hud.land_title.queue_free()
+	_hud.land_title = LandTitle.new()
+	_hud.add_child(_hud.land_title)
 	_hud.toast(stop.get("first", ""))
 	if not stop.has("first"):
 		(_hud.get("_toast_tween") as Tween).kill()
@@ -123,7 +126,8 @@ func _go_to(stop: Dictionary) -> void:
 
 
 func _message() -> String:
-	return (_hud.get("_toast") as Label).text
+	var message := (_hud.get("_toast") as Label).text
+	return _hud.land_title.said() if message.is_empty() else message
 
 
 ## Starts the game again with one region saved, then with all that was saved.

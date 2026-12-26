@@ -28,6 +28,7 @@ const TOAST_SIDE_MARGIN := 250.0
 const TOAST_HEIGHT := 120.0
 
 var _toast: Label
+var land_title := LandTitle.new()
 var _prompt: Label
 var _hints: Label
 var _hint_affordance: Label
@@ -55,6 +56,7 @@ func _ready() -> void:
 	_build_title()
 	_build_hints()
 	_build_toast()
+	add_child(land_title)
 	_build_prompt()
 	_build_devlog()
 
@@ -97,8 +99,9 @@ func toast(message: String) -> void:
 	_toast_tween.tween_property(_toast, "modulate:a", 0.0, 1.4)
 
 
-func toast_showing() -> bool:
-	return _toast_tween != null and _toast_tween.is_running()
+## Whether a message or the name of a land is on the screen.
+func speaking() -> bool:
+	return land_title.showing() or (_toast_tween != null and _toast_tween.is_running())
 
 
 ## A socket opening is provisional until Main supplies an applied snapshot's

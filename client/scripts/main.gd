@@ -837,7 +837,7 @@ func _observe_land() -> Array[String]:
 	var found: Array[String] = []
 	var world := get_node_or_null("World") as WorldGen
 	var at := _player.global_position
-	if world == null or _booting or _hud.toast_showing() or _lands_found() > SaveVault.KNOWN_LANDS.size() or world.cave_protects(at.x, at.z):
+	if world == null or _booting or _hud.speaking() or _lands_found() > SaveVault.KNOWN_LANDS.size() or world.cave_protects(at.x, at.z):
 		return found
 	var land := world.region_name_at(at.x, at.z)
 	if land == HOME_LAND:
@@ -858,8 +858,7 @@ func _lands_found() -> int:
 
 
 func _name_land(land: StringName) -> void:
-	_notify("%s. %d of %d lands found." % [
-		String(land).capitalize(), _lands_found(), SaveVault.KNOWN_LANDS.size() + 1])
+	_hud.land_title.announce(String(land).capitalize(), _lands_found(), SaveVault.KNOWN_LANDS.size() + 1)
 
 
 ## Apply registered outcomes for newly discovered places, then queue only the
