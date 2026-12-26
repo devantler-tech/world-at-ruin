@@ -76,10 +76,9 @@ static func hem(mesh: ArrayMesh, height: float) -> PackedVector3Array:
 
 ## The same mesh without the triangles whose corners are all covered.
 static func without(source: ArrayMesh, is_covered: Callable) -> ArrayMesh:
-	var result := ArrayMesh.new()
-	result.blend_shape_mode = source.blend_shape_mode
-	for shape in source.get_blend_shape_count():
-		result.add_blend_shape(source.get_blend_shape_name(shape))
+	# The copy keeps the shape names, which cannot change while there are surfaces.
+	var result := source.duplicate() as ArrayMesh
+	result.clear_surfaces()
 	for surface in source.get_surface_count():
 		var arrays := source.surface_get_arrays(surface)
 		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -96,6 +95,7 @@ static func without(source: ArrayMesh, is_covered: Callable) -> ArrayMesh:
 		result.add_surface_from_arrays(source.surface_get_primitive_type(surface), arrays,
 			source.surface_get_blend_shape_arrays(surface), {}, flags)
 		result.surface_set_material(surface, source.surface_get_material(surface))
+		result.surface_set_name(surface, source.surface_get_name(surface))
 	return result
 
 
