@@ -62,6 +62,8 @@ mutations=(
   '.jobs["ci-required-checks"].steps[4]["continue-on-error"] = true'
   '.permissions = {contents:"write"}'
   '.env.BASH_ENV = "/tmp/override"'
+  'del(.env.GIT_HTTP_LOW_SPEED_LIMIT)'
+  '.env.GIT_HTTP_LOW_SPEED_TIME = "600"'
   '.defaults = {run:{shell:"true {0}"}}'
   '.jobs["ci-required-checks"].permissions = {contents:"write"}'
   '.jobs["ci-required-checks"].permissions = {contents:"read"}'
