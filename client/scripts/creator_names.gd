@@ -29,9 +29,11 @@ const NAMES := {
 	"arms_muscle": "Arm muscle",
 	"belly": "Belly",
 	"body_aged": "Age",
-	"body_female": "Female",
+	# The kit was made with these two the wrong way round (#2027). The saved names
+	# stay, so existing characters keep their bodies; players read the right words.
+	"body_female": "Male",
 	"body_heavy": "Heavy",
-	"body_male": "Male",
+	"body_male": "Female",
 	"body_slim": "Slim",
 	"buttocks_full": "Seat",
 	"chin_prominent": "Chin",
