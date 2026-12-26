@@ -36,7 +36,7 @@ func _ready() -> void:
 			var golden: Array = expected[family]
 			_check(rows.size() == golden.size(), family + " census changed")
 			for i in mini(rows.size(), golden.size()):
-				_check(rows[i]["name"] == golden[i]["name"] and rows[i]["recipe"] == golden[i]["recipe"],
+				_check(rows[i]["name"] == golden[i]["name"] and rows[i]["recipe"] == VillagerBodies.text(golden[i]["body_recipe"]).sha256_text(),
 					family + " name/recipe draw schedule changed at " + str(i))
 				var reference := _reference_body(golden[i], family.begins_with("creature"))
 				_check(rows[i]["body"] == reference, family + " built body changed at " + str(i))
@@ -79,7 +79,8 @@ func _reference_body(golden: Dictionary, creature: bool) -> String:
 	# Godot parses every JSON number as float; generation uses an integer version.
 	recipe["version"] = int(recipe["version"])
 	_check(JSON.stringify(recipe).sha256_text() == golden["recipe"], "baseline factory recipe identity changed")
-	var body := CreatureFactory.build(recipe) if creature else CharacterFactory.build(recipe)
+	var body_recipe := VillagerBodies.recipe(golden["body_recipe"])
+	var body := CreatureFactory.build(body_recipe) if creature else CharacterFactory.build(body_recipe)
 	_check(body != null, "baseline factory recipe did not build")
 	if body == null:
 		return "unbuildable-reference"
