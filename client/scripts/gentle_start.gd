@@ -21,6 +21,12 @@ var _hidden: Array[Node3D] = []
 var _per_picture := 1
 var _effects: Array[Array] = []
 var _wait := PAUSE
+var _seen := -1
+## How many pictures have been drawn. A covered window draws none, so the world must
+## wait: otherwise all of it lands in the first picture after the player comes back.
+## Headless runs never draw and count their steps instead.
+var pictures_drawn: Callable = (Engine.get_process_frames
+	if DisplayServer.get_name() == "headless" else Engine.get_frames_drawn)
 var _cover: CanvasLayer
 
 
@@ -52,12 +58,16 @@ func begin(parts: Array[Node3D], environment: Environment, sun: DirectionalLight
 
 
 func _process(_delta: float) -> void:
+	var drawn: int = pictures_drawn.call()
+	if drawn == _seen:
+		return
+	_seen = drawn
 	if _wait > 0:
 		_wait -= 1
 		return
 	if not _hidden.is_empty():
 		for i in mini(_per_picture, _hidden.size()):
-			var part: Node3D = _hidden.pop_front()
+			var part: Variant = _hidden.pop_front()
 			if is_instance_valid(part):
 				part.visible = true
 		return

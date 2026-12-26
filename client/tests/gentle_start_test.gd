@@ -36,6 +36,13 @@ func _ready() -> void:
 	_check(_shown(parts) == 0, "nothing of the world is in the first picture")
 	_check(_effects(env, sun) == 0, "no expensive effect is in the first picture")
 	var gentle: GentleStart = main.get_node("GentleStart")
+	# A covered window draws nothing. The world must wait for the player to come back.
+	var counter := gentle.pictures_drawn
+	gentle.pictures_drawn = func() -> int: return 5
+	for i in 60:
+		await get_tree().process_frame
+	_check(_shown(parts) == 0 and _effects(env, sun) == 0, "nothing appears while the window is covered")
+	gentle.pictures_drawn = counter
 	var ended := [false]
 	gentle.finished.connect(func() -> void: ended[0] = true)
 
@@ -44,7 +51,7 @@ func _ready() -> void:
 	var pictures := 0
 	var most_drawn := 0
 	var drawn := 0
-	while not ended[0] and pictures < 300:
+	while not ended[0] and not _failed and pictures < 300:
 		await get_tree().process_frame
 		pictures += 1
 		var shown_now := _shown(parts)
@@ -87,12 +94,24 @@ func _drawable(parts: Array[Node3D]) -> int:
 
 func _check(ok: bool, what: String) -> void:
 	if not ok:
-		_failed = true
-		push_error("TEST FAIL — " + what)
+		_fail(what)
+
+
+func _fail(what: String) -> void:
+	if _failed:
+		return
+	_failed = true
+	push_error("TEST FAIL — " + what)
+	if not _boot.real_save_untouched():
+		push_error("TEST FAIL — the test touched the player's real save or vault")
+	get_tree().quit(1)
 
 
 func _finish() -> void:
-	_check(_boot.real_save_untouched(), "the player's real save stays untouched")
-	if not _failed:
-		print("TEST PASS — gentle start")
-	get_tree().quit(1 if _failed else 0)
+	if _failed:
+		return
+	if not _boot.real_save_untouched():
+		_fail("the test touched the player's real save or vault")
+		return
+	print("TEST PASS — gentle start")
+	get_tree().quit(0)
