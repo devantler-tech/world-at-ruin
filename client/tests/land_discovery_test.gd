@@ -67,6 +67,9 @@ func _plan() -> void:
 		_fail("the game has no world, no wanderer or no message line")
 		return
 	_player.control_enabled = false
+	if _hud.land_title.off_centre() > 1.0:
+		_fail("the name of a land is %.0f pixels away from the middle of the screen" % _hud.land_title.off_centre())
+		return
 	if "lands found" in _message():
 		_fail("a region was named in the cave: '%s'" % _message())
 		return

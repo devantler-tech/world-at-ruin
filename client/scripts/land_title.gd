@@ -32,7 +32,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_TOP_WIDE)
+	set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	offset_top = TOP
 	offset_bottom = TOP + HEIGHT
 	var spaced := FontVariation.new()
@@ -101,5 +101,10 @@ func _line(label: Label, top: float, font_size: int, color: Color) -> void:
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(label)
-	label.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	label.offset_top = top
+
+
+## How far the middle of the letters is from the middle of the screen, in pixels.
+func off_centre() -> float:
+	return absf(_name.get_global_rect().get_center().x - get_viewport_rect().get_center().x)
