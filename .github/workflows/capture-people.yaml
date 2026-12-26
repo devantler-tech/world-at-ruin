@@ -1,0 +1,28 @@
+# Temporary: pictures of the add-on for #2011. Never merge this branch.
+name: Capture people
+on:
+  push:
+    branches: [claude/capture-people]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - shell: bash
+        run: |
+          set -e
+          U=https://github.com/godotengine/godot-builds/releases/download/4.8-stable
+          curl -fsSL -o g.zip "$U/Godot_v4.8-stable_macos.arm64.zip"
+          want=$(curl -fsSL "$U/SHA512-SUMS.txt" | awk '/macos.arm64.zip$/{print $1}' | head -1)
+          [ -n "$want" ] && echo "$want  g.zip" | shasum -a 512 -c -
+          unzip -q g.zip -d e; G=$(ls -d "$PWD"/e/*.app)/Contents/MacOS/Godot
+          set +e
+          cp -R addon-try "$RUNNER_TEMP/addon"; W="$PWD"; cd "$RUNNER_TEMP/addon"; touch LICENSE ASSETS.md
+          ./update-from-game.sh "$W"; mkdir -p "$RUNNER_TEMP/out"; export OUT="$RUNNER_TEMP/out"
+          $G --headless --editor --quit --path . > import.log 2>&1
+          $G --path . --rendering-driver metal --resolution 1280x720 res://shot.tscn 2>&1 | grep -E 'DONE|SCRIPT|ERROR|WARN' | head
+          for n in window four; do echo "BEGIN $n"; base64 -i "$OUT/$n.jpg" | fold -w 1000; echo "END $n"; done

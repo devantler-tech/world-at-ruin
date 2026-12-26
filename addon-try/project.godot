@@ -1,0 +1,7 @@
+config_version=5
+
+[application]
+
+config/name="Godot Characters"
+run/main_scene="res://example/example.tscn"
+config/features=PackedStringArray("4.7")
