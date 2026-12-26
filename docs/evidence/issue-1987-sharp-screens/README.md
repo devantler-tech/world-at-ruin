@@ -32,7 +32,8 @@ round, with the two versions taking turns.
 | Limit for 60 frames a second | | 16.67 ms |
 
 The ranges cover four rounds. A fifth was left out for both versions: the timer had stopped, so
-its middle, 95% and highest readings were one and the same number. Other programs were running on the Mac at the same time.
+its middle, 95% and highest readings were one and the same number. Other programs were running on the
+Mac at the same time.
 
 With the optional raised stones (`WAR_GROUND_PLATES=1`), 95% of frames took 21.0 to 21.1 ms after the
 change and 31.6 to 32.0 ms before it. That preview is off by default and still misses the limit, so
@@ -48,3 +49,16 @@ frames a second.
 Still missing are a graphics setting for players with a stronger card, scaling that keeps edges
 sharper, and measurements on slower graphics cards. FSR was tried first. It was slower here and
 showed a mesh pattern on stone.
+
+### Originality note
+
+- **Abstract target:** stone and worn edges that stay readable at walking distance. Only this quality
+  is compared. The scene in the pictures is the game's own and existed before this change.
+- **Independent expressive choices:** none are new, because this change only sets how many pixels the
+  world is drawn with. The scene keeps its own standing stones and brazier, its domed cave in ash
+  dunes, and its own dusk light and camera.
+- **Excluded expression:** no picture, scene, model, material, palette, text or interface from
+  Fatekeeper was used, traced or rebuilt.
+- **Input provenance:** the game's existing assets, original GDScript arithmetic, Godot's built-in
+  scaling and first-party captures. No third-party files or new dependencies.
+- **Remaining similarity risk:** none added, because no shape, colour or composition changes.
