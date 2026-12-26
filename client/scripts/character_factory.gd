@@ -268,6 +268,7 @@ static func build(recipe: Dictionary) -> Node3D:
 	if recipe.has("skin"):
 		mesh_instance.set_surface_override_material(0, _skin_material(String(recipe["skin"])))
 		instance.set_meta("skin", recipe["skin"])
+	GarmentLayers.apply(skeleton, mesh_instance)
 
 	# The body breathes. Attached here rather than by each caller so that every
 	# character is alive by construction — the player, the settlement, the
@@ -483,7 +484,7 @@ static func _equip_piece(skeleton: Skeleton3D, body_mesh: MeshInstance3D, piece_
 	if piece_name == "loincloth_ragged":
 		piece_mesh.set_meta(RaggedDrape.SOURCE_META, piece_mesh.mesh)
 		body_mesh.set_meta(RaggedDrape.SKIN_SOURCE_META, body_mesh.mesh)
-		body_mesh.mesh = RaggedDrape.waist_skin(body_mesh.mesh as ArrayMesh)
+		body_mesh.mesh = GarmentLayers.shared_body(body_mesh.mesh as ArrayMesh)
 		var source := piece_mesh.get_active_material(0) as StandardMaterial3D
 		if source != null:
 			piece_mesh.set_surface_override_material(0, RaggedCloth.material(source))
