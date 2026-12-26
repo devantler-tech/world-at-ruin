@@ -1,5 +1,6 @@
 extends Node
-const LOOKS := [["skin_male_light", {}], ["skin_female_mid", {"body_female": 1.0, "hips_wide": 0.5, "buttocks_full": 0.5, "torso_muscle": 0.0, "shoulders_broad": 0.0, "jaw_wide": 0.0}], ["skin_male_deep", {"torso_muscle": 1.0, "shoulders_broad": 1.0}], ["skin_female_aged", {"body_female": 1.0, "body_aged": 1.0, "body_heavy": 0.7, "hips_wide": 0.6, "belly": 0.5, "torso_muscle": 0.0, "shoulders_broad": 0.0, "jaw_wide": 0.0}]]
+const N := {"torso_muscle": 0.0, "shoulders_broad": 0.0, "jaw_wide": 0.0}
+var LOOKS := [["skin_female_mid", N.merged({"body_female": 1.0})], ["skin_female_mid", N.merged({"body_male": 1.0})], ["skin_male_deep", N.merged({"body_male": 1.0})], ["skin_male_deep", N.merged({"body_female": 1.0})]]
 func _ready() -> void:
 	var scene: Node = load("res://example/example.tscn").instantiate()
 	add_child(scene)
