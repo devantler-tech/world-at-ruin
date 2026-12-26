@@ -264,6 +264,11 @@ static func build(recipe: Dictionary) -> Node3D:
 
 	for piece_name in pieces_to_wear(recipe.get("equipment", {})):
 		_equip_piece(skeleton, mesh_instance, piece_name, recipe.get("shapes", {}))
+	var worn := {}
+	for child in skeleton.get_children():
+		if String(child.name).begins_with(EQUIP_PREFIX):
+			worn[String(child.name).trim_prefix(EQUIP_PREFIX)] = child
+	GarmentLayers.apply(worn)
 
 	if recipe.has("skin"):
 		mesh_instance.set_surface_override_material(0, _skin_material(String(recipe["skin"])))
