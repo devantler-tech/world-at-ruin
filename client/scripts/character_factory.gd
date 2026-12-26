@@ -264,11 +264,11 @@ static func build(recipe: Dictionary) -> Node3D:
 
 	for piece_name in pieces_to_wear(recipe.get("equipment", {})):
 		_equip_piece(skeleton, mesh_instance, piece_name, recipe.get("shapes", {}))
-	GarmentLayers.apply(skeleton, mesh_instance)
 
 	if recipe.has("skin"):
 		mesh_instance.set_surface_override_material(0, _skin_material(String(recipe["skin"])))
 		instance.set_meta("skin", recipe["skin"])
+	GarmentLayers.apply(skeleton, mesh_instance)
 
 	# The body breathes. Attached here rather than by each caller so that every
 	# character is alive by construction — the player, the settlement, the
