@@ -40,10 +40,13 @@ Deployment image digest in `deploy/base/deployment.yaml`. `deploy/prod` adds
 the disruption budget and the admission secret. Platform reconciles the
 artifact root, which renders exactly `deploy/prod`.
 
-A new version starts before the old one stops. If the new one cannot start, for
-example because its image cannot be downloaded, the old one keeps running. Two
-servers may overlap for a short time, which is safe only while the server saves
-nothing. The namespace quota must have room for both.
+A new version starts before the old one stops, and must stay ready for 30
+seconds first. If it cannot start, for example because its image cannot be
+downloaded, or crashes within that time, the update leaves the old one running.
+This covers updates only: the platform can still stop the old server for other
+reasons, such as moving it to another machine. Two servers may overlap for a
+short time, which is safe only while the server saves nothing. The namespace
+quota must have room for both.
 
 The host must install a namespace-wide default-deny policy for both ingress and
 egress before enabling the trial. Standard Kubernetes NetworkPolicy resources
