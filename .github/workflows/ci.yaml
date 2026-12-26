@@ -1196,14 +1196,14 @@ jobs:
         run: ./tools/verify-retained-boot-recovery-reader.sh
       - name: Install Godot (pinned, checksum-verified)
         run: |
-          curl -fsSL -o godot.zip "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_macos.arm64.zip"
+          curl --retry 4 --retry-delay 2 --retry-all-errors -fsSL -o godot.zip "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_macos.arm64.zip"
           echo "${GODOT_MACOS_SHA512}  godot.zip" | shasum -a 512 -c -
           unzip -q godot.zip
           printf '#!/bin/sh\nexec "%s/Godot.app/Contents/MacOS/Godot" "$@"\n' "${PWD}" | sudo tee /usr/local/bin/godot >/dev/null
           sudo chmod +x /usr/local/bin/godot
       - name: Install export templates (pinned, checksum-verified)
         run: |
-          curl -fsSL -o templates.tpz "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          curl --retry 4 --retry-delay 2 --retry-all-errors -fsSL -o templates.tpz "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
           echo "${GODOT_TEMPLATES_SHA512}  templates.tpz" | shasum -a 512 -c -
           unzip -q templates.tpz
           mkdir -p "${HOME}/Library/Application Support/Godot/export_templates/${GODOT_VERSION}.stable"
@@ -1263,12 +1263,12 @@ jobs:
         continue-on-error: true
         run: |
           started="$(date +%s)"
-          curl -fsSL -o godot-base.zip "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_macos.arm64.zip"
+          curl --retry 4 --retry-delay 2 --retry-all-errors -fsSL -o godot-base.zip "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_macos.arm64.zip"
           echo "${GODOT_MACOS_SHA512}  godot-base.zip" | shasum -a 512 -c -
           unzip -q godot-base.zip
           printf '#!/bin/sh\nexec "%s/Godot.app/Contents/MacOS/Godot" "$@"\n' "${PWD}" | sudo tee /usr/local/bin/godot >/dev/null
           sudo chmod +x /usr/local/bin/godot
-          curl -fsSL -o base-templates.tpz "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          curl --retry 4 --retry-delay 2 --retry-all-errors -fsSL -o base-templates.tpz "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
           echo "${GODOT_TEMPLATES_SHA512}  base-templates.tpz" | shasum -a 512 -c -
           unzip -q base-templates.tpz
           mkdir -p "${HOME}/Library/Application Support/Godot/export_templates/${GODOT_VERSION}.stable"
