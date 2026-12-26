@@ -1,0 +1,7 @@
+# Stable land id=region name that production saves, one per line.
+#
+# APPEND-ONLY (no-resets law), like shipped_discoveries.txt: renaming, removing
+# or repointing an id would change what returning players have found.
+land_bonepale=bonepale
+land_cinderreach=cinderreach
+land_rustmoor=rustmoor

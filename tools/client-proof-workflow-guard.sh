@@ -31,7 +31,8 @@ if ! yq -o=json '.' "$workflow" | jq -e '
   | .on == {pull_request:null,merge_group:null}
   and .permissions == {contents:"read"}
   and (has("defaults") | not)
-  and (.env | keys == ["GODOT_MACOS_SHA512","GODOT_SHA512","GODOT_TEMPLATES_SHA512","GODOT_VERSION"])
+  and (.env | keys == ["GIT_HTTP_LOW_SPEED_LIMIT","GIT_HTTP_LOW_SPEED_TIME","GODOT_MACOS_SHA512","GODOT_SHA512","GODOT_TEMPLATES_SHA512","GODOT_VERSION"]
+    and .GIT_HTTP_LOW_SPEED_LIMIT == "1000" and .GIT_HTTP_LOW_SPEED_TIME == "30")
   and (.jobs | has("client-smoke") | not)
   and (.jobs["client-ordinary"] | worker("ordinary")
     and .name == "Ordinary client proof"

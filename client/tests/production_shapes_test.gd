@@ -25,6 +25,7 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var expected = JSON.parse_string(file.get_as_text())
+	expected["recipes"] = expected["recipes"].map(VillagerBodies.text)
 	if Engine.get_version_info()["hex"] >= 0x040800:
 		expected["textures"] = JSON.parse_string(FileAccess.get_file_as_string(TEXTURES_4_8))
 	if actual != expected:

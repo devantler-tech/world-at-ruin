@@ -494,10 +494,10 @@ func apply_jump(vertical_speed: float) -> void:
 	var angles := jump_angles(vertical_speed)
 	for bone_name: String in DRIVEN_BONES:
 		var bone := _skeleton.find_bone(bone_name)
-		var rest_rotation := _skeleton.get_bone_rest(bone).basis.get_rotation_quaternion()
+		var standing := StandingArms.rotation(_skeleton, bone)
 		_skeleton.set_bone_pose_rotation(
 			bone,
-			rest_rotation * Quaternion(Vector3.RIGHT, deg_to_rad(angles[bone_name])))
+			standing * Quaternion(Vector3.RIGHT, deg_to_rad(angles[bone_name])))
 
 
 ## Pure airborne angles for a vertical speed in metres per second.
@@ -541,11 +541,11 @@ func apply_blended_phase(phase: float, run_weight: float, travel_weight: float =
 	var weight := clampf(run_weight, 0.0, 1.0)
 	for bone_name: String in (ARM_BONES if _legs_ready else DRIVEN_BONES):
 		var bone := _skeleton.find_bone(bone_name)
-		var rest_rotation := _skeleton.get_bone_rest(bone).basis.get_rotation_quaternion()
+		var standing := StandingArms.rotation(_skeleton, bone)
 		var angle := lerpf(walk[bone_name], run[bone_name], weight) * travel_weight
 		_skeleton.set_bone_pose_rotation(
 			bone,
-			rest_rotation * Quaternion(Vector3.RIGHT, deg_to_rad(angle)))
+			standing * Quaternion(Vector3.RIGHT, deg_to_rad(angle)))
 	if _legs_ready:
 		_pose_legs(at, weight, travel_weight)
 
@@ -900,5 +900,5 @@ func _reset_pose() -> void:
 	_reset_plant()
 	for bone_name: String in DRIVEN_BONES:
 		var bone := _skeleton.find_bone(bone_name)
-		var rest_rotation := _skeleton.get_bone_rest(bone).basis.get_rotation_quaternion()
-		_skeleton.set_bone_pose_rotation(bone, rest_rotation)
+		var standing := StandingArms.rotation(_skeleton, bone)
+		_skeleton.set_bone_pose_rotation(bone, standing)

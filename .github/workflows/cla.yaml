@@ -29,7 +29,7 @@ permissions: {}
 env:
   LEDGER_PATH: signatures/version1/cla.json
   LEDGER_BRANCH: cla-signatures
-  ALLOWLIST: devantler dependabot[bot] renovate[bot] github-actions[bot] coderabbitai[bot]
+  ALLOWLIST: devantler botantler-1[bot] botantler-2[bot] dependabot[bot] renovate[bot] github-actions[bot] coderabbitai[bot]
 
 jobs:
   cla-check:

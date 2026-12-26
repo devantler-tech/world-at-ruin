@@ -8,5 +8,3 @@ resources:
   - password.yaml
   - push-secret.yaml
   - external-secret.yaml
-patches:
-  - path: restarted-nodes.yaml

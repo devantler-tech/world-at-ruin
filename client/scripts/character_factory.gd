@@ -258,6 +258,8 @@ static func build(recipe: Dictionary) -> Node3D:
 				for bone in _bones_for(skeleton, STATURE_JOINTS[key]):
 					_scale_joint_origin(skeleton, bone, _applied_factor("joint_push", key, pushes[key]))
 		instance.position.y += historical_ankle - _lowest_ankle_rest_y(skeleton)
+	# A pose, set once the person is in the world, so the rests stay as built.
+	instance.ready.connect(StandingArms.apply.bind(skeleton))
 	KitAssembly.commit_rests_and_apply_shapes(skeleton, mesh_instance, recipe.get("shapes", {}))
 
 	for piece_name in pieces_to_wear(recipe.get("equipment", {})):
@@ -266,6 +268,7 @@ static func build(recipe: Dictionary) -> Node3D:
 	if recipe.has("skin"):
 		mesh_instance.set_surface_override_material(0, _skin_material(String(recipe["skin"])))
 		instance.set_meta("skin", recipe["skin"])
+	GarmentLayers.apply(skeleton, mesh_instance)
 
 	# The body breathes. Attached here rather than by each caller so that every
 	# character is alive by construction — the player, the settlement, the
@@ -481,7 +484,7 @@ static func _equip_piece(skeleton: Skeleton3D, body_mesh: MeshInstance3D, piece_
 	if piece_name == "loincloth_ragged":
 		piece_mesh.set_meta(RaggedDrape.SOURCE_META, piece_mesh.mesh)
 		body_mesh.set_meta(RaggedDrape.SKIN_SOURCE_META, body_mesh.mesh)
-		body_mesh.mesh = RaggedDrape.waist_skin(body_mesh.mesh as ArrayMesh)
+		body_mesh.mesh = GarmentLayers.shared_body(body_mesh.mesh as ArrayMesh)
 		var source := piece_mesh.get_active_material(0) as StandardMaterial3D
 		if source != null:
 			piece_mesh.set_surface_override_material(0, RaggedCloth.material(source))
