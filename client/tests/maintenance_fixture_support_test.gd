@@ -14,7 +14,7 @@ func _ready() -> void:
 		return
 	if not _check_probe_cleanup():
 		return
-	_cleanup()
+	PersistenceTestSupport.remove_files(_paths)
 	print("TEST PASS — fixture observations reject malformed anchors, preserve recipe fields and edge directions, and clean only each caller's probe")
 	get_tree().quit(0)
 
@@ -102,26 +102,15 @@ func _private_path(label: String) -> String:
 
 
 func _write(path: String, bytes: String) -> bool:
-	var file := FileAccess.open(path, FileAccess.WRITE)
-	if file == null:
-		return _fail("could not seed test-owned fixture: %s" % path)
-	file.store_string(bytes)
-	file.close()
-	return true
-
-
-func _cleanup() -> void:
-	for path in _paths:
-		if FileAccess.file_exists(path):
-			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	if PersistenceTestSupport.write_text(path, bytes):
+		return true
+	return _fail("could not seed test-owned fixture: %s" % path)
 
 
 func _exit_tree() -> void:
-	_cleanup()
+	PersistenceTestSupport.remove_files(_paths)
 
 
 func _fail(message: String) -> bool:
-	push_error(message)
-	print("TEST FAIL — %s" % message)
-	get_tree().quit(1)
+	PersistenceTestSupport.fail(get_tree(), message)
 	return false

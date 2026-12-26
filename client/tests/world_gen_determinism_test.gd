@@ -117,7 +117,9 @@ const HALF := WorldGen.SIZE / 2.0
 ## (#1969): the rocks at the cave mouth and the shrine's stones, hearth and fire are
 ## shaped instead of plain boxes, a cylinder and a ball.
 ## Their places and angles did not move.
-const GOLDEN_FINGERPRINT := "99faea81"
+## (#1991): the hills carry on past the playable ground. One node with one mesh was added;
+## nothing inside the edge moved.
+const GOLDEN_FINGERPRINT := "d1054578"
 
 
 

@@ -37,7 +37,7 @@ admit() {
       keys==["if","name","needs","runs-on","steps","strategy","timeout-minutes"]
       and .needs==["select"]
       and .if=="needs.select.outputs.capture == '\''true'\'' && needs.select.outputs.tested-sha == github.sha"
-      and ."runs-on"=="ubuntu-24.04" and ."timeout-minutes"==15
+      and ."runs-on"=="ubuntu-24.04" and ."timeout-minutes"==25
       and .strategy=={"fail-fast":false,matrix:{vantage:["sunward","crossfield","shrine","bonepale","cinderreach","cave-chamber","cave-walkout","cave-mouth"]}}
       and all(.steps[]; (has("if") or has("continue-on-error"))|not)
       and (.steps[0]|keys==["uses","with"] and (.uses|pinned("actions/checkout"))

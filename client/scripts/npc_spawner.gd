@@ -120,7 +120,7 @@ static func _spot_ok(world: Node, x: float, z: float, taken: Array[Vector3]) -> 
 	var flat := Vector2(x, z)
 	if flat.length() < WorldGen.SHRINE_CLEAR_RADIUS:
 		return false
-	if absf(x) > 110.0 - EDGE_MARGIN or absf(z) > 110.0 - EDGE_MARGIN:
+	if maxf(absf(x), absf(z)) > WorldGen.SIZE / 2.0 - EDGE_MARGIN:
 		return false
 	if world.cave_protects(x, z):
 		return false

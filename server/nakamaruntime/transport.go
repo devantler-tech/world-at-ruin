@@ -10,6 +10,7 @@ import (
 	"crypto/x509"
 	"encoding/pem"
 	"errors"
+	"github.com/devantler-tech/world-at-ruin/server/gameserverapi"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/connectivity"
 	"google.golang.org/grpc/credentials"
@@ -37,26 +38,38 @@ func connectRuntime(cfg config) (dependencies, error) {
 	if err != nil {
 		return dependencies{}, errors.New("nakama handoff: in-cluster configuration required")
 	}
+	resources, closeResources, err := connectGameServers(kubeConfig, cfg.namespace)
+	if err != nil {
+		return dependencies{}, err
+	}
+	deps.resources = resources
+	allocator, closeAllocator, err := connectAllocator(cfg)
+	if err != nil {
+		closeResources()
+		return dependencies{}, err
+	}
+	deps.allocator = allocator
+	deps.close = func() { closeAllocator(); closeResources() }
+	return deps, nil
+}
+
+// connectGameServers scopes the coordinator's only Kubernetes client to one
+// namespace's GameServers. It bounds every request and never follows a redirect,
+// which could carry the ServiceAccount token to another host.
+func connectGameServers(kubeConfig *rest.Config, namespace string) (gameserverapi.ResourceAPI, func(), error) {
+	kubeConfig = rest.CopyConfig(kubeConfig)
 	kubeConfig.Timeout = 10 * time.Second
 	client, err := rest.HTTPClientFor(kubeConfig)
 	if err != nil {
-		return dependencies{}, errors.New("nakama handoff: Kubernetes transport unavailable")
+		return nil, nil, errors.New("nakama handoff: Kubernetes transport unavailable")
 	}
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	kube, err := agonesclient.NewForConfigAndClient(kubeConfig, client)
 	if err != nil {
 		client.CloseIdleConnections()
-		return dependencies{}, errors.New("nakama handoff: GameServer client unavailable")
+		return nil, nil, errors.New("nakama handoff: GameServer client unavailable")
 	}
-	deps.resources = kube.GameServers(cfg.namespace)
-	allocator, closeAllocator, err := connectAllocator(cfg)
-	if err != nil {
-		client.CloseIdleConnections()
-		return dependencies{}, err
-	}
-	deps.allocator = allocator
-	deps.close = func() { closeAllocator(); client.CloseIdleConnections() }
-	return deps, nil
+	return kube.GameServers(namespace), client.CloseIdleConnections, nil
 }
 
 func connectAllocator(cfg config) (allocationpb.AllocationServiceClient, func(), error) {
