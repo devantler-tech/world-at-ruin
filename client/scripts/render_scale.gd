@@ -4,7 +4,7 @@ extends RefCounted
 ##
 ## The time to draw a frame grows with the number of pixels. Up to 1920×1080 nothing
 ## changes. Above that the 3D world is drawn with that many pixels and scaled up, while
-## text and menus keep the full size of the window.
+## menus keep the full size of the window. Names above characters belong to the 3D world.
 ##
 ## Plain scaling is deliberate: FSR was slower here and showed a mesh pattern on stone.
 
