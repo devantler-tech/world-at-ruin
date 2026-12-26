@@ -1,4 +1,5 @@
 class_name VillagerBodies
+extends RefCounted
 ## The kit's two body names are the wrong way round (#2027), so generated women
 ## have men's bodies and men have women's. The recorded people were made that
 ## way. The generator now gives everyone the right body, so both names are
