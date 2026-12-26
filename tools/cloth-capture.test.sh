@@ -133,7 +133,7 @@ cat >"$scratch/setup-bin/command-double" <<'SETUP'
 set -euo pipefail
 case "${0##*/}" in
   curl)
-    [[ "$*" == "-fsSL -o godot.zip https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_macos.arm64.zip" ]] || exit 91
+    [[ "$*" == "--retry 4 --retry-delay 2 --retry-all-errors -fsSL -o godot.zip https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_macos.arm64.zip" ]] || exit 91
     echo download >>"$SETUP_TRACE"
     exit "${DOWNLOAD_EXIT:-0}"
     ;;
