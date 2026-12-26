@@ -13,6 +13,16 @@ MPFB_SHA256="b5cdc8b08147e0c6463e4faa01147491b13a0b062f73415363f029debd11c934"
 MPFB_URL="https://extensions.blender.org/download/sha256:${MPFB_SHA256}/add-on-mpfb-v${MPFB_VERSION}.zip"
 BLENDER="${BLENDER:-blender}"
 
+download() { # <file> <url> [<mirror>]
+  local file="$1" url
+  shift
+  for url in "$@"; do
+    if curl --retry 4 --retry-delay 2 --retry-all-errors -fsSL -o "${file}" "${url}"; then return; fi
+    echo "Could not download ${url}" >&2
+  done
+  return 1
+}
+
 check_sha() { # <sha> <file>
   if command -v sha256sum >/dev/null; then
     echo "$1  $2" | sha256sum -c -
@@ -25,7 +35,7 @@ echo "Blender: $("${BLENDER}" --version | head -1)"
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "${tmp}"' EXIT
-curl -fsSL "${MPFB_URL}" -o "${tmp}/mpfb.zip"
+download "${tmp}/mpfb.zip" "${MPFB_URL}"
 check_sha "${MPFB_SHA256}" "${tmp}/mpfb.zip"
 
 "${BLENDER}" --background --command extension install-file -r user_default "${tmp}/mpfb.zip"
@@ -44,7 +54,7 @@ jq -r '.asset_packs | to_entries[] | "\(.key) \(.value.sha256) \(.value.url) \(.
   fi
   echo "pack ${name}: downloading..."
   zip="${tmp}/${name}.zip"
-  curl -fsSL "${url}" -o "${zip}" || curl -fsSL "${mirror}" -o "${zip}"
+  download "${zip}" "${url}" "${mirror}"
   check_sha "${sha}" "${zip}"
   rm -rf "${dest}"
   mkdir -p "${dest}"

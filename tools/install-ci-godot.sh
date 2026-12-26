@@ -11,7 +11,11 @@ aarch64) arch=arm64 ;;
   ;;
 esac
 asset="Godot_v${GODOT_VERSION:?}-stable_linux.${arch}"
-curl -fsSL -o godot.zip "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/${asset}.zip"
+url="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/${asset}.zip"
+if ! curl --retry 4 --retry-delay 2 --retry-all-errors -fsSL -o godot.zip "$url"; then
+  printf 'Could not download %s\n' "$url" >&2
+  exit 1
+fi
 echo "${GODOT_SHA512:?}  godot.zip" | sha512sum -c -
 unzip -q godot.zip
 sudo mv "$asset" /usr/local/bin/godot
