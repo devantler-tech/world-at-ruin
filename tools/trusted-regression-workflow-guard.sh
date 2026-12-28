@@ -26,7 +26,7 @@ if ! yq -o=json '.' "$workflow" | jq -e --arg installer "$installer" --arg selec
     and .permissions == {contents:"read"} and ."runs-on" == "ubuntu-latest"
     and ."timeout-minutes" == 90 and (.steps | length) == 8
     and (.steps[0]|keys) == ["name","uses","with"]
-    and .steps[0].uses == "step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab"
+    and .steps[0].uses == "step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c"
     and .steps[0].with == {"egress-policy":"audit"}
     and (.steps[1]|keys) == ["name","uses","with"]
     and .steps[1].uses == "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
