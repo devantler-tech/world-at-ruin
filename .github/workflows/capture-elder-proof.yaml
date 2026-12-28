@@ -1,0 +1,44 @@
+# Temporary visual evidence for issue 2027. This branch is never merged.
+name: Capture elder proof
+on:
+  push:
+    branches: [kagent/openai/elder-capture-2027]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Render both elder recipes
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive=Godot_v4.8-stable_macos.arm64.zip
+          release=https://github.com/godotengine/godot-builds/releases/download/4.8-stable
+          curl -fsSL --max-time 180 -o "$archive" "$release/$archive"
+          curl -fsSL --max-time 30 -o SHA512-SUMS.txt "$release/SHA512-SUMS.txt"
+          awk -v file="$archive" '$2 == file || $2 == "*" file { print }' SHA512-SUMS.txt > godot-checksum.txt
+          test -s godot-checksum.txt
+          shasum -a 512 -c godot-checksum.txt
+          unzip -q "$archive" -d godot
+          engine="$PWD/godot/Godot.app/Contents/MacOS/Godot"
+          test -x "$engine"
+          if ! "$engine" --headless --editor --quit --path client > import.log 2>&1; then
+            tail -40 import.log >&2
+            exit 1
+          fi
+          export ELDER_CAPTURE_PATH="$PWD/elder-comparison.jpg"
+          if ! "$engine" --path client --rendering-driver metal --resolution 1280x720 res://measure/elder_capture.tscn > capture.log 2>&1; then
+            tail -40 capture.log >&2
+            exit 1
+          fi
+          cat capture.log
+          grep -q '^ELDER_CAPTURE_OK$' capture.log
+          test -s "$ELDER_CAPTURE_PATH"
+          printf '%s\n' ELDER_CAPTURE_BEGIN
+          base64 -i "$ELDER_CAPTURE_PATH" | fold -w 1000
+          printf '%s\n' ELDER_CAPTURE_END
