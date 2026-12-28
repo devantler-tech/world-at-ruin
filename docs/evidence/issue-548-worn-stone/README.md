@@ -7,11 +7,11 @@ slabs join into blocks of different sizes, neighbours mostly share one kind of s
 stains and drifting ash cross their edges. The raised edges also sit where the stone is
 drawn, which they did not before. Both launch settings stay off by default.
 
-| View | Preview off | Before | After |
-|---|---|---|---|
-| Bonepale | ![Plain ash ground in Bonepale](bonepale-off.jpg) | ![Flat red, grey and brown tiles in Bonepale](bonepale-before.jpg) | ![Worn blocks half under ash in Bonepale](bonepale-after.jpg) |
-| Cinderreach | ![Plain ash ground in Cinderreach](cinderreach-off.jpg) | ![Flat tiles on a slope in Cinderreach](cinderreach-before.jpg) | ![Worn dark stone on the same slope](cinderreach-after.jpg) |
-| Open field | ![Plain ash in the open field](crossfield-off.jpg) | ![The same field with the old tiles](crossfield-before.jpg) | ![The same field with patches of worn stone](crossfield-after.jpg) |
+| View        | Preview off                                             | Before                                                             | After                                                              |
+|-------------|---------------------------------------------------------|--------------------------------------------------------------------|--------------------------------------------------------------------|
+| Bonepale    | ![Plain ash ground in Bonepale](bonepale-off.jpg)       | ![Flat red, grey and brown tiles in Bonepale](bonepale-before.jpg) | ![Worn blocks half under ash in Bonepale](bonepale-after.jpg)      |
+| Cinderreach | ![Plain ash ground in Cinderreach](cinderreach-off.jpg) | ![Flat tiles on a slope in Cinderreach](cinderreach-before.jpg)    | ![Worn dark stone on the same slope](cinderreach-after.jpg)        |
+| Open field  | ![Plain ash in the open field](crossfield-off.jpg)      | ![The same field with the old tiles](crossfield-before.jpg)        | ![The same field with patches of worn stone](crossfield-after.jpg) |
 
 The frames come from `client/tools/frame_capture.tscn` with `WAR_GROUND_PLATES=1` and
 `WAR_REGION_STONE=1` (both unset for "Preview off"), on an Apple M2 Pro. They are cropped to
@@ -34,14 +34,14 @@ renderer, which does not stand in for their drivers.
 running other heavy work:
 
 | Run | Preview off | Preview on | Stone adds | One-minute load |
-|---:|---:|---:|---:|---:|
-| 1 | 7.66 ms | 8.82 ms | 1.16 ms | 18 |
-| 2 | 7.65 ms | 9.00 ms | 1.35 ms | 16 |
-| 3 | 7.68 ms | 8.86 ms | 1.19 ms | 19 |
-| 4 | 7.73 ms | 8.86 ms | 1.13 ms | 19 |
-| 5 | 7.70 ms | 8.95 ms | 1.25 ms | 21 |
-| 6 | 7.68 ms | 8.83 ms | 1.16 ms | 21 |
-| 7 | 7.63 ms | 8.82 ms | 1.19 ms | 18 |
+|----:|------------:|-----------:|-----------:|----------------:|
+|   1 |     7.66 ms |    8.82 ms |    1.16 ms |              18 |
+|   2 |     7.65 ms |    9.00 ms |    1.35 ms |              16 |
+|   3 |     7.68 ms |    8.86 ms |    1.19 ms |              19 |
+|   4 |     7.73 ms |    8.86 ms |    1.13 ms |              19 |
+|   5 |     7.70 ms |    8.95 ms |    1.25 ms |              21 |
+|   6 |     7.68 ms |    8.83 ms |    1.16 ms |              21 |
+|   7 |     7.63 ms |    8.82 ms |    1.19 ms |              18 |
 
 These are median GPU times, and the stone adds a median of 1.19 ms. The old look took 10.6
 and 11.7 ms in two runs. Most of the saving comes from skipping stone work where ash hides
@@ -53,12 +53,12 @@ in seven earlier runs on a busier Mac they cost up to 0.70 ms.
 Five runs at each size on the same Mac, at a one-minute load of 10 to 18 (11 to 25 for 1600×900). `WAR_PLATE_BUDGET_SIZE` draws at the
 full size and scales the picture to the window. Its 1280×720 result matches the table above.
 
-| Size | Preview off | Preview on | Stone adds | Preview on, p95 | 16.67 ms budget |
-|---|---:|---:|---:|---:|---|
-| 1280×720 | 7.66 ms | 8.80 ms | 1.18 ms | 8.94 ms | met in 5 of 5 |
-| 1600×900, the game's own window | 10.19 ms | 12.02 ms | 1.78 ms | 12.20 ms | met in 5 of 5 |
-| 1920×1080 | 13.34 ms | 15.84 ms | 2.53 ms | 16.15 ms | met in 5 of 5, by 0.5 ms |
-| 2560×1440 | 21.33 ms | 25.25 ms | 3.95 ms | 25.52 ms | missed in 5 of 5 |
+| Size                            | Preview off | Preview on | Stone adds | Preview on, p95 | 16.67 ms budget          |
+|---------------------------------|------------:|-----------:|-----------:|----------------:|--------------------------|
+| 1280×720                        |     7.66 ms |    8.80 ms |    1.18 ms |         8.94 ms | met in 5 of 5            |
+| 1600×900, the game's own window |    10.19 ms |   12.02 ms |    1.78 ms |        12.20 ms | met in 5 of 5            |
+| 1920×1080                       |    13.34 ms |   15.84 ms |    2.53 ms |        16.15 ms | met in 5 of 5, by 0.5 ms |
+| 2560×1440                       |    21.33 ms |   25.25 ms |    3.95 ms |        25.52 ms | missed in 5 of 5         |
 
 These are medians. At 2560×1440 the game misses the budget without the stone too (#1987).
 
@@ -75,9 +75,9 @@ Not measured: slower computers, and Windows and Linux graphics.
 With `WAR_GROUND_PLATES=1`, raised slabs included:
 
 | Look | Ground that flickers | Runs |
-|---|---:|---:|
-| Old | 0.0004 | 1 |
-| New | 0.0026 | 3 |
+|------|---------------------:|-----:|
+| Old  |               0.0004 |    1 |
+| New  |               0.0026 |    3 |
 
 The new look flickers about six times as much in this view. Most of it is the outlines and
 steps of slabs: with the raised slabs hidden, the new look reads 0.0008 (one run). The old look
@@ -103,11 +103,11 @@ with the flat light put back. It also holds every slab between 6 and 14 cm above
 A body walked at one open edge of every raised slab that has one, at 90, 45 and 25 degrees,
 wherever the way there was open ground. It counted as stuck when it stopped moving:
 
-| Settings | Climbing fix | Stuck | Walks |
-|---|---|---:|---:|
-| `WAR_GROUND_PLATES=1` | no | 11 | 4,975 |
-| `WAR_GROUND_PLATES=1` | yes | 2 | 4,975 |
-| `WAR_GROUND_PLATES=1` and `WAR_REGION_STONE=1` | yes | 4 | 3,413 |
+| Settings                                       | Climbing fix | Stuck | Walks |
+|------------------------------------------------|--------------|------:|------:|
+| `WAR_GROUND_PLATES=1`                          | no           |    11 | 4,975 |
+| `WAR_GROUND_PLATES=1`                          | yes          |     2 | 4,975 |
+| `WAR_GROUND_PLATES=1` and `WAR_REGION_STONE=1` | yes          |     4 | 3,413 |
 
 The two in the second row start at one spot on a steep bank against the cave wall. The four
 in the last row stop at steep ground or the cave wall, and end at the same place when the
