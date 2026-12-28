@@ -42,7 +42,7 @@
     "res://assets/characters/humanoid_kit/skins/skin_male_light.png.import": "cf16c2135216c6f6aae91df4de73de78e2c2e0d5622ae9ab6acef77a79a9bf4b",
     "res://assets/characters/humanoid_kit/skins/skins.json": "dcbceb6dd37826e400f95a49469f55fac22d5364712af8f91f9b23761e4da517",
     "res://recipes/brute.json": "2ce6f49667ea53f5e25d5b06961bfdd5f338642901ffd563e088ed5686f73223",
-    "res://recipes/elder.json": "953729a1bc9382405011f2205ae78b15e30cc289629896fba738af520b507366",
+    "res://tests/data/historical_elder_recipe.json": "953729a1bc9382405011f2205ae78b15e30cc289629896fba738af520b507366",
     "res://recipes/villager.json": "03f25e75f409c1072cc6d8d1ffd2f64df122eef38b1183563695ab02ca17ee46",
     "res://recipes/wanderer.json": "7d8655bfa6dfe8ed9127aabcb358d877f3e58ff4fbdedc19c9f46dcb1218f00f",
     "res://scripts/breathing_idle.gd": "f9368ee9aeb4ceec90cf8968d36d54c3ff21dedb4e8376509345acc159216e8a",
