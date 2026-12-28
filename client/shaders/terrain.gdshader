@@ -63,7 +63,7 @@ uniform float detail_fade_end = 130.0;
 // notes it sits between the ground's ash and rock colours so the massif reads
 // as stone of the same landscape, and that only holds if the ground does too.
 uniform vec3 plate_basalt: source_color = vec3(0.22, 0.21, 0.22);
-uniform vec3 plate_ferric: source_color = vec3(0.42, 0.26, 0.18);
+uniform vec3 plate_ferric: source_color = vec3(0.35, 0.265, 0.215);
 uniform vec3 plate_pale: source_color = vec3(0.54, 0.51, 0.45);
 // Plates per metre. 0.85 puts a slab at about 1.2 m — a size a standing player
 // reads against their own height, and small enough that a mid-field view has
@@ -175,7 +175,7 @@ void plates(vec2 uv, out vec2 id, out float f1, out float f2,
 // One plate's substance, resolved from its cell id alone. rgb = colour,
 // a = roughness. step() rather than smoothstep(): a slab IS basalt or IS
 // ferric. Chained mixes mean each later threshold overrides the earlier one
-// exactly, so the four selection widths are 0.38 / 0.28 / 0.20 / 0.14.
+// exactly; `terrain_plate_mean` carries each stone's measured share.
 vec4 plate_substance(vec2 id) {
 	return terrain_plate_substance(
 		id, rock_color, rock_roughness, plate_basalt, plate_ferric, plate_pale);
@@ -214,9 +214,22 @@ void plate_cell_surface(
 		1.0, crack_out * 0.5);
 }
 
+// Metres inside its slab at which an upright side reads its stone.
+const float SLAB_SIDE_INSET = 0.01;
+
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	// Only a raised slab's side stands upright. Lit as a sheer wall it drew a
+	// hard dark line round every slab; lit as the worn shoulder of a stone it
+	// takes light from above and holds some ash.
+	if (plates_enabled && world_normal.y < 0.1) {
+		// It also stands exactly on the line between two stones, where rounding
+		// picked one or the other per pixel and the edge glittered. Read its stone
+		// just inside its own slab.
+		world_pos.xz -= world_normal.xz * SLAB_SIDE_INSET;
+		world_normal = normalize(world_normal + vec3(0.0, 1.1, 0.0));
+	}
 }
 
 void fragment() {
@@ -229,149 +242,10 @@ void fragment() {
 	float detail = 1.0 - smoothstep(detail_fade_start, detail_fade_end, dist);
 
 	// Broad drifts, then grain on top of them.
-	float drift = ground_noise(world_pos.xz, drift_scale);
+	float drift = plates_enabled
+		? terrain_stone_drift(world_pos.xz, drift_scale)
+		: ground_noise(world_pos.xz, drift_scale);
 	float grain = ground_noise(world_pos.xz, grain_scale);
-
-	// ---- The plates, and the cracks between them -------------------------
-	// Everything from here to the end of this block is skipped entirely when
-	// the treatment is off. Masking the results later still made every terrain
-	// fragment pay for the partition search, its hashes and its derivatives,
-	// and terrain fills most of the frame — so a player who never opted in was
-	// buying the experiment's GPU cost. `plates_enabled` is a uniform, so the
-	// branch is coherent across the whole draw and the derivatives taken
-	// inside it stay well-defined (which they would NOT be under varying
-	// control flow).
-	vec2 plate_uv = world_pos.xz * plate_scale;
-	vec2 plate_id = vec2(0.0);
-	vec2 plate_id2 = vec2(0.0);
-	vec2 plate_id3 = vec2(0.0);
-	float f1 = 0.0;
-	float f2 = 1.0;
-	float f3 = 1.0;
-	float f4 = 1.0;
-	float plate_resolved = 0.0;
-	float plate_edge_w = 0.0;
-	// Coverage split across the three nearest plates, (owning, second, third).
-	// The third is 0.0 everywhere except at a triple junction (#499).
-	vec3 plate_w = vec3(1.0, 0.0, 0.0);
-	// Junction authority for the generalized whole-window composition.
-	float plate_window_w = 0.0;
-	// Performance gate: once the fourth cell has zero footprint weight, the
-	// generalized answer is already exactly the established three-way answer.
-	float plate_window_gate = 0.0;
-	vec4 sub = vec4(rock_color, rock_roughness);
-	vec4 sub_nb = vec4(rock_color, rock_roughness);
-	vec4 sub_nb3 = vec4(rock_color, rock_roughness);
-	float is_slab2 = 0.0;
-	float is_slab3 = 0.0;
-	float crack = 0.0;
-	float plate_fw = 0.0;
-	float crack_fw = 0.0;
-	// Hoisted out of the block below because the crack relief needs the same
-	// footprint: it is the one quantity that measures how far the separator
-	// moves in a pixel, and both the boundary average and the seam filter are
-	// keyed on it.
-	float edge_fw = 0.0;
-	vec2 plate_c1 = vec2(0.0);
-	vec2 plate_c2 = vec2(0.0);
-	vec2 plate_c3 = vec2(0.0);
-	if (plates_enabled) {
-	plates(plate_uv, plate_id, f1, f2, plate_c1, plate_c2, plate_id2, f3,
-		plate_c3, plate_id3, f4);
-
-	// Screen footprint of one plate. Unlike the grain, plates are NOT tied to
-	// the distance fade: a 1.8 m slab is still a resolvable feature well past
-	// where centimetre grain has to go, so the right cutoff is the pixel
-	// footprint, not a metre count. Once a pixel spans a whole plate there is
-	// no per-plate answer left to give, so converge on the mean of the
-	// distribution weighted by each substance's real selection width — a flat
-	// average would converge on a colour no plate actually has.
-	plate_fw = max(fwidth(plate_uv.x), fwidth(plate_uv.y));
-	plate_resolved = 1.0 - smoothstep(0.30, 0.85, plate_fw);
-
-	// Footprint of the boundary itself, needed before the substance is chosen so
-	// the step between two plates can be averaged over the pixel that draws it.
-	crack_fw = fwidth(f2 - f1);
-
-	// A plate boundary is a step of ZERO width: `plate_substance` is a function
-	// of the owning cell id, so a fragment does not shade across a contact, it
-	// SWAPS by the whole contrast between two substances. Past the distance
-	// where that boundary is narrower than a pixel, sliding the camera a
-	// fraction of a pixel makes every pixel the boundary crosses flip — which
-	// is the crawl this treatment was filed for (#306).
-	//
-	// So average the two plates over the boundary's own footprint. Below the
-	// distance where the contact resolves, the weight is exactly 0.0 and the
-	// near-field read — hard edges, named substances, full contrast — is
-	// untouched, which is what #306's third acceptance criterion protects.
-	// The footprint is taken from the ANALYTIC separator, not from
-	// `fwidth(f2 - f1)`. `f2 - f1` is non-negative and folds to zero at the
-	// boundary — the nearest and second-nearest sites swap identity across it —
-	// so it is a cusp rather than a signed coordinate, and a screen difference
-	// of it COLLAPSES on exactly the quads that straddle an edge: both samples
-	// report a similar small magnitude from opposite sides, the difference goes
-	// to zero, and the blend width with it. The pixels most in need of
-	// averaging would be the ones that got none.
-	//
-	// grad(f2 - f1) = normalize(uv - c2) - normalize(uv - c1) is exact and
-	// stays finite across the boundary, so scaling it by the plate footprint
-	// gives how far `f2 - f1` really moves in one pixel. Same closed form the
-	// relief below uses, for the same reason.
-	// Projected through BOTH screen derivatives rather than scaled by a single
-	// footprint scalar: |grad| * plate_fw discards the separator's ORIENTATION
-	// against the pixel, so a boundary lying diagonally, or ground at a grazing
-	// angle where the footprint is anisotropic, is under- or over-estimated.
-	// d(f2-f1)/dx = dot(grad, dFdx(plate_uv)) is the exact pixel-space rate, and
-	// |dx| + |dy| is then precisely what `fwidth` would have returned had the
-	// quantity not been a cusp.
-	vec2 plate_uv_dx = dFdx(plate_uv);
-	vec2 plate_uv_dy = dFdy(plate_uv);
-	edge_fw = terrain_plate_separator_footprint(
-		plate_uv, plate_c1, plate_c2, plate_c3,
-		f1, f2, f3, f4, plate_fw, plate_resolved,
-		plate_uv_dx, plate_uv_dy);
-	plate_edge_w = terrain_plate_edge_blend(f1, f2, edge_fw * 2.0);
-	// ...and WHICH plates that share belongs to. Away from a triple junction this
-	// is exactly `(1 - plate_edge_w, plate_edge_w, 0)` — the two-cell answer,
-	// unchanged — and at one it becomes symmetric in the candidates so an
-	// identity swap exchanges equal weights instead of stepping the blend target
-	// (#499). Keyed on the isotropic `plate_fw`, not `edge_fw`; see the
-	// function's own note on why a width built from `c1` puts the defect back.
-	plate_w = terrain_plate_blend_weights(f1, f2, f3, plate_edge_w, plate_fw);
-	plate_window_w = terrain_plate_window_junction(f2, f3, plate_fw);
-	plate_window_gate = plate_resolved * terrain_plate_window_reachable(
-		f1, f4, plate_fw);
-
-	// Both cells' substances are kept SEPARATE here and composed with their own
-	// slab masks below. Blending the substances here and the masks there would
-	// be a product of two blends where the correct answer is a blend of two
-	// products: at a contact between a slab and a bare cell it would show a
-	// quarter of the bare cell's substance, which that cell never draws.
-	vec3 mean_col = rock_color * 0.38 + plate_basalt * 0.28
-		+ plate_ferric * 0.20 + plate_pale * 0.14;
-	float mean_rough = rock_roughness * 0.38 + 0.88 * 0.28
-		+ 0.72 * 0.20 + 0.94 * 0.14;
-	vec4 mean4 = vec4(mean_col, mean_rough);
-	sub = mix(mean4, plate_substance(plate_id), plate_resolved);
-	sub_nb = mix(mean4, plate_substance(plate_id2), plate_resolved);
-	sub_nb3 = mix(mean4, plate_substance(plate_id3), plate_resolved);
-	// The neighbour's slab pick belongs on the opt-in path with the rest of the
-	// plate work: it is a hash, and the default-off ground must not pay for a
-	// preview it never draws.
-	is_slab2 = step(0.60, hash3(vec3(plate_id2 * 2.3, 19.0)));
-	// The third candidate takes the same mask as the other two. The mask is the
-	// DOMINANT half of the boundary residual (see the note at `slab` below), so
-	// a third substance blended under the second's mask would leave most of the
-	// junction step exactly where it was.
-	is_slab3 = step(0.60, hash3(vec3(plate_id3 * 2.3, 19.0)));
-
-	// The crack itself, widened to the local footprint so it stays a line
-	// instead of aliasing, and dissolved once it is thinner than about a pixel
-	// — detail leaves the frame by fading, never by shimmering.
-	float cw = max(crack_width, crack_fw * 1.2);
-	crack = 1.0 - smoothstep(0.0, cw, f2 - f1);
-	crack *= 1.0 - smoothstep(0.30, 0.85, plate_fw);
-	}
 
 	// Ash banks where the ground lies flat and where drifts pile it; rock is
 	// scoured bare on the steeper faces. The drift term perturbs the threshold
@@ -429,6 +303,161 @@ void fragment() {
 		ash_contact, max(ash_contact, 0.25));
 	float sheet = clamp(smoothstep(-ew, ew, exposed_edge) + rock_mix, 0.0, 1.0);
 
+	// Everything below that belongs to stone is skipped where neither the swept
+	// ash nor a steep face can show any: with both terms at zero every
+	// stone-derived value is multiplied by zero, so the picture is the same. The
+	// margin reaches past the pixel's neighbours, because the derivatives taken
+	// inside the branch need all four of them to take it.
+	bool stone_here = plates_enabled
+		&& (exposed_edge > -(ew + 2.0 * fwidth(exposed_edge))
+			|| ash_edge > -(aw + 2.0 * fwidth(ash_edge)));
+
+	// ---- The plates, and the cracks between them -------------------------
+	// Everything from here to the end of this block is skipped entirely when
+	// the treatment is off. Masking the results later still made every terrain
+	// fragment pay for the partition search, its hashes and its derivatives,
+	// and terrain fills most of the frame — so a player who never opted in was
+	// buying the experiment's GPU cost. `stone_here` varies per pixel; its margin
+	// is what keeps the derivatives taken inside well-defined.
+	vec2 plate_uv = world_pos.xz * plate_scale;
+	vec2 plate_id = vec2(0.0);
+	vec2 plate_id2 = vec2(0.0);
+	vec2 plate_id3 = vec2(0.0);
+	float f1 = 0.0;
+	float f2 = 1.0;
+	float f3 = 1.0;
+	float f4 = 1.0;
+	float plate_resolved = 0.0;
+	float plate_edge_w = 0.0;
+	// Coverage split across the three nearest plates, (owning, second, third).
+	// The third is 0.0 everywhere except at a triple junction (#499).
+	vec3 plate_w = vec3(1.0, 0.0, 0.0);
+	// Junction authority for the generalized whole-window composition.
+	float plate_window_w = 0.0;
+	// Performance gate: once the fourth cell has zero footprint weight, the
+	// generalized answer is already exactly the established three-way answer.
+	float plate_window_gate = 0.0;
+	vec4 sub = vec4(rock_color, rock_roughness);
+	vec4 sub_nb = vec4(rock_color, rock_roughness);
+	vec4 sub_nb3 = vec4(rock_color, rock_roughness);
+	float is_slab2 = 0.0;
+	float is_slab3 = 0.0;
+	float crack = 0.0;
+	float plate_fw = 0.0;
+	float crack_fw = 0.0;
+	float joint = 1.0;
+	vec2 joint_centre = vec2(0.0);
+	// Hoisted out of the block below because the crack relief needs the same
+	// footprint: it is the one quantity that measures how far the separator
+	// moves in a pixel, and both the boundary average and the seam filter are
+	// keyed on it.
+	float edge_fw = 0.0;
+	vec2 plate_c1 = vec2(0.0);
+	vec2 plate_c2 = vec2(0.0);
+	vec2 plate_c3 = vec2(0.0);
+	if (stone_here) {
+	plates(plate_uv, plate_id, f1, f2, plate_c1, plate_c2, plate_id2, f3,
+		plate_c3, plate_id3, f4);
+
+	// Screen footprint of one plate. Unlike the grain, plates are NOT tied to
+	// the distance fade: a 1.8 m slab is still a resolvable feature well past
+	// where centimetre grain has to go, so the right cutoff is the pixel
+	// footprint, not a metre count. Once a pixel spans a whole plate there is
+	// no per-plate answer left to give, so converge on the mean of the
+	// distribution weighted by each substance's real selection width — a flat
+	// average would converge on a colour no plate actually has.
+	plate_fw = max(fwidth(plate_uv.x), fwidth(plate_uv.y));
+	plate_resolved = 1.0 - smoothstep(0.30, 0.85, plate_fw);
+
+	// Footprint of the boundary itself, needed before the substance is chosen so
+	// the step between two plates can be averaged over the pixel that draws it.
+	joint = terrain_block_separation(plate_id, plate_id2, plate_id3,
+		f1, f2, f3, f4, plate_c2, plate_c3, joint_centre);
+	crack_fw = fwidth(joint);
+
+	// A plate boundary is a step of ZERO width: `plate_substance` is a function
+	// of the owning cell id, so a fragment does not shade across a contact, it
+	// SWAPS by the whole contrast between two substances. Past the distance
+	// where that boundary is narrower than a pixel, sliding the camera a
+	// fraction of a pixel makes every pixel the boundary crosses flip — which
+	// is the crawl this treatment was filed for (#306).
+	//
+	// So average the two plates over the boundary's own footprint. Below the
+	// distance where the contact resolves, the weight is exactly 0.0 and the
+	// near-field read — hard edges, named substances, full contrast — is
+	// untouched, which is what #306's third acceptance criterion protects.
+	// The footprint is taken from the ANALYTIC separator, not from
+	// `fwidth(f2 - f1)`. `f2 - f1` is non-negative and folds to zero at the
+	// boundary — the nearest and second-nearest sites swap identity across it —
+	// so it is a cusp rather than a signed coordinate, and a screen difference
+	// of it COLLAPSES on exactly the quads that straddle an edge: both samples
+	// report a similar small magnitude from opposite sides, the difference goes
+	// to zero, and the blend width with it. The pixels most in need of
+	// averaging would be the ones that got none.
+	//
+	// grad(f2 - f1) = normalize(uv - c2) - normalize(uv - c1) is exact and
+	// stays finite across the boundary, so scaling it by the plate footprint
+	// gives how far `f2 - f1` really moves in one pixel. Same closed form the
+	// relief below uses, for the same reason.
+	// Projected through BOTH screen derivatives rather than scaled by a single
+	// footprint scalar: |grad| * plate_fw discards the separator's ORIENTATION
+	// against the pixel, so a boundary lying diagonally, or ground at a grazing
+	// angle where the footprint is anisotropic, is under- or over-estimated.
+	// d(f2-f1)/dx = dot(grad, dFdx(plate_uv)) is the exact pixel-space rate, and
+	// |dx| + |dy| is then precisely what `fwidth` would have returned had the
+	// quantity not been a cusp.
+	vec2 plate_uv_dx = dFdx(plate_uv);
+	vec2 plate_uv_dy = dFdy(plate_uv);
+	edge_fw = terrain_plate_separator_footprint(
+		plate_uv, plate_c1, plate_c2, plate_c3,
+		f1, f2, f3, f4, plate_fw, plate_resolved,
+		plate_uv_dx, plate_uv_dy);
+	plate_edge_w = terrain_plate_edge_blend(f1, f2, edge_fw * 2.0);
+	// ...and WHICH plates that share belongs to. Away from a triple junction this
+	// is exactly `(1 - plate_edge_w, plate_edge_w, 0)` — the two-cell answer,
+	// unchanged — and at one it becomes symmetric in the candidates so an
+	// identity swap exchanges equal weights instead of stepping the blend target
+	// (#499). Keyed on the isotropic `plate_fw`, not `edge_fw`; see the
+	// function's own note on why a width built from `c1` puts the defect back.
+	plate_w = terrain_plate_blend_weights(f1, f2, f3, plate_edge_w, plate_fw);
+	plate_window_w = terrain_plate_window_junction(f2, f3, plate_fw);
+	plate_window_gate = plate_resolved * terrain_plate_window_reachable(
+		f1, f4, plate_fw);
+
+	// Both cells' substances are kept SEPARATE here and composed with their own
+	// slab masks below. Blending the substances here and the masks there would
+	// be a product of two blends where the correct answer is a blend of two
+	// products: at a contact between a slab and a bare cell it would show a
+	// quarter of the bare cell's substance, which that cell never draws.
+	vec4 mean4 = terrain_plate_mean(rock_color, rock_roughness,
+		plate_basalt, plate_ferric, plate_pale);
+	sub = mix(mean4, plate_substance(plate_id), plate_resolved);
+	// A neighbour that holds no share of this pixel is multiplied by zero below.
+	if (max(plate_edge_w, plate_w.y) > 0.0) {
+		sub_nb = mix(mean4, plate_substance(plate_id2), plate_resolved);
+	}
+	if (plate_w.z > 0.0) {
+		sub_nb3 = mix(mean4, plate_substance(plate_id3), plate_resolved);
+	}
+	// The neighbour's slab pick belongs on the opt-in path with the rest of the
+	// plate work: it is a hash, and the default-off ground must not pay for a
+	// preview it never draws.
+	is_slab2 = terrain_is_slab(plate_id2);
+	// The third candidate takes the same mask as the other two. The mask is the
+	// DOMINANT half of the boundary residual (see the note at `slab` below), so
+	// a third substance blended under the second's mask would leave most of the
+	// junction step exactly where it was.
+	is_slab3 = terrain_is_slab(plate_id3);
+
+	// The crack itself, widened to the local footprint so it stays a line
+	// instead of aliasing, and dissolved once it is thinner than about a pixel
+	// — detail leaves the frame by fading, never by shimmering.
+	float cw = max(crack_width, crack_fw * 1.2);
+	crack = 1.0 - smoothstep(0.0, cw, joint);
+	crack *= 1.0 - smoothstep(0.30, 0.85, plate_fw);
+	}
+
+
 	// ---- Stones, not paving ----------------------------------------------
 	// A cellular partition that FILLS the ground is a tessellation, and a
 	// tessellation of flat tiles reads as crazy paving or dried mud no matter
@@ -439,8 +468,7 @@ void fragment() {
 	// them. So a cell is not automatically a slab. Each one independently
 	// either carries stone or does not, which turns the net into scattered
 	// slabs whose edges only appear where a stone meets open ground.
-	float slab_pick = hash3(vec3(plate_id * 2.3, 19.0));
-	float is_slab = step(0.60, slab_pick);
+	float is_slab = stone_here ? terrain_is_slab(plate_id) : 0.0;
 	// The slab mask chooses stone-or-not from the SAME cell id as the substance,
 	// so it steps at exactly the same zero-width boundary and crawls the same
 	// way. It takes the same footprint average, or half the contrast at a
@@ -473,7 +501,7 @@ void fragment() {
 	// cell. As the fourth weight reaches zero this becomes the existing
 	// three-way formula exactly, so the hard performance gate below is applied
 	// only after both answers have converged.
-	if (plates_enabled && plate_window_gate > 0.0 && plate_window_w > 0.0) {
+	if (stone_here && plate_window_gate > 0.0 && plate_window_w > 0.0) {
 		vec2 window_base = floor(plate_uv);
 		float window_total = 0.0;
 		float window_slab = 0.0;
@@ -482,13 +510,15 @@ void fragment() {
 			for (int i = -2; i <= 2; i++) {
 				vec2 cell = window_base + vec2(float(i), float(j));
 				vec2 jitter = vec2(
-					hash3(vec3(cell, 0.0)),
-					hash3(vec3(cell, 7.0)));
+					terrain_cell_hash(cell, 0u),
+					terrain_cell_hash(cell, 7u));
 				vec2 centre = cell + 0.15 + 0.7 * jitter;
 				float d = length(plate_uv - centre);
 				float weight = terrain_plate_window_weight(d, f1, plate_fw);
-				float cell_is_slab = step(
-					0.60, hash3(vec3(cell * 2.3, 19.0)));
+				if (weight <= 0.0) {
+					continue;
+				}
+				float cell_is_slab = terrain_is_slab(cell);
 				float cell_slab = mix(
 					0.40,
 					cell_is_slab,
@@ -581,6 +611,7 @@ void fragment() {
 	float region_rough = COLOR.a - 0.5;
 	vec3 surface;
 	float stone_rough;
+	float stone_cover = 0.0;
 	// Stone is rock_color unless this cell is a slab, in which case it is the
 	// slab's own substance. Then ash over the top of whichever it is.
 	// rock + K*(sub_pre - slab*rock) rather than mix(rock, sub, K*slab): the
@@ -604,7 +635,7 @@ void fragment() {
 	// The whole per-cell composition sits on the opt-in path. Off, the ground
 	// resolves ash against rock exactly as it did before #261 and pays for none
 	// of the plate work — the coherent branch this file is built around.
-	if (plates_enabled) {
+	if (stone_here) {
 	// Scorch must land BEFORE the crack, which is why it is computed here and
 	// passed in rather than applied to the averaged surface. Scorch is affine
 	// with a non-zero constant, so it does NOT commute with the crack multiply:
@@ -653,25 +684,25 @@ void fragment() {
 		float window_rough = 0.0;
 		float window_crack = 0.0;
 		float window_total = 0.0;
-		vec3 window_mean_col = rock_color * 0.38 + plate_basalt * 0.28
-			+ plate_ferric * 0.20 + plate_pale * 0.14;
-		float window_mean_rough = rock_roughness * 0.38 + 0.88 * 0.28
-			+ 0.72 * 0.20 + 0.94 * 0.14;
-		vec4 window_mean = vec4(window_mean_col, window_mean_rough);
+		vec4 window_mean = terrain_plate_mean(rock_color, rock_roughness,
+			plate_basalt, plate_ferric, plate_pale);
 		for (int j = -2; j <= 2; j++) {
 			for (int i = -2; i <= 2; i++) {
 				vec2 cell = window_base + vec2(float(i), float(j));
 				vec2 jitter = vec2(
-					hash3(vec3(cell, 0.0)),
-					hash3(vec3(cell, 7.0)));
+					terrain_cell_hash(cell, 0u),
+					terrain_cell_hash(cell, 7u));
 				vec2 centre = cell + 0.15 + 0.7 * jitter;
 				float d = length(plate_uv - centre);
 				float weight = terrain_plate_window_weight(d, f1, plate_fw);
+				if (weight <= 0.0) {
+					continue;
+				}
 				vec4 cell_sub = mix(
 					window_mean, plate_substance(cell), plate_resolved);
 				float cell_slab = mix(
 					0.40,
-					step(0.60, hash3(vec3(cell * 2.3, 19.0))),
+					terrain_is_slab(cell),
 					plate_resolved);
 				vec3 cell_surface;
 				float cell_rough;
@@ -700,6 +731,9 @@ void fragment() {
 			window_crack * inverse_window_total,
 			plate_window_w);
 	}
+	stone_cover = terrain_weather_stone(
+		world_pos.xz, joint, rock_exposure, rock_mix, detail,
+		ash_color, ash_roughness, surface, stone_rough);
 	} else {
 	surface = mix(mix(ash_color, rock_color, rock_mix), scorch_color,
 		smoothstep(0.62, 0.95, drift) * 0.35 * (1.0 - rock_mix));
@@ -748,7 +782,7 @@ void fragment() {
 	// nudging the world normal directly is a good approximation and needs no
 	// tangents on the mesh (the terrain is built by SurfaceTool without them).
 	float e = 0.22;
-	float h0 = ground_noise(world_pos.xz, grain_scale);
+	float h0 = grain;
 	float hx = ground_noise(world_pos.xz + vec2(e, 0.0), grain_scale);
 	float hz = ground_noise(world_pos.xz + vec2(0.0, e), grain_scale);
 	// The cracks are grooves and need relief too, but re-sampling the plate
@@ -783,7 +817,7 @@ void fragment() {
 	// The widening only becomes active past roughly the distance the fade
 	// below has already closed, so there is nothing left for it to band-limit.
 	// It is left out rather than carried as an unjustified difference.
-	// Same uniform branch as the plate block: with the treatment off there is
+	// Same branch as the plate block: with the treatment off there is
 	// no relief to compute.
 	vec2 grad = vec2(0.0);
 	// How much the seam's slope VARIES inside one pixel — the part of a groove
@@ -793,16 +827,18 @@ void fragment() {
 	// cave-terrain contact band: the two surfaces meet on screen and are meant to
 	// read as one continuous floor, so they cannot rake their seams differently
 	// (#464). The derivation, the guards and their measurements are there.
-	if (plates_enabled) {
+	if (stone_here) {
 		terrain_plate_seam_relief(
-			plate_uv, plate_c1, plate_c2,
+			plate_uv, plate_c1, joint_centre,
 			crack_width, plate_scale,
 			plate_mask_relief, plate_mask_relief_nb, plate_mask_relief_nb3,
-			edge_fw, f1, f2, f3,
+			edge_fw, f1, f1 + joint, f3,
 			plate_fw, crack_fw, plate_w,
 			plate_window_gate, plate_window_w, plate_window_slab_share,
 			sheet, plate_resolved, plate_edge_w,
 			grad, seam_slope_var);
+		grad *= 1.0 - stone_cover;
+		seam_slope_var *= (1.0 - stone_cover) * (1.0 - stone_cover);
 	}
 	// A crack is a groove, so height is -crack and the normal tilts INTO it.
 	// The grain bump below is NOT plate work and runs on both paths; only the

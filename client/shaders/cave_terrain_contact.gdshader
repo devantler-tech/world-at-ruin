@@ -26,7 +26,7 @@ uniform float detail_fade_start = 45.0;
 uniform float detail_fade_end = 130.0;
 
 uniform vec3 plate_basalt: source_color = vec3(0.22, 0.21, 0.22);
-uniform vec3 plate_ferric: source_color = vec3(0.42, 0.26, 0.18);
+uniform vec3 plate_ferric: source_color = vec3(0.35, 0.265, 0.215);
 uniform vec3 plate_pale: source_color = vec3(0.54, 0.51, 0.45);
 uniform bool plates_enabled = false;
 #include "res://shaders/ground_stone_regions.gdshaderinc"
@@ -88,93 +88,10 @@ void fragment() {
 	float slope = clamp(1.0 - n.y, 0.0, 1.0);
 	float dist = length(terrain_world_pos - CAMERA_POSITION_WORLD);
 	float detail = 1.0 - smoothstep(detail_fade_start, detail_fade_end, dist);
-	float drift = terrain_ground_noise(terrain_world_pos.xz, drift_scale);
+	float drift = plates_enabled
+		? terrain_stone_drift(terrain_world_pos.xz, drift_scale)
+		: terrain_ground_noise(terrain_world_pos.xz, drift_scale);
 	float grain = terrain_ground_noise(terrain_world_pos.xz, grain_scale);
-
-	// Same coherent uniform-gated plate path as terrain.gdshader. Default-off
-	// pays no partition search; opt-in resolves the identical cells, substances,
-	// contacts and crack relief at the same world XZ.
-	vec2 plate_uv = terrain_world_pos.xz * plate_scale;
-	vec2 plate_id = vec2(0.0);
-	vec2 plate_id2 = vec2(0.0);
-	vec2 plate_id3 = vec2(0.0);
-	float f1 = 0.0;
-	float f2 = 1.0;
-	float f3 = 1.0;
-	float f4 = 1.0;
-	float plate_resolved = 0.0;
-	float plate_edge_w = 0.0;
-	// Coverage split across the three nearest plates, (owning, second, third).
-	// The third is 0.0 everywhere except at a triple junction (#499).
-	vec3 plate_w = vec3(1.0, 0.0, 0.0);
-	// Junction authority plus a separate fourth-cell performance gate (#573).
-	float plate_window_w = 0.0;
-	float plate_window_gate = 0.0;
-	vec4 sub = vec4(rock_color, rock_roughness);
-	vec4 sub_nb = vec4(rock_color, rock_roughness);
-	vec4 sub_nb3 = vec4(rock_color, rock_roughness);
-	float is_slab2 = 0.0;
-	float is_slab3 = 0.0;
-	float crack = 0.0;
-	float plate_fw = 0.0;
-	float crack_fw = 0.0;
-	// Hoisted for the crack relief below, as terrain.gdshader does: the seam
-	// filter and the boundary average are keyed on the same footprint.
-	float edge_fw = 0.0;
-	vec2 plate_c1 = vec2(0.0);
-	vec2 plate_c2 = vec2(0.0);
-	vec2 plate_c3 = vec2(0.0);
-	if (plates_enabled) {
-		terrain_plates(plate_uv, plate_id, f1, f2, plate_c1, plate_c2, plate_id2,
-			f3, plate_c3, plate_id3, f4);
-		plate_fw = max(fwidth(plate_uv.x), fwidth(plate_uv.y));
-		plate_resolved = 1.0 - smoothstep(0.30, 0.85, plate_fw);
-		crack_fw = fwidth(f2 - f1);
-		// Same analytic footprint as terrain.gdshader, for the same reason:
-		// `fwidth(f2 - f1)` collapses on a quad straddling the boundary,
-		// because that quantity is a cusp there rather than a signed
-		// coordinate. grad(f2 - f1) = normalize(uv - c2) - normalize(uv - c1).
-		vec2 plate_uv_dx = dFdx(plate_uv);
-		vec2 plate_uv_dy = dFdy(plate_uv);
-		edge_fw = terrain_plate_separator_footprint(
-			plate_uv, plate_c1, plate_c2, plate_c3,
-			f1, f2, f3, f4, plate_fw, plate_resolved,
-			plate_uv_dx, plate_uv_dy);
-		plate_edge_w = terrain_plate_edge_blend(f1, f2, edge_fw * 2.0);
-		// ...and the same three-way coverage split, keyed on the isotropic
-		// `plate_fw` for the reason the function gives. The ground and this band
-		// have to agree about WHICH plates they are blending as well as how much,
-		// or they part company at a triple junction that straddles the contact.
-		plate_w = terrain_plate_blend_weights(f1, f2, f3, plate_edge_w, plate_fw);
-		plate_window_w = terrain_plate_window_junction(f2, f3, plate_fw);
-		plate_window_gate = plate_resolved * terrain_plate_window_reachable(
-			f1, f4, plate_fw);
-		// The same footprint average as the ground (#306). This path exists to
-		// resolve the IDENTICAL substance at the same world XZ, so leaving the
-		// step unfiltered here would reintroduce the crawl at the cave contact
-		// and disagree with the ground it has to meet.
-		sub = terrain_plate_substance(
-			plate_id, rock_color, rock_roughness,
-			plate_basalt, plate_ferric, plate_pale);
-		sub_nb = terrain_plate_substance(
-			plate_id2, rock_color, rock_roughness,
-			plate_basalt, plate_ferric, plate_pale);
-		sub_nb3 = terrain_plate_substance(
-			plate_id3, rock_color, rock_roughness,
-			plate_basalt, plate_ferric, plate_pale);
-		vec3 mean_col = rock_color * 0.38 + plate_basalt * 0.28
-			+ plate_ferric * 0.20 + plate_pale * 0.14;
-		float mean_rough = rock_roughness * 0.38 + 0.88 * 0.28
-			+ 0.72 * 0.20 + 0.94 * 0.14;
-		sub = mix(vec4(mean_col, mean_rough), sub, plate_resolved);
-		sub_nb = mix(vec4(mean_col, mean_rough), sub_nb, plate_resolved);
-		sub_nb3 = mix(vec4(mean_col, mean_rough), sub_nb3, plate_resolved);
-		is_slab2 = step(0.60, terrain_hash3(vec3(plate_id2 * 2.3, 19.0)));
-		is_slab3 = step(0.60, terrain_hash3(vec3(plate_id3 * 2.3, 19.0)));
-		float cw = max(crack_width, crack_fw * 1.2);
-		crack = 1.0 - smoothstep(0.0, cw, f2 - f1);
-		crack *= 1.0 - smoothstep(0.30, 0.85, plate_fw);
-	}
 
 	float ash_edge = slope + (drift - 0.5) * 0.22 - rock_slope;
 	vec2 stone_thresholds = vec2(0.47, rock_slope);
@@ -202,8 +119,107 @@ void fragment() {
 		ash_contact,
 		max(ash_contact, 0.25));
 	float sheet = clamp(smoothstep(-ew, ew, exposed_edge) + rock_mix, 0.0, 1.0);
-	float slab_pick = terrain_hash3(vec3(plate_id * 2.3, 19.0));
-	float is_slab = step(0.60, slab_pick);
+	// Everything below that belongs to stone is skipped where neither the swept
+	// ash nor a steep face can show any: with both terms at zero every
+	// stone-derived value is multiplied by zero, so the picture is the same. The
+	// margin reaches past the pixel's neighbours, because the derivatives taken
+	// inside the branch need all four of them to take it.
+	bool stone_here = plates_enabled
+		&& (exposed_edge > -(ew + 2.0 * fwidth(exposed_edge))
+			|| ash_edge > -(aw + 2.0 * fwidth(ash_edge)));
+
+	// Same plate path as terrain.gdshader, behind the same per-pixel gate. Default-off
+	// pays no partition search; opt-in resolves the identical cells, substances,
+	// contacts and crack relief at the same world XZ.
+	vec2 plate_uv = terrain_world_pos.xz * plate_scale;
+	vec2 plate_id = vec2(0.0);
+	vec2 plate_id2 = vec2(0.0);
+	vec2 plate_id3 = vec2(0.0);
+	float f1 = 0.0;
+	float f2 = 1.0;
+	float f3 = 1.0;
+	float f4 = 1.0;
+	float plate_resolved = 0.0;
+	float plate_edge_w = 0.0;
+	// Coverage split across the three nearest plates, (owning, second, third).
+	// The third is 0.0 everywhere except at a triple junction (#499).
+	vec3 plate_w = vec3(1.0, 0.0, 0.0);
+	// Junction authority plus a separate fourth-cell performance gate (#573).
+	float plate_window_w = 0.0;
+	float plate_window_gate = 0.0;
+	vec4 sub = vec4(rock_color, rock_roughness);
+	vec4 sub_nb = vec4(rock_color, rock_roughness);
+	vec4 sub_nb3 = vec4(rock_color, rock_roughness);
+	float is_slab2 = 0.0;
+	float is_slab3 = 0.0;
+	float crack = 0.0;
+	float plate_fw = 0.0;
+	float crack_fw = 0.0;
+	float joint = 1.0;
+	vec2 joint_centre = vec2(0.0);
+	// Hoisted for the crack relief below, as terrain.gdshader does: the seam
+	// filter and the boundary average are keyed on the same footprint.
+	float edge_fw = 0.0;
+	vec2 plate_c1 = vec2(0.0);
+	vec2 plate_c2 = vec2(0.0);
+	vec2 plate_c3 = vec2(0.0);
+	if (stone_here) {
+		terrain_plates(plate_uv, plate_id, f1, f2, plate_c1, plate_c2, plate_id2,
+			f3, plate_c3, plate_id3, f4);
+		plate_fw = max(fwidth(plate_uv.x), fwidth(plate_uv.y));
+		plate_resolved = 1.0 - smoothstep(0.30, 0.85, plate_fw);
+		joint = terrain_block_separation(plate_id, plate_id2, plate_id3,
+			f1, f2, f3, f4, plate_c2, plate_c3, joint_centre);
+		crack_fw = fwidth(joint);
+		// Same analytic footprint as terrain.gdshader, for the same reason:
+		// `fwidth(f2 - f1)` collapses on a quad straddling the boundary,
+		// because that quantity is a cusp there rather than a signed
+		// coordinate. grad(f2 - f1) = normalize(uv - c2) - normalize(uv - c1).
+		vec2 plate_uv_dx = dFdx(plate_uv);
+		vec2 plate_uv_dy = dFdy(plate_uv);
+		edge_fw = terrain_plate_separator_footprint(
+			plate_uv, plate_c1, plate_c2, plate_c3,
+			f1, f2, f3, f4, plate_fw, plate_resolved,
+			plate_uv_dx, plate_uv_dy);
+		plate_edge_w = terrain_plate_edge_blend(f1, f2, edge_fw * 2.0);
+		// ...and the same three-way coverage split, keyed on the isotropic
+		// `plate_fw` for the reason the function gives. The ground and this band
+		// have to agree about WHICH plates they are blending as well as how much,
+		// or they part company at a triple junction that straddles the contact.
+		plate_w = terrain_plate_blend_weights(f1, f2, f3, plate_edge_w, plate_fw);
+		plate_window_w = terrain_plate_window_junction(f2, f3, plate_fw);
+		plate_window_gate = plate_resolved * terrain_plate_window_reachable(
+			f1, f4, plate_fw);
+		// The same footprint average as the ground (#306). This path exists to
+		// resolve the IDENTICAL substance at the same world XZ, so leaving the
+		// step unfiltered here would reintroduce the crawl at the cave contact
+		// and disagree with the ground it has to meet.
+		sub = terrain_plate_substance(
+			plate_id, rock_color, rock_roughness,
+			plate_basalt, plate_ferric, plate_pale);
+		if (max(plate_edge_w, plate_w.y) > 0.0) {
+			sub_nb = terrain_plate_substance(
+				plate_id2, rock_color, rock_roughness,
+				plate_basalt, plate_ferric, plate_pale);
+		}
+		if (plate_w.z > 0.0) {
+			sub_nb3 = terrain_plate_substance(
+				plate_id3, rock_color, rock_roughness,
+				plate_basalt, plate_ferric, plate_pale);
+		}
+		vec4 mean4 = terrain_plate_mean(rock_color, rock_roughness,
+			plate_basalt, plate_ferric, plate_pale);
+		sub = mix(mean4, sub, plate_resolved);
+		sub_nb = mix(mean4, sub_nb, plate_resolved);
+		sub_nb3 = mix(mean4, sub_nb3, plate_resolved);
+		is_slab2 = terrain_is_slab(plate_id2);
+		is_slab3 = terrain_is_slab(plate_id3);
+		float cw = max(crack_width, crack_fw * 1.2);
+		crack = 1.0 - smoothstep(0.0, cw, joint);
+		crack *= 1.0 - smoothstep(0.30, 0.85, plate_fw);
+	}
+
+	float is_slab = stone_here ? terrain_is_slab(plate_id) : 0.0;
 	// Same split as the ground (#306): the albedo takes the footprint average of
 	// the slab mask, the relief keeps the binary one. This band has to resolve
 	// the IDENTICAL substance as the ground it meets, so a soft mask there and a
@@ -232,7 +248,7 @@ void fragment() {
 	// footprint. The generalized answer is composed from the same pairwise base,
 	// so it converges to the established three-way result before the performance
 	// gate skips the window.
-	if (plates_enabled && plate_window_gate > 0.0 && plate_window_w > 0.0) {
+	if (stone_here && plate_window_gate > 0.0 && plate_window_w > 0.0) {
 		vec2 window_base = floor(plate_uv);
 		float window_total = 0.0;
 		float window_slab = 0.0;
@@ -241,13 +257,15 @@ void fragment() {
 			for (int i = -2; i <= 2; i++) {
 				vec2 cell = window_base + vec2(float(i), float(j));
 				vec2 jitter = vec2(
-					terrain_hash3(vec3(cell, 0.0)),
-					terrain_hash3(vec3(cell, 7.0)));
+					terrain_cell_hash(cell, 0u),
+					terrain_cell_hash(cell, 7u));
 				vec2 centre = cell + 0.15 + 0.7 * jitter;
 				float d = length(plate_uv - centre);
 				float weight = terrain_plate_window_weight(d, f1, plate_fw);
-				float cell_is_slab = step(
-					0.60, terrain_hash3(vec3(cell * 2.3, 19.0)));
+				if (weight <= 0.0) {
+					continue;
+				}
+				float cell_is_slab = terrain_is_slab(cell);
 				float cell_slab = mix(
 					0.40,
 					cell_is_slab,
@@ -283,6 +301,7 @@ void fragment() {
 	float region_rough = UV2.y - ash_roughness;
 	vec3 surface;
 	float stone_rough;
+	float stone_cover = 0.0;
 	// Same opt-in branch and same per-cell ordering as terrain.gdshader: scorch
 	// is affine with a non-zero constant, so the crack must follow it rather
 	// than precede it, and the roughness offsets and clamp keep their original
@@ -291,7 +310,7 @@ void fragment() {
 	// there: the ash-vs-stone choice is driven by the mask, so averaging before
 	// that resolve shows a material neither cell has.
 	float scorch_k = smoothstep(0.62, 0.95, drift) * 0.35 * (1.0 - rock_mix);
-	if (plates_enabled) {
+	if (stone_here) {
 	vec3 surf_own;
 	vec3 surf_nb;
 	vec3 surf_nb3;
@@ -326,20 +345,20 @@ void fragment() {
 		float window_rough = 0.0;
 		float window_crack = 0.0;
 		float window_total = 0.0;
-		vec3 window_mean_col = rock_color * 0.38 + plate_basalt * 0.28
-			+ plate_ferric * 0.20 + plate_pale * 0.14;
-		float window_mean_rough = rock_roughness * 0.38 + 0.88 * 0.28
-			+ 0.72 * 0.20 + 0.94 * 0.14;
-		vec4 window_mean = vec4(window_mean_col, window_mean_rough);
+		vec4 window_mean = terrain_plate_mean(rock_color, rock_roughness,
+			plate_basalt, plate_ferric, plate_pale);
 		for (int j = -2; j <= 2; j++) {
 			for (int i = -2; i <= 2; i++) {
 				vec2 cell = window_base + vec2(float(i), float(j));
 				vec2 jitter = vec2(
-					terrain_hash3(vec3(cell, 0.0)),
-					terrain_hash3(vec3(cell, 7.0)));
+					terrain_cell_hash(cell, 0u),
+					terrain_cell_hash(cell, 7u));
 				vec2 centre = cell + 0.15 + 0.7 * jitter;
 				float d = length(plate_uv - centre);
 				float weight = terrain_plate_window_weight(d, f1, plate_fw);
+				if (weight <= 0.0) {
+					continue;
+				}
 				vec4 cell_sub = mix(
 					window_mean,
 					terrain_plate_substance(
@@ -348,7 +367,7 @@ void fragment() {
 					plate_resolved);
 				float cell_slab = mix(
 					0.40,
-					step(0.60, terrain_hash3(vec3(cell * 2.3, 19.0))),
+					terrain_is_slab(cell),
 					plate_resolved);
 				vec3 cell_surface;
 				float cell_rough;
@@ -377,6 +396,9 @@ void fragment() {
 			window_crack * inverse_window_total,
 			plate_window_w);
 	}
+	stone_cover = terrain_weather_stone(
+		terrain_world_pos.xz, joint, rock_exposure, rock_mix, detail,
+		ash_color, ash_roughness, surface, stone_rough);
 	} else {
 	surface = mix(mix(ash_color, rock_color, rock_mix), scorch_color, scorch_k);
 	stone_rough = clamp(mix(ash_roughness, rock_roughness, rock_mix)
@@ -405,16 +427,18 @@ void fragment() {
 	// band blends into that ground, so a contact whose seams stopped reading at
 	// the distance the ground's still read would draw a visible join exactly
 	// where the two meet — which is why it is one helper and not a copy (#464).
-	if (plates_enabled) {
+	if (stone_here) {
 		terrain_plate_seam_relief(
-			plate_uv, plate_c1, plate_c2,
+			plate_uv, plate_c1, joint_centre,
 			crack_width, plate_scale,
 			plate_mask_relief, plate_mask_relief_nb, plate_mask_relief_nb3,
-			edge_fw, f1, f2, f3,
+			edge_fw, f1, f1 + joint, f3,
 			plate_fw, crack_fw, plate_w,
 			plate_window_gate, plate_window_w, plate_window_slab_share,
 			sheet, plate_resolved, plate_edge_w,
 			grad, seam_slope_var);
+		grad *= 1.0 - stone_cover;
+		seam_slope_var *= (1.0 - stone_cover) * (1.0 - stone_cover);
 	}
 	vec3 bump = vec3(
 		(h0 - hx) * bump_strength + grad.x * crack_relief,

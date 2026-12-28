@@ -26,9 +26,9 @@ given, saved characters must keep their shape and equipment.
 
 ## At a glance
 
-| Preview | Launch setting | Retirement issue | Waiting since | Decision due |
-|---|---|---|---|---|
-| [Regional exposed stone](#regional-exposed-stone) | `WAR_REGION_STONE` | [#1287](https://github.com/devantler-tech/world-at-ruin/issues/1287) | 2026-10-08 | 2026-11-07 |
+| Preview                                           | Launch setting     | Retirement issue                                                     | Waiting since | Decision due |
+|---------------------------------------------------|--------------------|----------------------------------------------------------------------|---------------|--------------|
+| [Regional exposed stone](#regional-exposed-stone) | `WAR_REGION_STONE` | [#1287](https://github.com/devantler-tech/world-at-ruin/issues/1287) | 2026-10-08    | 2026-11-07   |
 
 "Waiting since" is the day the retirement issue was opened.
 
@@ -43,10 +43,13 @@ given, saved characters must keep their shape and equipment.
 the region. Scoured Bonepale shows broad bare stone and the ash flats bury more of it,
 instead of one amount everywhere.
 
-| View | One amount everywhere | By region |
-|---|---|---|
-| Bonepale | ![Bonepale with the shared amount](../evidence/issue-550-regional-stone/bonepale-neutral.png) | ![Broader bare stone in Bonepale](../evidence/issue-550-regional-stone/bonepale-regional.png) |
+| View        | One amount everywhere                                                                               | By region                                                                                          |
+|-------------|-----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------|
+| Bonepale    | ![Bonepale with the shared amount](../evidence/issue-550-regional-stone/bonepale-neutral.png)       | ![Broader bare stone in Bonepale](../evidence/issue-550-regional-stone/bonepale-regional.png)      |
 | Cinderreach | ![Cinderreach with the shared amount](../evidence/issue-550-regional-stone/cinderreach-neutral.png) | ![Sparse bare stone in Cinderreach](../evidence/issue-550-regional-stone/cinderreach-regional.png) |
+
+The stone in those frames has since been reworked, because it read as a mosaic floor. The
+[newer frames](../evidence/issue-548-worn-stone/README.md) show how it looks now.
 
 [Regional stone evidence and measurements](../evidence/issue-550-regional-stone/README.md)
 
