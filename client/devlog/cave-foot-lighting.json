@@ -1,0 +1,9 @@
+{
+  "version": "next",
+  "date": "2026-12-28",
+  "title": "Smoother lighting where the cave meets the ground",
+  "notes": [
+    "The foot of the starter cave now follows the lighting on the ground beside it.",
+    "The difference is subtle in the wider cave-mouth view."
+  ]
+}
