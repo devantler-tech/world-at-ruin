@@ -74,7 +74,7 @@ require (
 	github.com/gorilla/mux v1.8.1 // indirect
 	github.com/grpc-ecosystem/grpc-gateway/v2 v2.34.0 // indirect
 	github.com/hashicorp/hcl v1.0.0 // indirect
-	github.com/heroiclabs/nakama/v3 v3.43.0 // indirect
+	github.com/heroiclabs/nakama/v3 v3.43.1 // indirect
 	github.com/heroiclabs/sql-migrate v0.0.0-20260723131912-797198e52567 // indirect
 	github.com/jackc/pgerrcode v0.0.0-20250907135507-afb5586c32a6 // indirect
 	github.com/jackc/pgpassfile v1.0.0 // indirect
