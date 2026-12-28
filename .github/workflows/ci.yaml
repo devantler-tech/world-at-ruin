@@ -1229,14 +1229,13 @@ jobs:
           cp client/recipes/wanderer.json "$RUNNER_TEMP/slab-capture-save.json"
           shopt -s nullglob
           ground_flag=$(tools/preview-flags.sh --env | grep '^WAR_GROUND_PLATES=')
-          export "$ground_flag"
           export WAR_SCENARIO=slab_crossing
           export WAR_WALK_CYCLE=1 WAR_RUN_CYCLE=1 WAR_ZONE_URL="" WAR_UPDATE_CHECK=0
           export WAR_SHOT_DIR="$shots" WAR_SAVE_PATH="$RUNNER_TEMP/slab-capture-save.json"
           export WAR_VAULT_PATH="$RUNNER_TEMP/slab-capture-vault.json"
           export WAR_BOOT_RECOVERY_PATH="$RUNNER_TEMP/slab-capture-recovery.json"
-            godot --rendering-method forward_plus --rendering-driver metal --audio-driver Dummy \
-            --path client --resolution 640x360 res://tools/frame_capture.tscn -- --steep-slab \
+          env "$ground_flag" godot --rendering-method forward_plus --rendering-driver metal --audio-driver Dummy \
+            --path client --resolution 800x450 res://tools/frame_capture.tscn -- --steep-slab \
             2>&1 | tee "$shots/capture.log"
           grep -E 'Metal.*Apple' "$shots/capture.log"
           grep -E '^SLAB CAPTURE: lip=.* crossed=true .*floor=true$' "$shots/capture.log"

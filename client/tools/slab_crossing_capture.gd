@@ -78,6 +78,12 @@ func run(capture: Node, dir: String, main: Node) -> void:
 	var base := world.surface_height_at(mid.x, mid.y)
 	cam.global_position = Vector3(mid.x + outward.x * 3.5 + along.x * 2.5, base + 2.0,
 		mid.y + outward.y * 3.5 + along.y * 2.5)
+	if steep:
+		# Clear the uphill foreground so the full body and the lip stay in view.
+		var eye := cam.global_position
+		var eye_floor := world.walkable_height_at(eye.x, eye.z)
+		cam.global_position.y = maxf(base + 3.4, eye_floor + 2.4)
+		cam.fov = 49.0
 	cam.look_at(Vector3(mid.x, base + 0.8, mid.y))
 	player.global_position = Vector3(path[0].x, world.walkable_height_at(path[0].x, path[0].y) + 0.02, path[0].y)
 	player.velocity = Vector3.ZERO
