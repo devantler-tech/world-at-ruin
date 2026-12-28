@@ -6,8 +6,11 @@ const EQUIPMENT_ORACLE := preload("res://tests/equipment_visibility_test.gd")
 const PLANNED := "res://tests/data/planned_recipe_v5.json"
 const HISTORICAL := preload("res://tests/historical/character_factory_v4.gd")
 const HISTORICAL_INPUTS := "res://tests/data/stature_historical_inputs.json"
-const HISTORICAL_INPUTS_SHA256 := "3ac326bd73bf8c56077b3b4fb85acaf819f7d5b38ef1739df015a057dab4836e"
+const HISTORICAL_INPUTS_SHA256 := "2c69604720d209ed132f131203d21dbcaab91b85c1d4fc50c4fa38696f079ea4"
 const PRESET_DIR := "res://recipes/"
+const ELDER_RECIPE := PRESET_DIR + "elder.json"
+const HISTORICAL_ELDER := "res://tests/data/historical_elder_recipe.json"
+const CORRECTED_ELDER_SHA256 := "24aadd9b048cfa521ef3e477ea18807a58c9b8d4d849de6f3923dd4c5cce3e94"
 const HISTORICAL_FLAGS := ["WAR_RAGGED_CLOTH_DRAPE", "WAR_RAGGED_WRAP_REFINEMENT", "WAR_RAGGED_CLOTH_DETAIL"]
 var _art_flags := {}
 var _historical_recipes := {}
@@ -66,9 +69,12 @@ func _ready() -> void:
 	_check(manifest["shell"]["reads_max"] == CharacterFactory.RECIPE_VERSION, "manifest exposes actual recipe reads")
 	_check(manifest["save_schema"]["writes"] == 4, "manifest keeps recipe writes v4")
 	_check(manifest["save_schema"]["capability"] == UpdateManifest.SAVE_CAPABILITY_WRITES, "manifest exposes the accepted writer stage")
+	var shipped_elder: Dictionary = HISTORICAL.load_recipe(ELDER_RECIPE)
+	_check(not shipped_elder.is_empty() and CharacterFactory.load_recipe(ELDER_RECIPE) == shipped_elder,
+		"the current reader preserves the shipped elder recipe")
 	for name: String in FINGERPRINTS:
 		var recipe: Dictionary = _historical_recipes[name]
-		_check(CharacterFactory.load_recipe(PRESET_DIR + name + ".json") == recipe, "historical preset parser preserves original input: %s" % name)
+		_check(CharacterFactory.load_recipe(_historical_preset_path(name)) == recipe, "historical preset parser preserves original input: %s" % name)
 		var candidate_input := recipe.duplicate(true)
 		var built := CharacterFactory.build(candidate_input)
 		_check(candidate_input == recipe, "building historical preset cannot mutate its recipe: %s" % name)
@@ -110,6 +116,14 @@ func _check_historical_inputs() -> void:
 		var pinned: String = document["sha256"][path]
 		_check(actual == pinned or actual == godot_4_8.get(path, pinned),
 			"historical source/asset input stays exact: %s" % path)
+	# Allow the exact body correction while the reviewed base still tests the old recipe.
+	var elder_hash := FileAccess.get_sha256(ELDER_RECIPE)
+	_check(elder_hash == document["sha256"][HISTORICAL_ELDER] or elder_hash == CORRECTED_ELDER_SHA256,
+		"shipped elder recipe differs only by the approved body swap")
+
+
+func _historical_preset_path(name: String) -> String:
+	return HISTORICAL_ELDER if name == "elder" else PRESET_DIR + name + ".json"
 
 
 func _prepare_historical_references() -> void:
@@ -117,7 +131,7 @@ func _prepare_historical_references() -> void:
 	# mutate shared imported resources. Expectations never come from the candidate.
 	var cases := {}
 	for name: String in FINGERPRINTS:
-		cases[name] = {"path": PRESET_DIR + name + ".json", "mac": FINGERPRINTS[name]}
+		cases[name] = {"path": _historical_preset_path(name), "mac": FINGERPRINTS[name]}
 	for path: String in GOLDEN_FINGERPRINTS:
 		cases[path] = {"path": path, "mac": GOLDEN_FINGERPRINTS[path]}
 	for label: String in cases:
