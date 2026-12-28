@@ -35,8 +35,66 @@ float terrain_fbm(vec3 p) {
 	return sum;
 }
 
+// The ground only ever reads the y = 0 slice of the field above, where half of
+// a cell's corners carry no weight. Reading that slice directly gives the same
+// value for half the hashes, on every ground pixel.
+float terrain_value_noise_flat(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	return mix(
+		mix(terrain_hash3(vec3(i.x, 0.0, i.y)),
+			terrain_hash3(vec3(i.x + 1.0, 0.0, i.y)), u.x),
+		mix(terrain_hash3(vec3(i.x, 0.0, i.y + 1.0)),
+			terrain_hash3(vec3(i.x + 1.0, 0.0, i.y + 1.0)), u.x), u.y);
+}
+
+// One slab cell's random number, in whole-number arithmetic. The hash above
+// takes sin() of large values, which graphics cards round differently, so the
+// raised edges built on the CPU did not follow the slabs drawn here. This gives
+// the same bits everywhere; `ExposedSlabField.cell_hash` is the same rule.
+float terrain_cell_hash(vec2 cell, uint salt) {
+	uvec2 u = uvec2(ivec2(cell));
+	uint h = (u.x * 73856093u) ^ (u.y * 19349663u) ^ (salt * 83492791u);
+	h ^= h >> 16u;
+	h *= 0x7feb352du;
+	h ^= h >> 15u;
+	h *= 0x846ca68bu;
+	h ^= h >> 16u;
+	return float(h >> 8u) / 16777216.0;
+}
+
+// Where the ash was swept off the stone: the ground's three-octave drift, read
+// through the exact hash so the geometry lifts slabs where stone is drawn.
+float terrain_stone_drift(vec2 xz, float scale) {
+	vec2 p = xz * scale;
+	float amp = 0.5;
+	float sum = 0.0;
+	for (int o = 0; o < 3; o++) {
+		vec2 i = floor(p);
+		vec2 f = p - i;
+		vec2 u = f * f * (3.0 - 2.0 * f);
+		sum += amp * mix(
+			mix(terrain_cell_hash(i, 43u),
+				terrain_cell_hash(i + vec2(1.0, 0.0), 43u), u.x),
+			mix(terrain_cell_hash(i + vec2(0.0, 1.0), 43u),
+				terrain_cell_hash(i + vec2(1.0, 1.0), 43u), u.x), u.y);
+		p *= 2.03;
+		amp *= 0.5;
+	}
+	return sum;
+}
+
 float terrain_ground_noise(vec2 xz, float scale) {
-	return terrain_fbm(vec3(xz.x, 0.0, xz.y) * scale);
+	vec2 p = xz * scale;
+	float amp = 0.5;
+	float sum = 0.0;
+	for (int i = 0; i < 3; i++) {
+		sum += amp * terrain_value_noise_flat(p);
+		p *= 2.03;
+		amp *= 0.5;
+	}
+	return sum;
 }
 
 // The jittered-grid partition. `id` is the owning cell, `f1`/`f2` the two
@@ -89,12 +147,21 @@ void terrain_plates(
 	c3 = base;
 	id2 = base;
 	id3 = base;
-	for (int j = -2; j <= 2; j++) {
-		for (int i = -2; i <= 2; i++) {
-			vec2 cell = base + vec2(float(i), float(j));
+	// Nearest rows and columns first (0, 1, -1, 2, -2), so most of the outer
+	// ring is ruled out before it is hashed.
+	for (int j = 0; j < 5; j++) {
+		for (int i = 0; i < 5; i++) {
+			vec2 turn = vec2(float(i), float(j));
+			vec2 cell = base + ceil(turn * 0.5) * (2.0 * mod(turn, 2.0) - 1.0);
+			// A centre lies at least 0.15 inside its cell. One that cannot be
+			// nearer than the fourth found so far changes nothing below.
+			vec2 gap = max(max(cell + 0.15 - uv, uv - cell - 0.85), vec2(0.0));
+			if (dot(gap, gap) > f4 * f4) {
+				continue;
+			}
 			vec2 jitter = vec2(
-				terrain_hash3(vec3(cell, 0.0)),
-				terrain_hash3(vec3(cell, 7.0)));
+				terrain_cell_hash(cell, 0u),
+				terrain_cell_hash(cell, 7u));
 			vec2 centre = cell + 0.15 + 0.7 * jitter;
 			float d = length(uv - centre);
 			if (d < f1) {
@@ -250,8 +317,8 @@ float terrain_plate_window_separator_footprint(
 		for (int i = -2; i <= 2; i++) {
 			vec2 cell = base + vec2(float(i), float(j));
 			vec2 jitter = vec2(
-				terrain_hash3(vec3(cell, 0.0)),
-				terrain_hash3(vec3(cell, 7.0)));
+				terrain_cell_hash(cell, 0u),
+				terrain_cell_hash(cell, 7u));
 			vec2 centre = cell + 0.15 + 0.7 * jitter;
 			vec2 e = uv - centre;
 			float d = length(e);
@@ -690,6 +757,97 @@ void terrain_plate_seam_relief(
 	seam_slope_var *= plate_resolved * plate_resolved;
 }
 
+// Weathers bare slabs: stains across the stone, and ash that gathers in the
+// joints and drifts over the tops. Everything here follows world position, never
+// a slab's identity, so it crosses slab edges and breaks up their outlines. It
+// fades to its own average with distance. Returns how much ash covers the stone,
+// so the caller can bury the seam relief under it too.
+float terrain_weather_stone(
+		vec2 xz, float separation, float exposure, float slope_bare, float detail,
+		vec3 ash, float ash_rough, inout vec3 surface, inout float rough) {
+	// Ground with no stone showing has nothing to weather.
+	if (exposure <= 0.0) {
+		return 0.0;
+	}
+	float mottle = terrain_ground_noise(xz + vec2(31.0, 17.0), 1.9);
+	surface *= mix(1.0, 0.70 + 0.68 * mix(0.4375, mottle, detail), exposure);
+	float drifted = terrain_ground_noise(xz, 0.62);
+	// Joints fill unevenly: an even band of ash round every slab drew a net.
+	float joint = (1.0 - smoothstep(0.0, 0.16, separation))
+		* smoothstep(0.38, 0.62, mottle);
+	// 0.46 is this cover's measured average, so the far field keeps its colour.
+	float cover = mix(0.46, smoothstep(0.36, 0.60, drifted + 0.18 * joint), detail);
+	cover *= 0.9 * exposure * (1.0 - slope_bare);
+	surface = mix(surface, ash, cover);
+	rough = mix(rough, ash_rough, cover);
+	return cover;
+}
+
+// The broad field stone kinds follow: about eight slabs per step, four hashes,
+// because a crowded junction asks for it once per cell in the search window.
+float terrain_stone_bed(vec2 id) {
+	vec2 p = id * 0.13;
+	vec2 i = floor(p);
+	vec2 f = p - i;
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	return mix(
+		mix(terrain_cell_hash(i, 23u),
+			terrain_cell_hash(i + vec2(1.0, 0.0), 23u), u.x),
+		mix(terrain_cell_hash(i + vec2(0.0, 1.0), 23u),
+			terrain_cell_hash(i + vec2(1.0, 1.0), 23u), u.x), u.y);
+}
+
+// Cells join into blocks of one, two or four, so slabs differ in size and
+// outline. Every cell of a block shares one stone, one slab pick and one
+// thickness; `ExposedSlabField.block_of` is the same rule for the geometry.
+vec2 terrain_slab_block(vec2 id) {
+	vec2 q = floor(id * 0.5);
+	vec2 pair = q * 2.0;
+	float h = terrain_cell_hash(q, 31u);
+	if (h < 0.30) {
+		return pair;
+	}
+	if (h < 0.55) {
+		return vec2(pair.x, id.y);
+	}
+	if (h < 0.80) {
+		return vec2(id.x, pair.y);
+	}
+	return id;
+}
+
+// Whether one cell carries stone at all.
+float terrain_is_slab(vec2 id) {
+	return step(0.60, terrain_cell_hash(terrain_slab_block(id), 19u));
+}
+
+// How far this fragment is past the joint to the nearest DIFFERENT block, and
+// that block's centre. Cells of one block have no joint between them. Skipping
+// a joined neighbour in distance order keeps the answer continuous where two
+// neighbours swap places, so a joint never switches on or off across a line.
+// The search does not say which block the fourth cell is in, so the middle of a
+// four-cell block can show a speck of joint: 0.004% of the ground.
+float terrain_block_separation(
+		vec2 id, vec2 id2, vec2 id3, float f1, float f2, float f3, float f4,
+		vec2 c2, vec2 c3, out vec2 other) {
+	vec2 block = terrain_slab_block(id);
+	other = c2;
+	if (terrain_slab_block(id2) != block) {
+		return f2 - f1;
+	}
+	other = c3;
+	return (terrain_slab_block(id3) != block ? f3 : f4) - f1;
+}
+
+// What the slabs average to once one pixel holds a whole slab. The weights are
+// the measured share of each stone over the world's cells.
+vec4 terrain_plate_mean(
+		vec3 rock, float rock_rough, vec3 basalt, vec3 ferric, vec3 pale) {
+	return vec4(
+		rock * 0.29 + basalt * 0.43 + ferric * 0.22 + pale * 0.06,
+		rock_rough * 0.29 + 0.88 * 0.43 + 0.72 * 0.22 + 0.94 * 0.06);
+}
+
 vec4 terrain_plate_substance(
 		vec2 id,
 		vec3 rock,
@@ -697,11 +855,20 @@ vec4 terrain_plate_substance(
 		vec3 basalt,
 		vec3 ferric,
 		vec3 pale) {
-	float pick = terrain_hash3(vec3(id * 1.7, 3.0));
+	// Rock lies in beds: the kind follows a broad field, so neighbouring slabs
+	// are mostly the same stone and only a bed's edge mixes two. Drawing each
+	// slab on its own put grey, red and pale side by side, which read as a
+	// mosaic floor.
+	id = terrain_slab_block(id);
+	float bed = terrain_stone_bed(id);
+	float own = terrain_cell_hash(id, 3u);
+	float pick = clamp(bed + (own - 0.5) * 0.16, 0.0, 1.0);
 	vec3 c = rock;
 	c = mix(c, basalt, step(0.38, pick));
 	c = mix(c, ferric, step(0.66, pick));
 	c = mix(c, pale, step(0.86, pick));
+	// Slabs of one bed still differ a little, as broken stone does.
+	c *= 0.88 + 0.24 * terrain_cell_hash(id, 11u);
 	float r = rock_rough;
 	r = mix(r, 0.88, step(0.38, pick));
 	r = mix(r, 0.72, step(0.66, pick));

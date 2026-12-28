@@ -41,12 +41,10 @@ const UNIT_HEIGHTS: Array[float] = [
 const EXPECTED_WORLD_CANDIDATES := 36_100
 
 var _failures: Array[String] = []
-var _joined := false
 
 
 func _ready() -> void:
 	var field := ExposedSlabField.new()
-	_joined = SlabLayout.recognise() == SlabLayout.JOINED
 	_test_field_additions(field)
 	_test_edge_crossings()
 	_test_grid_split()
@@ -60,22 +58,14 @@ func _ready() -> void:
 ## The three field helpers the geometry consumes mirror the shader laws the
 ## existing field fixtures already pin.
 func _test_field_additions(field: ExposedSlabField) -> void:
-	var layout := SlabLayout.recognise()
-	if layout.is_empty():
-		_fail(SlabLayout.UNKNOWN)
-		return
-	var joined := layout == SlabLayout.JOINED
-	var slab := Vector3i(1409, -82, -61) if joined else Vector3i(1409, -84, -86)
-	if not field.is_slab_identity(slab):
-		_fail("the field's exposed fixture cell %s is not a slab" % slab)
+	if not field.is_slab_identity(Vector3i(1409, -82, -61)):
+		_fail("the field's exposed fixture cell (-82, -61) is not a slab")
 	var at_site := field.sample(1409, field.site_for(Vector3i(1409, 0, 0)), {&"rock_mix": 0.0})
 	if at_site.get(&"id") != Vector2i.ZERO:
 		_fail("site_for(0, 0) is owned by %s, expected (0, 0)" % [at_site.get(&"id")])
-	var interior := Vector2(-18.0, -54.0) if joined else Vector2(-13.75, -20.0)
-	var expected := 0.66733187437057 if joined else 0.64235711097717
-	var drift := field.ground_drift(interior)
-	if absf(drift - expected) > 0.000001:
-		_fail("ground_drift at the interior fixture is %.9f, expected %.9f" % [drift, expected])
+	var drift := field.ground_drift(Vector2(-18.0, -54.0))
+	if absf(drift - 0.66733187437057) > 0.000001:
+		_fail("ground_drift at the interior fixture is %.9f, expected 0.667331874" % drift)
 	if field.rock_mix_for(0.0, 0.5) != 0.0:
 		_fail("flat ground at neutral drift has rock_mix %.6f, expected 0"
 			% field.rock_mix_for(0.0, 0.5))
@@ -167,7 +157,7 @@ func _test_unit_conformance_for(polygon: PackedVector2Array,
 	var tag := "[%s] " % label
 	var result := ExposedSlabGeometry.slab_triangles(
 		polygon, UNIT_THICKNESS, UNIT_HALF, UNIT_STEP,
-		_unit_height, _unit_light if _joined else _unit_normal, _unit_color)
+		_unit_height, _unit_light, _unit_color)
 	var vertices: PackedVector3Array = result[&"vertices"]
 	var normals: PackedVector3Array = result[&"normals"]
 	var triangles := int(result[&"triangles"])
@@ -194,7 +184,7 @@ func _test_unit_conformance_for(polygon: PackedVector2Array,
 		if front.length() <= ExposedSlabGeometry.MIN_TRIANGLE_AREA:
 			_fail(tag + "triangle %d is degenerate" % tri)
 			return
-		var lit_top := _joined and declared.y > 0.5
+		var lit_top := declared.y > 0.5
 		if front.y <= 0.0 if lit_top else front.normalized().dot(declared) < 0.999:
 			_fail(tag + "triangle %d winds against its declared normal %s (front %s)"
 				% [tri, declared, front.normalized()])
@@ -215,13 +205,8 @@ func _test_unit_conformance_for(polygon: PackedVector2Array,
 				_fail(tag + "top triangle %d is not planar over the ground: its centre floats %.5f, expected %.5f"
 					% [tri, centre_offset, UNIT_THICKNESS])
 				return
-			if _joined and not _lit_like_ground([p0, p1, p2], normals.slice(tri * 3, tri * 3 + 3), _unit_light):
+			if not _lit_like_ground([p0, p1, p2], normals.slice(tri * 3, tri * 3 + 3), _unit_light):
 				_fail(tag + "top triangle %d is not lit like the ground under it" % tri)
-				return
-			var ground_normal := _unit_normal(centre.x, centre.z)
-			if not _joined and ground_normal.dot(declared) < 0.999:
-				_fail(tag + "top triangle %d declares normal %s over ground normal %s"
-					% [tri, declared, ground_normal])
 				return
 		else:
 			sides += 1
@@ -374,6 +359,12 @@ func _check_world_conformance(world: WorldGen, mesh: ArrayMesh) -> void:
 		return
 	var tops := 0
 	var sides := 0
+	var field := ExposedSlabField.new()
+	var raised := world.ground_plate_tops()
+	var inset := _shader_side_inset()
+	if inset <= 0.0:
+		_fail("the terrain shader no longer reads a slab side's stone inside its slab")
+		return
 	for tri in range(0, indices.size(), 3):
 		var corners := [vertices[indices[tri]], vertices[indices[tri + 1]], vertices[indices[tri + 2]]]
 		var declared := normals[indices[tri]]
@@ -382,7 +373,7 @@ func _check_world_conformance(world: WorldGen, mesh: ArrayMesh) -> void:
 		if front.length() <= ExposedSlabGeometry.MIN_TRIANGLE_AREA:
 			_fail("overlay triangle %d is degenerate: %s" % [tri / 3, corners])
 			return
-		var lit_top := _joined and declared.y > 0.5
+		var lit_top := declared.y > 0.5
 		if front.y <= 0.0 if lit_top else front.normalized().dot(declared) < 0.999:
 			_fail("overlay triangle %d winds against its declared normal" % (tri / 3))
 			return
@@ -418,11 +409,10 @@ func _check_world_conformance(world: WorldGen, mesh: ArrayMesh) -> void:
 					% [centre_offset, offsets[0]])
 				return
 			var lights := [normals[indices[tri]], normals[indices[tri + 1]], normals[indices[tri + 2]]]
-			if _joined and not _lit_like_ground(corners, lights, _drawn_normal.bind(drawn)):
+			if not _lit_like_ground(corners, lights, _drawn_normal.bind(drawn)):
 				_fail("a top triangle at %s is lit %s, not like the ground drawn under it" % [corners[0], lights])
 				return
 		else:
-			sides += 1
 			if absf(declared.y) > slack:
 				_fail("a side triangle is not vertical: %s" % declared)
 				return
@@ -433,11 +423,30 @@ func _check_world_conformance(world: WorldGen, mesh: ArrayMesh) -> void:
 				if not is_top and not is_bottom:
 					_fail("a side vertex sits %.4f from the ground — neither lip nor skirt" % offset)
 					return
-	if tops == 0:
-		_fail("the overlay has side faces but no raised top")
-	elif sides < tops:
-		# Both layouts have about twice as many side triangles as top triangles.
-		_fail("the overlay has only %d side triangles for %d top triangles" % [sides, tops])
+			# The shader reads a side's stone this far inside; on the edge itself
+			# rounding picks between two stones per pixel and the edge glitters. A
+			# sliver at a sharp corner is too narrow for the inset to stay inside.
+			var run := declared.cross(Vector3.UP)
+			var along := [run.dot(corners[0]), run.dot(corners[1]), run.dot(corners[2])]
+			if along.max() - along.min() < 2.0 * inset:
+				continue
+			sides += 1
+			var inside: Vector3 = (corners[0] + corners[1] + corners[2]) / 3.0 - declared * inset
+			var owner := world.ground_plate_at(inside.x, inside.z)
+			var cell := field.cell_at(Vector2(inside.x, inside.z))
+			if owner < 0 or raised[owner][&"identity"] != Vector3i(WorldGen.WORLD_SEED, cell.x, cell.y):
+				_fail("the side at %s reads its stone from outside its own slab" % corners[0])
+				return
+	if tops == 0 or sides == 0:
+		_fail("the overlay has %d raised tops and %d sides; it needs both" % [tops, sides])
+
+
+## The inset the shader really applies to an upright side, or 0 without one.
+func _shader_side_inset() -> float:
+	var source := FileAccess.get_file_as_string("res://shaders/terrain.gdshader")
+	if not source.contains("world_pos.xz -= world_normal.xz * SLAB_SIDE_INSET;"):
+		return 0.0
+	return source.get_slice("const float SLAB_SIDE_INSET = ", 1).get_slice(";", 0).to_float()
 
 
 ## The same-run toggle the measurement tools depend on: it flips the uniform and
@@ -485,25 +494,6 @@ func _unit_height(x: float, z: float) -> float:
 	if fx >= fz:
 		return h00 + (h10 - h00) * fx + (h11 - h10) * fz
 	return h00 + (h11 - h01) * fx + (h01 - h00) * fz
-
-
-func _unit_normal(x: float, z: float) -> Vector3:
-	var gx := (x + UNIT_HALF) / UNIT_STEP
-	var gz := (z + UNIT_HALF) / UNIT_STEP
-	var ix := mini(int(gx), UNIT_QUADS - 1)
-	var iz := mini(int(gz), UNIT_QUADS - 1)
-	var fx := gx - ix
-	var fz := gz - iz
-	var w := UNIT_QUADS + 1
-	var x0 := ix * UNIT_STEP - UNIT_HALF
-	var z0 := iz * UNIT_STEP - UNIT_HALF
-	var v00 := Vector3(x0, UNIT_HEIGHTS[iz * w + ix], z0)
-	var v10 := Vector3(x0 + UNIT_STEP, UNIT_HEIGHTS[iz * w + ix + 1], z0)
-	var v01 := Vector3(x0, UNIT_HEIGHTS[(iz + 1) * w + ix], z0 + UNIT_STEP)
-	var v11 := Vector3(x0 + UNIT_STEP, UNIT_HEIGHTS[(iz + 1) * w + ix + 1], z0 + UNIT_STEP)
-	if fx >= fz:
-		return (v11 - v00).cross(v10 - v00).normalized()
-	return (v01 - v00).cross(v11 - v00).normalized()
 
 
 ## A light direction that changes smoothly across every crease, as the drawn

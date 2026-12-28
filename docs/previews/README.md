@@ -48,6 +48,9 @@ instead of one amount everywhere.
 | Bonepale | ![Bonepale with the shared amount](../evidence/issue-550-regional-stone/bonepale-neutral.png) | ![Broader bare stone in Bonepale](../evidence/issue-550-regional-stone/bonepale-regional.png) |
 | Cinderreach | ![Cinderreach with the shared amount](../evidence/issue-550-regional-stone/cinderreach-neutral.png) | ![Sparse bare stone in Cinderreach](../evidence/issue-550-regional-stone/cinderreach-regional.png) |
 
+The stone in those frames has since been reworked, because it read as a mosaic floor. The
+[newer frames](../evidence/issue-548-worn-stone/README.md) show how it looks now.
+
 [Regional stone evidence and measurements](../evidence/issue-550-regional-stone/README.md)
 
 **Still unfinished, from #1287:**
