@@ -4,6 +4,7 @@ extends Node
 ## saved morphs before the actual standing skeleton through the shared oracle.
 
 const MIN_CLEARANCE := 0.0001
+const CONTROL_BURIAL := 0.02
 var _failed := false
 
 
@@ -37,15 +38,21 @@ func _ready() -> void:
 		var samples := _outer_samples(garment, oracle.call("drawn", skeleton, garment)[0])
 		_check(samples.size() > 100 and not triangles.is_empty(), "%s has real exterior panel and body samples" % name)
 		var minimum := INF
-		var buried := INF
+		var closest_sample := Vector3.ZERO
 		for point: Vector3 in samples:
 			var clearance := _rear_clearance(point, triangles)
 			_check(is_finite(clearance), "%s every cloth sample intersects the real body projection" % name)
-			minimum = minf(minimum, clearance)
-			buried = minf(buried, _rear_clearance(point + Vector3(0.0, 0.0, 0.02), triangles))
+			if clearance < minimum:
+				minimum = clearance
+				closest_sample = point
+		# Cross the measured gap before trying to bury the closest panel sample.
+		var buried := INF
+		if is_finite(minimum):
+			var inward_shift := maxf(minimum, 0.0) + CONTROL_BURIAL
+			buried = _rear_clearance(closest_sample + Vector3.BACK * inward_shift, triangles)
 		print("REAR COVERAGE %s — samples=%d minimum_mm=%.6f buried_control_mm=%.6f" % [name, samples.size(), minimum * 1000.0, buried * 1000.0])
 		_check(minimum >= MIN_CLEARANCE, "%s outer rear cloth must clear the drawn body, including triangle interiors" % name)
-		_check(buried < -0.005, "%s a deliberately buried panel must fail the same oracle" % name)
+		_check(is_finite(buried) and buried < -0.005, "%s a deliberately buried panel must fail the same oracle" % name)
 		_check(cases[name] == saved, "%s coverage repair never mutates saved fields" % name)
 		character.free()
 	oracle.free()
