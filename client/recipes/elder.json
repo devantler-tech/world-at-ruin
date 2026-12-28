@@ -8,7 +8,7 @@
     "feet": "shoes_cloth"
   },
   "shapes": {
-    "body_female": 1.0,
+    "body_male": 1.0,
     "body_aged": 0.85,
     "body_slim": 0.3,
     "head_aged": 0.6,

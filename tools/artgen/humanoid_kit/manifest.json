@@ -100,6 +100,7 @@
     { "name": "nose_hump", "targets": ["nose/nose-hump-incr.target.gz"] }
   ],
   "macro_shapes_comment": "Gender/phenotype axes: whole-body shapes baked by DIFFING a second MPFB human (one macro pushed off its 0.5/equal-mix default) against the committed base. MakeHuman's macro system is an interpolation grid, not single targets, so the diff uses MPFB's own macro math and stays exact. Height/proportions are deliberately absent (frame is bone-scale territory, PR #23 laws); age only goes UP from the adult base.",
+  "macro_body_names_comment": "The saved body keys are historical. body_male uses MPFB gender 0.0 (female), and body_female uses 1.0 (male). Keep both names and values so existing characters keep their shape.",
   "macro_shapes": [
     { "name": "body_female", "macro": { "gender": 1.0 } },
     { "name": "body_male", "macro": { "gender": 0.0 } },
