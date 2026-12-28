@@ -1560,21 +1560,21 @@ jobs:
         run: go -C tools/owned-child-trial test -race -mod=readonly -tags=war_child_trial -c -o "$RUNNER_TEMP/owned-child-source-race.test" .
       - name: Owned-child source correctness lint
         if: matrix.module.name == 'Owned child trial'
-        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
         with:
           version: v2.14.0
           working-directory: tools/owned-child-trial
           args: --config ../../server/.golangci.yml --build-tags=war_child_trial ./...
       - name: SPIRE source correctness lint
         if: matrix.module.name == 'SPIRE trial'
-        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
         with:
           version: v2.14.0
           working-directory: tools/spire-trial
           args: --config ../../server/.golangci.yml --build-tags=war_spire_trial ./...
       - name: Issued runtime source correctness lint
         if: matrix.module.name == 'Issued native runtime'
-        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
         with:
           version: v2.14.0
           working-directory: server/nakama-issued-runtime
@@ -1854,7 +1854,7 @@ jobs:
       # return, a response body never closed, a request with no context to cancel
       # it. server/.golangci.yml names that linter set explicitly.
       - name: Lint
-        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
         with:
           version: v2.14.0
           working-directory: server
