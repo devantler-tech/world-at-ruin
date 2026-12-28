@@ -44,7 +44,7 @@ func run(capture: Node, dir: String, main: Node) -> void:
 	cam.far = 400.0
 	capture.get_tree().root.add_child(cam)
 	cam.make_current()
-	var steep := OS.get_environment("WAR_SLAB_CAPTURE_STEEP") == "1"
+	var steep := OS.get_cmdline_user_args().has("--steep-slab")
 	if not steep and not await _foliage_shot(capture, cam, world, dir):
 		return
 	world.freeze_capture_animation()

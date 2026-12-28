@@ -1360,19 +1360,19 @@ jobs:
           mkdir "$shots"
           cp client/recipes/wanderer.json "$RUNNER_TEMP/slab-capture-save.json"
           shopt -s nullglob
-          drivers=(/usr/share/vulkan/icd.d/lvp_icd*.json)
-          test "${#drivers[@]}" -eq 1
-          export VK_DRIVER_FILES="${drivers[0]}" VK_ICD_FILENAMES="${drivers[0]}"
-          export WAR_GROUND_PLATES=1 WAR_SLAB_CAPTURE_STEEP=1 WAR_SCENARIO=slab_crossing
+          export LIBGL_ALWAYS_SOFTWARE=1
+          ground_flag=$(tools/preview-flags.sh --env | grep '^WAR_GROUND_PLATES=')
+          export "$ground_flag"
+          export WAR_SCENARIO=slab_crossing
           export WAR_WALK_CYCLE=1 WAR_RUN_CYCLE=1 WAR_ZONE_URL="" WAR_UPDATE_CHECK=0
           export WAR_SHOT_DIR="$shots" WAR_SAVE_PATH="$RUNNER_TEMP/slab-capture-save.json"
           export WAR_VAULT_PATH="$RUNNER_TEMP/slab-capture-vault.json"
           export WAR_BOOT_RECOVERY_PATH="$RUNNER_TEMP/slab-capture-recovery.json"
-          xvfb-run --auto-servernum --server-args="-screen 0 800x450x24" \
-            godot --rendering-method forward_plus --rendering-driver vulkan --audio-driver Dummy \
-            --path client --resolution 800x450 res://tools/frame_capture.tscn \
+          xvfb-run --auto-servernum --server-args="-screen 0 640x360x24" \
+            godot --rendering-method gl_compatibility --rendering-driver opengl3 --audio-driver Dummy \
+            --path client --resolution 640x360 res://tools/frame_capture.tscn -- --steep-slab \
             2>&1 | tee "$shots/capture.log"
-          grep -E '^Vulkan .*llvmpipe' "$shots/capture.log"
+          grep -E '^OpenGL .*llvmpipe' "$shots/capture.log"
           grep -E '^SLAB CAPTURE: lip=.* crossed=true .*floor=true$' "$shots/capture.log"
           grep -F 'CAPTURE PASS: 24 actual-controller frames' "$shots/capture.log"
           if grep -Eq 'SHADER ERROR|SCRIPT ERROR' "$shots/capture.log"; then
