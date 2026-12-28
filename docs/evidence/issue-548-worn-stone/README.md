@@ -117,6 +117,38 @@ least three that worked. The nine that the fix solved were slab edges, and
 still lists 7 of 242 walks as stalled, because it also counts a body that passes beside its
 target.
 
+## Steep uphill crossing
+
+The source capture runs the shipped Wanderer rig and controller on the generated
+slab layout. The 45-degree walk starts outside the steep lip at
+`(89.28792, -92.3275)` and ends on the supported raised side. The fixed camera
+shows the player and the edge at successive 60 Hz simulation ticks. The capture
+isolates terrain motion by removing roaming creatures and villagers.
+
+[Controller trace](steep-crossing.csv) records the position and floor contact at
+every tick. The capture uses Godot 4.8 with Metal Forward+ on macOS, with the
+raised-stone preview enabled. Reproduce it through the ordinary windowed
+`frame_capture.tscn` entrypoint with `WAR_SCENARIO=slab_crossing` and the user
+argument `-- --steep-slab`.
+
+The moving reference shows continuous traversal over supporting ground.
+[Kingmakers official announcement trailer, 1:06–1:10](https://www.youtube.com/watch?v=OvezgDni8z4&t=66s).
+Only the general locomotion cue informed the comparison. The sequence uses
+World at Ruin's own terrain, character, controller and animation. Foot planting
+and weight transfer over the edge still need refinement.
+
+| Tick | Frame |
+| --- | --- |
+| 0 | ![Starting below the lip](steep-000.jpg) |
+| 15 | ![Approaching the lip](steep-015.jpg) |
+| 18 | ![At the edge](steep-018.jpg) |
+| 21 | ![Stepping onto the raised side](steep-021.jpg) |
+| 30 | ![Continuing across the stone](steep-030.jpg) |
+| 69 | ![Settled on the slab](steep-069.jpg) |
+
+The [hosted recording](https://github.com/devantler-tech/world-at-ruin/actions/runs/52253655975/job/161590908348)
+confirmed the crossing and the supported final pose.
+
 ## Reference and remaining gap
 
 Reference: official [Fatekeeper screenshot 02](https://fatekeeper.thqnordic.com/game-sites/fatekeeper/content/screenshots/screenshot-02.png),

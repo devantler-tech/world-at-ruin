@@ -1220,45 +1220,6 @@ jobs:
           mv templates/* "${HOME}/Library/Application Support/Godot/export_templates/${GODOT_VERSION}.stable/"
       - name: Headless import + class-name scan
         run: godot --headless --editor --quit --path client 2>&1 | tee import.log
-      - name: Capture the fixed steep crossing
-        timeout-minutes: 10
-        run: |
-          set -euo pipefail
-          shots="$RUNNER_TEMP/slab-crossing"
-          mkdir "$shots"
-          cp client/recipes/wanderer.json "$RUNNER_TEMP/slab-capture-save.json"
-          shopt -s nullglob
-          ground_flag=$(tools/preview-flags.sh --env | grep '^WAR_GROUND_PLATES=')
-          export WAR_SCENARIO=slab_crossing
-          export WAR_WALK_CYCLE=1 WAR_RUN_CYCLE=1 WAR_ZONE_URL="" WAR_UPDATE_CHECK=0
-          export WAR_SHOT_DIR="$shots" WAR_SAVE_PATH="$RUNNER_TEMP/slab-capture-save.json"
-          export WAR_VAULT_PATH="$RUNNER_TEMP/slab-capture-vault.json"
-          export WAR_BOOT_RECOVERY_PATH="$RUNNER_TEMP/slab-capture-recovery.json"
-          env "$ground_flag" godot --rendering-method forward_plus --rendering-driver metal --audio-driver Dummy \
-            --path client --resolution 800x450 res://tools/frame_capture.tscn -- --steep-slab \
-            2>&1 | tee "$shots/capture.log"
-          grep -E 'Metal.*Apple' "$shots/capture.log"
-          grep -E '^SLAB CAPTURE: lip=.* crossed=true .*floor=true$' "$shots/capture.log"
-          grep -F 'CAPTURE PASS: 24 actual-controller frames' "$shots/capture.log"
-          if grep -Eq 'SHADER ERROR|SCRIPT ERROR' "$shots/capture.log"; then
-            exit 1
-          fi
-          frames=("$shots"/crossing-*.jpg)
-          test "${#frames[@]}" -eq 24
-          test "$(wc -l < "$shots/crossing.csv")" -eq 73
-          sed 's/^/SLAB_TRACE /' "$shots/crossing.csv"
-          for tick in 000 009 015 018 021 024 030 039 069; do
-            echo "SLAB_FRAME_BEGIN $tick"
-            base64 < "$shots/crossing-$tick.jpg" | fold -w 512 | sed 's/^/SLAB_FRAME /'
-            echo
-            echo "SLAB_FRAME_END $tick"
-          done
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: steep-slab-crossing-${{ github.sha }}
-          path: ${{ runner.temp }}/slab-crossing
-          if-no-files-found: error
-
       - name: Export .app (release, ad-hoc signed)
         id: export-client
         run: |
