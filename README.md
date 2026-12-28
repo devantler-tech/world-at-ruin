@@ -131,3 +131,7 @@ combat design — lives in [AGENTS.md](AGENTS.md).
 
 To propose a change, start with [CONTRIBUTING.md](CONTRIBUTING.md): it covers the licence and CLA,
 safe local setup, focused checks, and the path from an issue to a reviewed pull request.
+
+World at Ruin is made by [Devantler Tech](https://devantler.tech/), a small software business in Denmark.
+We also build [web apps](https://devantler.tech/web-apps/) and
+[integrations](https://devantler.tech/integrations/) for others at a fixed price.
