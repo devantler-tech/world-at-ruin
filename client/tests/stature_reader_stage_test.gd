@@ -116,10 +116,9 @@ func _check_historical_inputs() -> void:
 		var pinned: String = document["sha256"][path]
 		_check(actual == pinned or actual == godot_4_8.get(path, pinned),
 			"historical source/asset input stays exact: %s" % path)
-	# Allow the exact body correction while the reviewed base still tests the old recipe.
 	var elder_hash := FileAccess.get_sha256(ELDER_RECIPE)
-	_check(elder_hash == document["sha256"][HISTORICAL_ELDER] or elder_hash == CORRECTED_ELDER_SHA256,
-		"shipped elder recipe differs only by the approved body swap")
+	_check(elder_hash == CORRECTED_ELDER_SHA256,
+		"shipped elder recipe retains the corrected body")
 
 
 func _historical_preset_path(name: String) -> String:
