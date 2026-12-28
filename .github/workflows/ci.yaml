@@ -1352,6 +1352,47 @@ jobs:
         run: godot --headless --editor --quit --path client
       - name: Compare the shader with the script over the whole world
         run: go run tools/slab-layout-proof/main.go
+      - name: Capture the fixed steep crossing
+        timeout-minutes: 7
+        run: |
+          set -euo pipefail
+          shots="$RUNNER_TEMP/slab-crossing"
+          mkdir "$shots"
+          cp client/recipes/wanderer.json "$RUNNER_TEMP/slab-capture-save.json"
+          shopt -s nullglob
+          drivers=(/usr/share/vulkan/icd.d/lvp_icd*.json)
+          test "${#drivers[@]}" -eq 1
+          export VK_DRIVER_FILES="${drivers[0]}" VK_ICD_FILENAMES="${drivers[0]}"
+          export WAR_GROUND_PLATES=1 WAR_SLAB_CAPTURE_STEEP=1 WAR_SCENARIO=slab_crossing
+          export WAR_WALK_CYCLE=1 WAR_RUN_CYCLE=1 WAR_ZONE_URL="" WAR_UPDATE_CHECK=0
+          export WAR_SHOT_DIR="$shots" WAR_SAVE_PATH="$RUNNER_TEMP/slab-capture-save.json"
+          export WAR_VAULT_PATH="$RUNNER_TEMP/slab-capture-vault.json"
+          export WAR_BOOT_RECOVERY_PATH="$RUNNER_TEMP/slab-capture-recovery.json"
+          xvfb-run --auto-servernum --server-args="-screen 0 800x450x24" \
+            godot --rendering-method forward_plus --rendering-driver vulkan --audio-driver Dummy \
+            --path client --resolution 800x450 res://tools/frame_capture.tscn \
+            2>&1 | tee "$shots/capture.log"
+          grep -E '^Vulkan .*llvmpipe' "$shots/capture.log"
+          grep -E '^SLAB CAPTURE: lip=.* crossed=true .*floor=true$' "$shots/capture.log"
+          grep -F 'CAPTURE PASS: 24 actual-controller frames' "$shots/capture.log"
+          if grep -Eq 'SHADER ERROR|SCRIPT ERROR' "$shots/capture.log"; then
+            exit 1
+          fi
+          frames=("$shots"/crossing-*.jpg)
+          test "${#frames[@]}" -eq 24
+          test "$(wc -l < "$shots/crossing.csv")" -eq 73
+          sed 's/^/SLAB_TRACE /' "$shots/crossing.csv"
+          for tick in 000 009 015 018 021 024 030 039 069; do
+            echo "SLAB_FRAME_BEGIN $tick"
+            base64 -w 512 "$shots/crossing-$tick.jpg" | sed 's/^/SLAB_FRAME /'
+            echo
+            echo "SLAB_FRAME_END $tick"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: steep-slab-crossing-${{ github.sha }}
+          path: ${{ runner.temp }}/slab-crossing
+          if-no-files-found: error
 
   license-guard:
     name: IP guard (licences, provenance, originality boundary)
