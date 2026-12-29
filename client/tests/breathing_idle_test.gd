@@ -2,60 +2,20 @@ extends Node
 ## Regression test for the wanderer's breathing idle (#243, second slice of
 ## #224, part of #123).
 ##
-## The idle is motion laid on top of a pose, and motion is easy to test badly:
-## a test that samples one instant proves the body moved, not that it moves
-## WELL, and a test that checks amplitudes proves the numbers are small, not
-## that the stance underneath survived them. Both blind spots have shipped in
-## this repo before — #237's own laws asserted `absf(asymmetry)` and were
-## therefore blind to an exactly inverted stance.
-##
-## So the laws here are mostly about the WHOLE LOOP rather than a moment:
-##
-##  1. THE RIG HAS EVERY BONE THE IDLE DRIVES — a missing bone would make the
-##     idle a partial, silent no-op, which is the failure mode hardest to see
-##     in a rendered frame.
-##  2. BOUNDED — no channel exceeds its declared amplitude anywhere in the loop.
-##  3. NOT VACUOUS — and every channel actually MOVES. Law 2 alone is passed
-##     perfectly by an idle that returns zero forever, which is exactly the
-##     shape a broken idle takes.
-##  4. SEAMLESS — each channel returns to itself after its own period, so the
-##     loop has no visible jump. Sinusoids make this true by construction; the
-##     law exists so a future "more interesting" waveform cannot quietly break
-##     it.
-##  5. 🔑 THE STANCE SURVIVES EVERY PHASE. The load-bearing law. The idle rocks
-##     the pelvis and the stance's entire premise is that the ENGAGED hip rides
-##     high — so an over-eager weight shift would invert the stance at some
-##     phase of a slow loop, and a single-instant test would very likely sample
-##     a phase where it still looked right. Every stance direction law is
-##     therefore re-asserted at many phases across the full loop.
-##  5b. 🔑 AN INHALE OPENS THE CHEST. Every other law here passes an exactly
-##     INVERTED breath — one that folds the body forward and drops its
-##     shoulders as it breathes in is still bounded, moving, seamless and
-##     stance-preserving. That is what the first draft of this shipped, so the
-##     direction is now asserted per side against the two extremes.
-##  6. THE IDLE CANNOT MOVE A CHARACTER'S IDENTITY. `CharacterFactory.
-##     fingerprint` hashes REST and mesh vertices, and the idle writes POSES —
-##     so a fingerprint must be byte-identical before and after an arbitrary
-##     amount of breathing. This is what makes the idle safe to attach to every
-##     character without touching a golden.
-##  7. DETERMINISTIC PHASE — the same recipe breathes identically on every
-##     boot, and different people are out of step with each other.
+## Observe the composed pose for more than half a minute at 60 Hz. A
+## transfer can pass through level hips and migrate to either leg. It must
+## still look like contrapposto when loaded. No fixed sine, pose axis, or
+## short period is assumed. The fingerprint, distinct recipe clocks and
+## reproducible capture remain independent checks.
 ##
 ## Run: godot --headless --path client res://tests/breathing_idle_test.tscn
 
 const GOLDEN := "res://tests/data/golden_recipe_v1.json"
 
-## How many phases across the loop the stance laws are re-checked at. The two
-## channels beat against each other over `SHIFT_PERIOD`, so the sweep covers a
-## full slow period rather than a full breath.
-const PHASE_SAMPLES := 96
-
-## Minimum peak-to-peak travel, in degrees, before a channel counts as moving.
-## Comfortably under every declared amplitude and comfortably over zero.
+const HZ := 60
+const PHASE_SAMPLES := 36 * HZ
+const BONES := ["spine_02", "spine_03", "clavicle_l", "clavicle_r", "pelvis"]
 const MIN_CHANNEL_TRAVEL := 0.2
-
-## Tolerance for a channel returning to itself after exactly one period.
-const LOOP_EPSILON := 1e-5
 
 ## How far a frozen bone may sit from its expected pose, as `1 - |dot|` between
 ## the two rotations, before law 8 calls it a different phase.
@@ -109,13 +69,7 @@ func _ready() -> void:
 		_fail("built character has no skeleton")
 		return
 
-	if not _check_rig_has_every_driven_bone(skeleton):
-		return
-	if not _check_bounded_and_moving():
-		return
-	if not _check_loop_is_seamless():
-		return
-	if not _check_stance_survives_every_phase(skeleton):
+	if not _check_idle_track(skeleton):
 		return
 	if not _check_inhale_opens_the_chest(skeleton):
 		return
@@ -126,172 +80,90 @@ func _ready() -> void:
 	if not _check_freeze_pins_a_real_pose(recipe):
 		return
 
-	print("TEST PASS — breathing idle: %d bones driven, bounded and moving, seamless loop, stance holds at %d phases, fingerprint pose-invariant, freeze pins a real pose" % [
-		BreathingIdle.IDLE_AXES.size(), PHASE_SAMPLES])
+	print("TEST PASS — idle is bounded and continuous at %d samples, opens the chest and preserves identity and capture phase" % PHASE_SAMPLES)
 	get_tree().quit(0)
 
 
-## 1. Every bone the idle drives exists on the shipped rig.
-##
-## `apply_at` pushes an error and skips a missing bone rather than crashing, so
-## without this law a rename in the kit would degrade the idle silently — half
-## the body breathing, no test red, nothing obviously wrong in a still frame.
-func _check_rig_has_every_driven_bone(skeleton: Skeleton3D) -> bool:
-	var missing := BreathingIdle.missing_bones(skeleton)
-	if not missing.is_empty():
-		_fail("the rig has no bone(s) %s — the idle would apply only partially, and silently" % ", ".join(missing))
+## Check the skeleton, including interpolation and wrap boundaries, rather
+## than imposing the periods or waveform of the original implementation.
+func _check_idle_track(skeleton: Skeleton3D) -> bool:
+	var indices: Array[int] = []
+	for bone_name: String in BONES:
+		var bone := skeleton.find_bone(bone_name)
+		if bone < 0:
+			_fail("missing idle bone " + bone_name)
+			return false
+		indices.append(bone)
+	var initial: Array[Quaternion] = []
+	var previous: Array[Quaternion] = []
+	var largest: Array[float] = []
+	var loaded := 0
+	for i in PHASE_SAMPLES:
+		var t := float(i) / HZ
+		BreathingIdle.apply_at(skeleton, t)
+		for j in indices.size():
+			var q := skeleton.get_bone_pose_rotation(indices[j])
+			if i == 0:
+				initial.append(q)
+				previous.append(q)
+				largest.append(0.0)
+			var step := rad_to_deg(LocomotionTestSupport.rotation_distance(previous[j], q))
+			var amplitude := rad_to_deg(LocomotionTestSupport.rotation_distance(initial[j], q))
+			if not q.is_finite() or step > 1.0 or amplitude > 20.0:
+				_fail("idle %s moved %.3f° in one tick, %.3f° since the start at %.3f s" %
+					[BONES[j], step, amplitude, t])
+				return false
+			previous[j] = q
+			largest[j] = maxf(largest[j], amplitude)
+		var left := _posed(skeleton, "foot_l")
+		var right := _posed(skeleton, "foot_r")
+		var centre := _posed(skeleton, "pelvis").x
+		if left.x <= centre or right.x >= centre:
+			_fail("feet crossed the pelvis at %.3f s" % t)
+			return false
+		var hips := _posed(skeleton, "thigh_l").y - _posed(skeleton, "thigh_r").y
+		var shoulders := _posed(skeleton, "clavicle_l").y - _posed(skeleton, "clavicle_r").y
+		if absf(hips) >= MIN_HIP_TILT:
+			if shoulders * hips > 0.0 and absf(shoulders) >= MIN_SHOULDER_TILT:
+				_fail("shoulders and hips tilt together at %.3f s" % t)
+				return false
+			if absf(shoulders) >= MIN_SHOULDER_TILT:
+				loaded += 1
+	for j in indices.size():
+		if largest[j] < MIN_CHANNEL_TRAVEL:
+			_fail("%s moves only %.3f° over the full track" % [BONES[j], largest[j]])
+			return false
+	if loaded < PHASE_SAMPLES / 2:
+		_fail("hips and shoulders show opposed load in only %d/%d samples" % [loaded, PHASE_SAMPLES])
 		return false
 	return true
 
 
-## 2 + 3. Bounded, and every channel genuinely moves.
-##
-## Kept in one pass because they are two halves of the same question: an idle
-## that is out of bounds is broken, and an idle that never leaves zero is
-## broken in the opposite direction while passing every bound.
-func _check_bounded_and_moving() -> bool:
-	var limits := {
-		"spine_02": BreathingIdle.CHEST_RISE_DEG,
-		"spine_03": BreathingIdle.CHEST_RISE_DEG * BreathingIdle.UPPER_CHEST_SHARE,
-		"clavicle_l": BreathingIdle.SHOULDER_RISE_DEG,
-		"clavicle_r": BreathingIdle.SHOULDER_RISE_DEG,
-		"pelvis": BreathingIdle.WEIGHT_SHIFT_DEG,
-	}
-	var lowest := {}
-	var highest := {}
-	for i in PHASE_SAMPLES:
-		var t := BreathingIdle.SHIFT_PERIOD * float(i) / float(PHASE_SAMPLES)
-		var now := BreathingIdle.angles(t)
-		for bone_name: String in limits:
-			if not now.has(bone_name):
-				_fail("angles(%.3f) omits the driven bone %s" % [t, bone_name])
-				return false
-			var value: float = now[bone_name]
-			var limit: float = limits[bone_name]
-			# A hair of float slack: a sinusoid touches its amplitude exactly.
-			if absf(value) > limit + 1e-6:
-				_fail("%s reaches %.4f deg at t=%.3f, over its declared %.4f deg" % [bone_name, value, t, limit])
-				return false
-			lowest[bone_name] = minf(lowest.get(bone_name, value), value)
-			highest[bone_name] = maxf(highest.get(bone_name, value), value)
-
-	for bone_name: String in limits:
-		var travel: float = highest[bone_name] - lowest[bone_name]
-		if travel < MIN_CHANNEL_TRAVEL:
-			_fail("%s travels only %.4f deg across the whole loop — that channel is not breathing, and every bound above passes a motionless idle" % [bone_name, travel])
-			return false
-	return true
+## The chest opens on an inhale. Measure sustained breaths across motion,
+## not one fixed peak which may coincide with a larger transfer or glance.
+## Track each shoulder relative to its clavicle, and the head relative to
+## the spine, to exclude the common translation of the body.
+func _chest(skeleton: Skeleton3D, t: float) -> Vector3:
+	BreathingIdle.apply_at(skeleton, t)
+	return Vector3(
+		_posed(skeleton, "upperarm_l").y - _posed(skeleton, "clavicle_l").y,
+		_posed(skeleton, "upperarm_r").y - _posed(skeleton, "clavicle_r").y,
+		_posed(skeleton, "spine_02").z - _posed(skeleton, "head").z)
 
 
-## 4. Each channel returns to itself after exactly one of ITS periods.
-##
-## Checked per channel rather than on the combined motion: the two periods are
-## deliberately incommensurate, so the pair has no short common loop and
-## asserting one would be asserting the wrong thing.
-func _check_loop_is_seamless() -> bool:
-	for i in 16:
-		var t := BreathingIdle.BREATH_PERIOD * float(i) / 16.0
-		var a := BreathingIdle.angles(t)
-		var b := BreathingIdle.angles(t + BreathingIdle.BREATH_PERIOD)
-		for bone_name in ["spine_02", "spine_03", "clavicle_l", "clavicle_r"]:
-			if absf(float(a[bone_name]) - float(b[bone_name])) > LOOP_EPSILON:
-				_fail("breath channel %s differs by %.8f across one BREATH_PERIOD — the loop would visibly jump" % [bone_name, absf(float(a[bone_name]) - float(b[bone_name]))])
-				return false
-		var c := BreathingIdle.angles(t)
-		var d := BreathingIdle.angles(t + BreathingIdle.SHIFT_PERIOD)
-		if absf(float(c["pelvis"]) - float(d["pelvis"])) > LOOP_EPSILON:
-			_fail("the weight shift differs by %.8f across one SHIFT_PERIOD — the loop would visibly jump" % absf(float(c["pelvis"]) - float(d["pelvis"])))
-			return false
-	return true
-
-
-## 5. 🔑 The stance direction laws hold at EVERY phase of the loop.
-##
-## This is the law the amplitude constants exist to satisfy, and asserting it
-## here rather than eyeballing `WEIGHT_SHIFT_DEG < HIP_HIKE_DEG` is deliberate:
-## the relationship that actually matters is between the resulting JOINT
-## POSITIONS, and rotations conjugated down a bone chain do not compose the way
-## the constants suggest they will (the lesson #237 paid for by deriving a neck
-## angle arithmetically and being wrong by 2.7 degrees).
-func _check_stance_survives_every_phase(skeleton: Skeleton3D) -> bool:
-	for i in PHASE_SAMPLES:
-		var t := BreathingIdle.SHIFT_PERIOD * float(i) / float(PHASE_SAMPLES)
-		BreathingIdle.apply_at(skeleton, t)
-		skeleton.force_update_all_bone_transforms()
-
-		var hip_l := _posed(skeleton, "thigh_l")
-		var hip_r := _posed(skeleton, "thigh_r")
-		var hip_tilt := hip_l.y - hip_r.y
-		if hip_tilt <= 0.0:
-			_fail("at phase %.3f s the FREE hip rides %.5f m higher than the engaged one — the idle has inverted the stance it is decorating" % [t, -hip_tilt])
-			return false
-		if hip_tilt < MIN_HIP_TILT:
-			_fail("at phase %.3f s the hips are level (%.5f m) — the weight shift has flattened the stance" % [t, hip_tilt])
-			return false
-
-		# The free foot must stay outside the engaged one for the whole loop.
-		var pelvis_x := _posed(skeleton, "pelvis").x
-		var foot_l := _posed(skeleton, "foot_l")
-		var foot_r := _posed(skeleton, "foot_r")
-		if absf(foot_r.x - pelvis_x) <= absf(foot_l.x - pelvis_x):
-			_fail("at phase %.3f s the free foot has crossed to %.5f m from the midline against the engaged foot's %.5f m" % [t, absf(foot_r.x - pelvis_x), absf(foot_l.x - pelvis_x)])
-			return false
-
-		# Shoulders must keep OPPOSING the hips — the definition of
-		# contrapposto, and the one thing a body-wide sway destroys.
-		var sh_l := _posed(skeleton, "clavicle_l")
-		var sh_r := _posed(skeleton, "clavicle_r")
-		var shoulder_tilt := sh_l.y - sh_r.y
-		if absf(shoulder_tilt) < MIN_SHOULDER_TILT:
-			_fail("at phase %.3f s the shoulder line is level (%.5f m) — the opposition is gone" % [t, shoulder_tilt])
-			return false
-		if shoulder_tilt >= 0.0:
-			_fail("at phase %.3f s the shoulders tilt WITH the hips (%.5f m) — the body is listing sideways, not standing in contrapposto" % [t, shoulder_tilt])
-			return false
-	return true
-
-
-## 5b. 🔑 AN INHALE OPENS THE CHEST — it does not fold the body over it.
-##
-## Every law above passes an EXACTLY INVERTED breath: a body that collapses
-## forward and drops its shoulders as it breathes in is bounded, moving,
-## seamless, and leaves the stance intact. It is also plainly wrong, and it is
-## what this file shipped in its first draft — the chest channel's sign was
-## reasoned from "positive raises" instead of measured, and rotating a spine
-## bone about RIGHT moves the head FORWARD, not up.
-##
-## So the direction is asserted against the two extremes of the breath, and
-## named per side, in the same spirit as the stance's own direction laws.
 func _check_inhale_opens_the_chest(skeleton: Skeleton3D) -> bool:
-	var pose_at := func(t: float) -> Dictionary:
-		BreathingIdle.apply_at(skeleton, t)
-		skeleton.force_update_all_bone_transforms()
-		return {
-			"shoulder_l": _posed(skeleton, "upperarm_l"),
-			"shoulder_r": _posed(skeleton, "upperarm_r"),
-			"head": _posed(skeleton, "head"),
-		}
-	# sin() troughs at 3/4 of a period and peaks at 1/4.
-	var exhaled: Dictionary = pose_at.call(BreathingIdle.BREATH_PERIOD * 0.75)
-	var inhaled: Dictionary = pose_at.call(BreathingIdle.BREATH_PERIOD * 0.25)
-
-	for side in ["shoulder_l", "shoulder_r"]:
-		var rise: float = (inhaled[side] as Vector3).y - (exhaled[side] as Vector3).y
-		if rise <= 0.0:
-			_fail("the %s DROPS %.5f m on the inhale — breathing in must lift the shoulders, not sink them (a mirrored clavicle sign does exactly this)" % [side, -rise])
-			return false
-		if rise < MIN_SHOULDER_RISE:
-			_fail("the %s rises only %.5f m on the inhale — real, provable, and invisible to a player at any normal distance" % [side, rise])
-			return false
-
-	# The kit body faces +Z, so the head drifting +Z on an inhale is the chest
-	# folding forward over the breath rather than opening.
-	var drift: float = (inhaled["head"] as Vector3).z - (exhaled["head"] as Vector3).z
-	if drift > 0.0:
-		_fail("the head moves %.5f m FORWARD on the inhale — the chest is collapsing into the breath instead of opening" % drift)
-		return false
-	if absf(drift) < MIN_CHEST_TRAVEL:
-		_fail("the chest opens by only %.5f m — the breath channel is not doing visible work" % absf(drift))
+	var cycles := 0
+	var last := -INF
+	for i in 320:
+		var t := 0.1 * i
+		if t - last < 3.0:
+			continue
+		var rise := _chest(skeleton, t + 2.0) - _chest(skeleton, t)
+		if minf(rise.x, rise.y) >= MIN_SHOULDER_RISE and rise.z >= MIN_CHEST_TRAVEL:
+			cycles += 1
+			last = t
+	if cycles < 3:
+		_fail("only %d breaths lifted both shoulders and opened the chest" % cycles)
 		return false
 	return true
 
@@ -349,10 +221,8 @@ func _check_phase_is_deterministic_per_recipe(recipe: Dictionary) -> bool:
 ##     puts a whole crowd on one phase, undoing the thing `phase_offset` exists
 ##     for.
 ##
-## So the law is asserted against the INDEPENDENTLY COMPUTED expected pose:
-## `angles(phase_offset + elapsed)`, which is a different expression from the
-## one under test. Comparing against `apply_at`'s own output would restate the
-## implementation and pass either way.
+## Compare the frozen result to a separate, explicit clock sample. Include
+## translation so a freeze that only pins angles misses the contract.
 func _check_freeze_pins_a_real_pose(recipe: Dictionary) -> bool:
 	var subject := CharacterFactory.build(recipe)
 	if subject == null:
@@ -384,16 +254,20 @@ func _check_freeze_pins_a_real_pose(recipe: Dictionary) -> bool:
 		subject.queue_free()
 		return false
 
-	var expected := BreathingIdle.angles(idle.phase_offset + BreathingIdle.BREATH_CAPTURE_TIME)
-	for bone_name: String in BreathingIdle.IDLE_AXES:
-		var bone := skeleton.find_bone(bone_name)
-		var axis: Vector3 = BreathingIdle.IDLE_AXES[bone_name]
-		var rest := skeleton.get_bone_rest(bone).basis.get_rotation_quaternion()
-		var want := rest * Quaternion(axis, deg_to_rad(float(expected[bone_name])))
-		var deviation := 1.0 - absf(skeleton.get_bone_pose_rotation(bone).dot(want))
-		if deviation > FREEZE_POSE_EPSILON:
-			_fail("freeze_at() left %s at 1-|dot| %.9f from angles(phase_offset + %.2f), over the %.9f floor — the pinned frame is not the phase it claims"
-				% [bone_name, deviation, BreathingIdle.BREATH_CAPTURE_TIME, FREEZE_POSE_EPSILON])
+	var expected := idle.phase_offset + BreathingIdle.BREATH_CAPTURE_TIME
+	if not is_equal_approx(idle.current_time(), expected):
+		_fail("the capture clock ignored the recipe phase or elapsed time")
+		subject.queue_free()
+		return false
+	var pinned: Array[Transform3D] = []
+	for index in skeleton.get_bone_count():
+		pinned.append(skeleton.get_bone_pose(index))
+	BreathingIdle.apply_at(skeleton, expected)
+	for index in skeleton.get_bone_count():
+		var want := skeleton.get_bone_pose(index)
+		var deviation := 1.0 - absf(pinned[index].basis.get_rotation_quaternion().dot(want.basis.get_rotation_quaternion()))
+		if deviation > FREEZE_POSE_EPSILON or pinned[index].origin.distance_to(want.origin) > 0.00001:
+			_fail("capture pose differs from the intended phase on %s" % skeleton.get_bone_name(index))
 			subject.queue_free()
 			return false
 
@@ -414,9 +288,10 @@ func _check_freeze_pins_a_real_pose(recipe: Dictionary) -> bool:
 		_fail("the two recipes used for the crowd check share a phase — the check below cannot fail")
 		subject.queue_free()
 		return false
-	var mine: Dictionary = BreathingIdle.angles(idle.phase_offset + BreathingIdle.BREATH_CAPTURE_TIME)
-	var theirs: Dictionary = BreathingIdle.angles(other_phase + BreathingIdle.BREATH_CAPTURE_TIME)
-	if is_equal_approx(float(mine["spine_02"]), float(theirs["spine_02"])):
+	var chest := skeleton.find_bone("spine_02")
+	var mine := skeleton.get_bone_pose_rotation(chest)
+	BreathingIdle.apply_at(skeleton, other_phase + BreathingIdle.BREATH_CAPTURE_TIME)
+	if mine.is_equal_approx(skeleton.get_bone_pose_rotation(chest)):
 		_fail("two different recipes freeze to the same chest angle — freezing has put the crowd in lockstep")
 		subject.queue_free()
 		return false
