@@ -11,7 +11,7 @@ const HINT_DWELL_SECONDS := 6.0
 const HINT_FADE_SECONDS := 0.8
 
 ## The affordance's box, as offsets from the bottom-right of the window. It sits
-## a row BELOW the hint bar's 46px so a pinned bar and it never overlap.
+## below the controls even when a narrow window needs another line.
 const AFFORDANCE_SIDE_MARGIN := 18.0
 const AFFORDANCE_BASELINE := 26.0
 const AFFORDANCE_HEIGHT := 20.0
@@ -57,7 +57,6 @@ func _ready() -> void:
 	_build_hints()
 	_build_toast()
 	add_child(land_title)
-	_build_prompt()
 	_build_devlog()
 
 
@@ -145,14 +144,25 @@ func _build_title() -> void:
 	add_child(build)
 
 func _build_hints() -> void:
+	# Let the prompt move up with the hints when a narrow window wraps them.
+	var rows := VBoxContainer.new()
+	rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rows.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	rows.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	rows.offset_left = AFFORDANCE_SIDE_MARGIN
+	rows.offset_right = -AFFORDANCE_SIDE_MARGIN
+	rows.offset_top = -AFFORDANCE_BASELINE - 3.0
+	rows.offset_bottom = rows.offset_top
+	add_child(rows)
+	_build_prompt(rows)
+
 	_hints = Label.new()
 	_hints.text = InputDevice.hint_line(active_device())
 	_hints.add_theme_font_size_override("font_size", UiTheme.FONT_BODY)
 	_hints.add_theme_color_override("font_color", UiTheme.BONE_DIM)
-	_hints.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_hints.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_hints.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hints.position.y -= 46
-	add_child(_hints)
+	rows.add_child(_hints)
 
 	_build_hint_affordance()
 	reveal_hints()
@@ -255,16 +265,15 @@ func _build_toast() -> void:
 ## The interaction prompt: what pressing E would do right now, shown just above
 ## the control hints while something is in reach. The InteractionController
 ## drives it via show_prompt/hide_prompt.
-func _build_prompt() -> void:
+func _build_prompt(rows: VBoxContainer) -> void:
 	_prompt = Label.new()
 	_prompt.text = ""
 	_prompt.visible = false
 	_prompt.add_theme_font_size_override("font_size", UiTheme.FONT_PROMPT)
 	_prompt.add_theme_color_override("font_color", UiTheme.EMBER)
-	_prompt.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_prompt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_prompt.position.y -= 64
-	add_child(_prompt)
+	rows.add_child(_prompt)
 
 func show_prompt(text: String) -> void:
 	_prompt.text = text
