@@ -1128,9 +1128,9 @@ func _open_creator(first_run: bool) -> void:
 		_hud.toast("The body remembers its new shape." if not first_run
 			else "You wake in the dark. Embers, and a mouth of light ahead."))
 	_hud.set_creating(true)
-	_creator.closed.connect(func() -> void:
-		_creator = null
-		_hud.set_creating(false))
+	_creator.closed.connect(func() -> void: _creator = null)
+	# Temporary menu bindings are removed during tree_exiting, after closed.
+	_creator.tree_exited.connect(_hud.set_creating.bind(false))
 	_creator.open(_player, initial, first_run)
 
 func _build_environment() -> void:

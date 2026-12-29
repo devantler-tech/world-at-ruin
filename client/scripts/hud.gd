@@ -209,6 +209,7 @@ func set_creating(creating: bool) -> void:
 	if creating:
 		_devlog_panel.hide()
 	else:
+		_hints.text = InputDevice.hint_line(active_device())
 		reveal_hints()
 
 
