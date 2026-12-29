@@ -276,6 +276,7 @@ func set_character(recipe: Dictionary) -> void:
 		# collision capsule in _build_body to.
 		_walk_locomotion.body_ground_tolerance = body_ground_tolerance_for(Vector3.ZERO)
 		add_child(_walk_locomotion)
+	_walk_locomotion.fit_steps = step_height > 0.0
 	_walk_locomotion.bind(body)
 
 ## The current body's skinned mesh — the character creator drives blend-shape
@@ -506,6 +507,8 @@ func _predicted_physics(delta: float) -> void:
 ## Climb ledges up to `height` metres in stride; 0 turns stepping off.
 func enable_step(height: float) -> void:
 	step_height = maxf(height, 0.0)
+	if _walk_locomotion != null:
+		_walk_locomotion.fit_steps = step_height > 0.0
 
 
 ## Try this tick's travel a second way — lifted by [member step_height], moved

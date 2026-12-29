@@ -248,6 +248,7 @@ var _run_reach := 0.0
 ## ground to stand on. Supplied by the controller; unset, the feet plant on the
 ## body's own flat ground plane (see "Feet on the ground under them").
 var ground_height: Callable
+var fit_steps := false
 
 ## See [constant BODY_ON_GROUND_M]. The player sets it from its capsule's radius
 ## and steepest walkable slope, the most a resting capsule rides above the
@@ -719,7 +720,13 @@ func _without_steps(channel: int, sample: float) -> float:
 	var change := sample - _ground_previous[channel]
 	var surprise := change - _ground_change[channel]
 	if absf(surprise) > limit:
-		_ground_residual[channel] -= surprise
+		if fit_steps:
+			# The lip may end a slope. Extrapolating the last steep change
+			# every tick can move the pelvis metres while standing still.
+			_ground_residual[channel] -= change
+			_ground_change[channel] = 0.0
+		else:
+			_ground_residual[channel] -= surprise
 	else:
 		_ground_change[channel] = change
 	_ground_previous[channel] = sample
