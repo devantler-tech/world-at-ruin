@@ -27,23 +27,6 @@ JSON_V8R_PRE_COMMANDS:
     continue_if_failed: false
 YAML_PRETTIER_DISABLE_ERRORS: false
 
-# Exercise the installed lychee and production policy before checking real links.
-# The pinned Go flavour already includes Go; the harness uses only its standard library.
-# Missing tools, a broken test or a policy regression must fail the required lint job.
-PRE_COMMANDS:
-  - command: go test -v -count=1 tools/lychee-retry/main.go tools/lychee-retry/main_test.go
-    cwd: workspace
-    run_before_linters: true
-    continue_if_failed: false
-  - command: go build -o /tmp/world-at-ruin-lychee tools/lychee-retry/main.go
-    cwd: workspace
-    run_before_linters: true
-    continue_if_failed: false
-  - command: LYCHEE_VALIDATOR=/tmp/world-at-ruin-lychee go test -v -count=1 -timeout=3m tools/lychee-retry/lychee_test.go
-    cwd: workspace
-    run_before_linters: true
-    continue_if_failed: false
-
 DISABLE_LINTERS:
   # This repo already runs zizmor as its own dedicated CI check, with GitHub API auth and
   # its own configuration. MegaLinter's bundled copy has no auth, so its online audits fail
@@ -140,31 +123,9 @@ EXCLUDED_DIRECTORIES:
 # are skipped for the same reason.
 SPELL_LYCHEE_FILTER_REGEX_EXCLUDE: (\.github/(workflows|chainguard)/.*)
 
-# lychee's default 20-second timeout is tight for third-party pages fetched from a CI runner.
-# The art-direction document cites commercial game sites whose marketing pages are heavy, and
-# a timeout on one of them fails `lint`, which feeds `CI - Required Checks` — so a slow third
-# party turns an unrelated pull request red.
-#
-# A timeout is not evidence that a URL is unreachable, so the answer is tolerance rather than
-# a .lycheeignore entry: an entry would permanently stop checking a link that is genuinely
-# checkable, and would hide it if that link later died.
-#
-# A host that exceeds the timeout on EVERY attempt needs a longer timeout, not more retries.
-# Measured against a local server stalling past the timeout on every request: at the default
-# retry count the check failed, adding an explicit --max-retries 3 failed identically, and
-# only a longer timeout passed. Temporary HTTP 429 responses are a separate case: the
-# bounded retry budget in lychee.toml gives that host time to recover between requests.
-#
-# A 404 fails after one request. Timeouts and transient connection failures share the
-# six-attempt budget in lychee.toml, with a 45-second timeout per attempt plus retry backoff.
-# Lychee checks URLs concurrently.
+# The link check itself comes from the shared tolerate-unavailable-sites action, which ci.yaml installs
+# before MegaLinter. A site that is down, slow or refuses only gives a warning. A dead link still fails.
 # Check the JSCPD funding link through the same collective's public profile.
 # Keep the remap pattern from being extracted as a link in its own right.
 SPELL_LYCHEE_ARGUMENTS: >-
-  --timeout 45
   --remap '^https[:]/[/]opencollective[.]com/jscpd$ https://opencollective.com/jscpd.json'
-# Six 45-second attempts and 31 seconds of backoff can exhaust the default
-# 300-second limit before lychee reports its result. Allow time for host pacing.
-SPELL_LYCHEE_TIMEOUT_SECONDS: 420
-SPELL_LYCHEE_CLI_EXECUTABLE:
-  - /tmp/world-at-ruin-lychee
