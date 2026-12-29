@@ -130,9 +130,9 @@ and metal knee plates stay different against a dark background. At full-body
 distance the ring motifs occupy too few pixels for reliable identification.
 Use the isolated pictures and the wardrobe's Inspect control. Arms hide parts
 of the rings in guard. Skinned hems still move more stiffly than free cloth.
-The original bindings can show fingertip flecks. The helm, goggles, bindings
-and their surface treatment remain with #1983. The fitting sheets support
-review of the opt-in outfits. The maintainer's art judgement remains open.
+The helm, goggles and bindings have [their own review](../issue-1983-worn-gear/README.md).
+The fitting sheets support review of the opt-in outfits. The maintainer's art
+judgement remains open.
 
 ## Originality
 
