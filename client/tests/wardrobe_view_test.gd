@@ -28,6 +28,8 @@ func _ready() -> void:
 		add_child(_screen)
 		_screen.add_child(_player)
 		_screen.add_child(_creator)
+		await _switched_off()
+		OS.set_environment("WAR_WARDROBE", "1")
 		_creator.open(_player, CharacterFactory.load_recipe("res://recipes/wanderer.json"), false)
 		await get_tree().process_frame
 		for size: Vector2i in SIZES:
@@ -46,6 +48,21 @@ func _ready() -> void:
 		return
 	print("TEST PASS — wardrobe keyboard at six sizes, pointer, controller, layers, Wake and cancel")
 	get_tree().quit(0)
+
+
+## Without the opt-in the creator starts on its first archetype, as before.
+func _switched_off() -> void:
+	for value in ["", "0", "true"]:
+		OS.set_environment("WAR_WARDROBE", value)
+		var plain := CharacterCreator.new()
+		_screen.add_child(plain)
+		plain.open(_player, CharacterFactory.load_recipe("res://recipes/wanderer.json"), true)
+		await get_tree().process_frame
+		_check(plain.find_child("Wardrobe", true, false) == null, "WAR_WARDROBE=%s showed the wardrobe" % value)
+		var focused := _screen.gui_get_focus_owner() as Button
+		_check(focused != null and plain.is_ancestor_of(focused), "the plain creator has no focus")
+		plain.queue_free()
+		await get_tree().process_frame
 
 
 func _keyboard(size: Vector2i) -> void:

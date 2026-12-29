@@ -1,6 +1,9 @@
 # A wardrobe beside the wanderer
 
-Part of #1985. Open **Wardrobe** on the first morning or when reshaping a character.
+Part of #1985. The wardrobe is an opt-in preview: launch with `WAR_WARDROBE=1`.
+Ordinary launches keep the creator as it was.
+
+Open **Wardrobe** on the first morning or when reshaping a character.
 Use Up and Down to move between body parts, Right to reach their pictures and Enter
 to try a piece. A second press removes it. Escape goes back to the body controls.
 The same buttons take mouse clicks and D-pad input with A to choose and B to go back.
@@ -69,7 +72,7 @@ or symbols were imported or traced. Remaining resemblance is the familiar
 convention of a list beside a rotatable figure.
 
 The group names, selection states and single action row fit at 800 × 450.
-The view is ready for opt-in comparison. The gap to a fully illustrated creator
+The view is ready for opt-in comparison, so it stays behind `WAR_WARDROBE=1`. The gap to a fully illustrated creator
 is most visible in the simple lettering and the oldest, smoother equipment
 icons. A later compatible reader is needed for the Session choices to persist.
 

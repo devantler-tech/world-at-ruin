@@ -218,13 +218,18 @@ func _build_panel() -> void:
 	blurb.add_theme_color_override("font_color", COL_DIM)
 	column.add_child(blurb)
 
-	var wardrobe := Button.new()
-	wardrobe.name = "Wardrobe"
-	wardrobe.text = "WARDROBE    ▸"
-	wardrobe.add_theme_font_size_override("font_size", UiTheme.FONT_PROMPT)
-	wardrobe.add_theme_color_override("font_color", COL_EMBER)
-	wardrobe.pressed.connect(_open_wardrobe)
-	column.add_child(wardrobe)
+	# The wardrobe stays an opt-in preview until its panels and lettering reach
+	# the art direction (docs/evidence/issue-1985-wardrobe/README.md).
+	var first_control: Button = null
+	var wardrobe_enabled := OS.get_environment("WAR_WARDROBE") == "1"
+	if wardrobe_enabled:
+		first_control = Button.new()
+		first_control.name = "Wardrobe"
+		first_control.text = "WARDROBE    ▸"
+		first_control.add_theme_font_size_override("font_size", UiTheme.FONT_PROMPT)
+		first_control.add_theme_color_override("font_color", COL_EMBER)
+		first_control.pressed.connect(_open_wardrobe)
+		column.add_child(first_control)
 
 	# The archetypes are the PRIMARY surface: named choices with a line saying
 	# what each one is, not a row of terse buttons above a parameter dump. The
@@ -293,9 +298,12 @@ func _build_panel() -> void:
 			caption.add_theme_color_override("font_color", COL_DIM)
 			text_column.add_child(caption)
 
+		if first_control == null:
+			first_control = choice
+
 	# Outfit and skin stay on the primary surface: they ARE named choices, which
 	# is what the art direction asks the creator to lead with.
-	var outfit := _add_section(content, "SAVED OUTFIT")
+	var outfit := _add_section(content, "SAVED OUTFIT" if wardrobe_enabled else "OUTFIT")
 	# Only regions something can actually be put in. #251 declared the whole
 	# specified wardrobe (#222) up front so the vocabulary is settled before the
 	# garments arrive, which means most regions have no baked piece yet — and a
@@ -342,7 +350,7 @@ func _build_panel() -> void:
 	# the container layout gives every slider and button automatic focus
 	# neighbours from there. (open() adds this node to the tree before calling
 	# _build_panel, so the control is focusable here.)
-	wardrobe.grab_focus()
+	first_control.grab_focus()
 
 
 func _open_wardrobe() -> void:
