@@ -1,4 +1,4 @@
-extends RefCounted
+extends MeshInstance3D
 ## Finishes for the four saved starter pieces. Bind the open edges and
 ## the joins where the kit splits its UVs. No baked vertex, weight or
 ## morph delta changes. The fitted and unworn forms share these maps.
@@ -45,6 +45,8 @@ static func cut(id: String, source: ArrayMesh, leather: StandardMaterial3D = nul
 		_dye(id, material, arrays)
 	if id == "shirt_ragged":
 		_fold_hem(copy, arrays)
+		copy.set_meta("shirt_pattern", source)
+		copy.set_meta("kit_vertex_count", source.surface_get_array_len(0))
 	copy.surface_set_material(0, material)
 	return copy
 
@@ -273,3 +275,13 @@ static func _fold(distance: float) -> float:
 	var lip := 1.0 - smoothstep(0.0, 0.018, absf(distance - 0.011))
 	var valley := 1.0 - smoothstep(0.0, 0.009, absf(distance))
 	return lip * 0.61 - valley
+
+
+## Keep the unextended fit for the historical recipe reader. Only the
+## worn mesh needs the 7 mm fold. Export the shared derivative so a
+## packed visitor has the very same shirt when it enters the world.
+@export_storage var folded: ArrayMesh
+
+
+func _ready() -> void:
+	GarmentLayers._swap(self, folded)

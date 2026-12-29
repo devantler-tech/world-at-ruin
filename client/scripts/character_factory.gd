@@ -499,6 +499,12 @@ static func _equip_piece(skeleton: Skeleton3D, body_mesh: MeshInstance3D, piece_
 	if piece_mesh == null:
 		return
 	piece_mesh.name = EQUIP_PREFIX + piece_name
+	if piece_name == "shirt_ragged":
+		var shirt := piece_mesh.mesh as ArrayMesh
+		piece_mesh.set_script(WardrobeGear.WORK_CLOTH)
+		piece_mesh.set("folded", shirt)
+		piece_mesh.mesh = shirt.get_meta("shirt_pattern")
+		piece_mesh.set_surface_override_material(0, shirt.surface_get_material(0))
 	if piece_name == "loincloth_ragged":
 		piece_mesh.set_meta(RaggedDrape.SOURCE_META, piece_mesh.mesh)
 		body_mesh.set_meta(RaggedDrape.SKIN_SOURCE_META, body_mesh.mesh)
@@ -774,6 +780,10 @@ static func fingerprint(instance: Node3D) -> String:
 	for mesh_name in names:
 		ctx.update(mesh_name.to_utf8_buffer())
 		var mixed := KitAssembly.mixed_vertices(meshes[mesh_name])
+		# Folded edges follow the kit. Hash only the original fit.
+		var drawn: Mesh = meshes[mesh_name].mesh
+		if drawn.has_meta("kit_vertex_count"):
+			mixed.resize(drawn.get_meta("kit_vertex_count"))
 		total_verts += mixed.size()
 		if not mixed.is_empty():
 			ctx.update(mixed.to_byte_array())
