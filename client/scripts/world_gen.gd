@@ -585,18 +585,11 @@ func _build_ground_plates() -> void:
 	# player climbs it with Player.enable_step, which main turns on with the
 	# overlay. Solid from both sides, as the terrain is, so a tunnelling slip
 	# cannot fall through a top from above.
-	# create_trimesh_shape() snaps vertices and retains a second triangle
-	# tree on the mesh. Expand the draw indices exactly once for physics.
-	var arrays := mesh.surface_get_arrays(0)
-	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-	var faces := PackedVector3Array()
-	faces.resize(indices.size())
-	for index in indices.size():
-		faces[index] = vertices[indices[index]]
+	# The generator already has the draw indices and vertices. Reuse its
+	# expanded corners here without reading every mesh channel back.
 	var shape := ConcavePolygonShape3D.new()
 	shape.backface_collision = true
-	shape.set_faces(faces)
+	shape.set_faces(result[&"faces"])
 	var body := StaticBody3D.new()
 	body.name = GROUND_PLATES_BODY
 	var collider := CollisionShape3D.new()
@@ -604,6 +597,16 @@ func _build_ground_plates() -> void:
 	body.add_child(collider)
 	add_child(body)
 	_build_ground_plate_rubble()
+	_set_ground_lighting(true)
+
+
+## Keep the preview's outdoor batches together. The cave keeps buried
+## torches off this layer while leaving lights near the opening alone.
+func _set_ground_lighting(raised: bool) -> void:
+	for path: String in ["Terrain", DISTANT_LAND_NODE, GROUND_PLATES_NODE, GROUND_PLATE_RUBBLE_NODE]:
+		var surface := get_node_or_null(path) as GeometryInstance3D
+		if surface != null:
+			surface.layers = CaveSystemGen.OUTDOOR_GROUND if raised else 1
 
 
 ## _build_terrain emits two unindexed triangles per quad in row order.
@@ -671,10 +674,13 @@ func set_ground_plates_enabled(on: bool, region_stone: Variant = null) -> void:
 	for cave in find_children("*", "CaveSystemGen", true, false):
 		(cave as CaveSystemGen).set_plates_enabled(on)
 	var overlay := get_node_or_null(GROUND_PLATES_NODE) as MeshInstance3D
+	if overlay == null and on:
+		_build_ground_plates()
+		_refresh_foliage()
+		return
+	# A simultaneous region change can remove the overlay on opt-out.
+	_set_ground_lighting(on)
 	if overlay == null:
-		if on:
-			_build_ground_plates()
-			_refresh_foliage()
 		return
 	overlay.visible = on
 	var rubble := get_node_or_null(GROUND_PLATE_RUBBLE_NODE) as MultiMeshInstance3D
