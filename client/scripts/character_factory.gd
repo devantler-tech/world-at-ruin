@@ -271,6 +271,7 @@ static func build(recipe: Dictionary, wardrobe := {}) -> Node3D:
 		mesh_instance.set_surface_override_material(0, _skin_material(String(recipe["skin"])))
 		instance.set_meta("skin", recipe["skin"])
 	GarmentLayers.apply(skeleton, mesh_instance)
+	mesh_instance.ready.connect(FaceFinish.select_distance.bind(mesh_instance))
 	if not wardrobe.is_empty():
 		WardrobeGear.fit(skeleton, mesh_instance)
 
@@ -311,15 +312,17 @@ static func _idle_phase_for(recipe: Dictionary) -> float:
 	return float(key.hash() % 1000) / 1000.0 * BreathingIdle.BREATH_PERIOD
 
 
-## One shared material per skin: N villagers with the same skin are one
-## texture and one material, not N.
+## Share one material per live skin. Let the last wearer release its
+## texture, including the other three portraits when leaving creation.
 static func _skin_material(skin_name: String) -> StandardMaterial3D:
 	if skin_name in _skin_materials:
-		return _skin_materials[skin_name]
+		var active := _skin_materials[skin_name].get_ref() as StandardMaterial3D
+		if active != null:
+			return active
 	var material := StandardMaterial3D.new()
 	material.albedo_texture = load(SKINS_DIR + String(skins_registry()["skins"][skin_name]["texture"]))
-	material.roughness = 0.75
-	_skin_materials[skin_name] = material
+	FaceFinish.apply(material, skin_name)
+	_skin_materials[skin_name] = weakref(material)
 	return material
 
 
@@ -496,6 +499,11 @@ static func _equip_piece(skeleton: Skeleton3D, body_mesh: MeshInstance3D, piece_
 	if piece_mesh == null:
 		return
 	piece_mesh.name = EQUIP_PREFIX + piece_name
+	if piece_name == "shirt_ragged":
+		var shirt := piece_mesh.mesh as ArrayMesh
+		piece_mesh.set_script(WardrobeGear.WORK_CLOTH)
+		piece_mesh.set("folded", shirt)
+		piece_mesh.mesh = shirt.get_meta("shirt_pattern")
 	if piece_name == "loincloth_ragged":
 		piece_mesh.set_meta(RaggedDrape.SOURCE_META, piece_mesh.mesh)
 		body_mesh.set_meta(RaggedDrape.SKIN_SOURCE_META, body_mesh.mesh)
@@ -771,6 +779,10 @@ static func fingerprint(instance: Node3D) -> String:
 	for mesh_name in names:
 		ctx.update(mesh_name.to_utf8_buffer())
 		var mixed := KitAssembly.mixed_vertices(meshes[mesh_name])
+		# Folded edges follow the kit. Hash only the original fit.
+		var drawn: Mesh = meshes[mesh_name].mesh
+		if drawn.has_meta("kit_vertex_count"):
+			mixed.resize(drawn.get_meta("kit_vertex_count"))
 		total_verts += mixed.size()
 		if not mixed.is_empty():
 			ctx.update(mixed.to_byte_array())
