@@ -93,7 +93,7 @@ func (w *World) separate() {
 // resolvePair pushes a and b apart so their capsules no longer overlap, and
 // reports whether it moved anything. It splits the penetration half to each
 // side, but — and this is the invariant that ordinary wall collisions depend on
-// — when one side's push is blocked by the navmesh bounds, the blocked part is
+// — when one side's push is blocked by the bounds or stone, the blocked part is
 // transferred to the other side, so a capsule pinned against a zone edge does
 // not leave its partner overlapping it. Overlap is a ground-plane (XZ) question
 // (capsules are vertical), so the vertical axis is never moved.
@@ -153,23 +153,23 @@ func (w *World) resolvePair(a, b *Entity) bool {
 		ub = scaleHorizontal(d, -bMag, dist)
 	}
 
-	// Apply with bounds clamping, transferring any push a bound blocks to the
+	// Constrain against bounds and stone, transferring any blocked push to the
 	// other side so the pair still fully separates against a wall.
 	wantA := a.Pos.Add(ua)
-	newA := w.bounds.clamp(wantA)
+	newA := w.constrain(a.Pos, wantA, a.Radius)
 	blockedA := wantA.Sub(newA) // the part of a's move the bound rejected
 
 	// b takes its own push plus whatever a could not move (subtracting a's
 	// blocked +d displacement pushes b further along -d).
 	wantB := b.Pos.Add(ub).Sub(blockedA)
-	newB := w.bounds.clamp(wantB)
+	newB := w.constrain(b.Pos, wantB, b.Radius)
 	blockedB := wantB.Sub(newB)
 
 	// If b is also blocked (both pinned, e.g. a corner narrower than the pair),
 	// hand the remainder back to a. Anything still unresolved is a genuinely
 	// impossible placement and is left for the next pass / tick.
 	if blockedB != (Vec3{}) {
-		newA = w.bounds.clamp(newA.Sub(blockedB))
+		newA = w.constrain(newA, newA.Sub(blockedB), a.Radius)
 	}
 
 	a.Pos, b.Pos = newA, newB

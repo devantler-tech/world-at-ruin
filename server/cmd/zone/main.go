@@ -57,6 +57,7 @@ import (
 
 func main() {
 	ticks := flag.Int("ticks", 600, "run this many fixed ticks deterministically, then print the state hash")
+	ruinPath := flag.String("ruin-footprints", "", "optional v1 ruin layout JSON for static capsule collision (default off)")
 	realtime := flag.Bool("realtime", false, "drive the fixed loop from the wall clock instead of a fixed count")
 	duration := flag.Duration("duration", 2*time.Second, "run length in -realtime mode (and, when set explicitly, -listen mode)")
 	replicate := flag.Uint64("replicate", 0, "observer entity ID: track its replication deltas, wire-encode and decode-verify each, and print payload stats (fixed-tick mode)")
@@ -111,6 +112,9 @@ func main() {
 	}
 
 	w := sim.NewDemoWorld()
+	if err := configureRuins(w, *ruinPath); err != nil {
+		fatalf("-ruin-footprints: %v", err)
+	}
 	switch {
 	case *listen != "":
 		d := time.Duration(0) // run until signalled
