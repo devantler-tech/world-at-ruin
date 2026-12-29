@@ -39,12 +39,64 @@ func _ready() -> void:
 		_portrait.whole(true)
 		_finish()
 		await _check_settles()
+	_check_high_crown()
+	_check_idle_redraws()
 	if not _problem.is_empty():
 		print("TEST FAIL — " + _problem)
 		get_tree().quit(1)
 		return
 	print("TEST PASS — wardrobe camera travels, turns and rests on both fitting bodies")
 	get_tree().quit(0)
+
+
+func _check_idle_redraws() -> void:
+	_portrait._detail = false
+	_portrait._elapsed = 0.0
+	_portrait._settling = 0
+	var draws := 0
+	for tick in 60:
+		_portrait._process(1.0 / 60.0)
+		if _portrait._studio.render_target_update_mode == SubViewport.UPDATE_ONCE:
+			draws += 1
+	_check(draws == 15, "expected 15 redraws per quiet second")
+	_portrait.turn(1)
+	_finish()
+	_check(_portrait._studio.render_target_update_mode == SubViewport.UPDATE_ALWAYS, "delayed a turn")
+
+
+## A legal stack of sliders which lifts the crown nearly 30 cm while the
+## head joint stays put. Test both a live change and a restored recipe.
+func _check_high_crown() -> void:
+	var shapes := {
+		"body_aged": -0.5, "body_female": 1.2, "body_male": -0.5,
+		"head_round": -0.5, "head_square": -0.5, "phenotype_african": 1.2,
+		"phenotype_asian": -0.5, "phenotype_caucasian": 1.2,
+	}
+	var recipe := {"version": 3, "skin": "skin_male_light", "bone_scale": {"head": 1.12}}
+	_portrait.dress(recipe, {})
+	for key: String in shapes:
+		_portrait.shape(key, shapes[key])
+	var rig := _portrait._rig
+	var body := CharacterFactory.find_skinned_mesh(rig)
+	var crown := Vector3.ZERO
+	for point in KitAssembly.mixed_vertices(body):
+		if point.y > crown.y:
+			crown = point
+	var head := rig.find_bone("head")
+	for bind in body.skin.get_bind_count():
+		if body.skin.get_bind_name(bind) == &"head" or body.skin.get_bind_bone(bind) == head:
+			crown = rig.global_transform * rig.get_bone_global_pose(head) * body.skin.get_bind_pose(bind) * crown
+			break
+	_check(crown.y > 1.90 and _inside(crown), "live sliders cropped the crown")
+	recipe.shapes = shapes
+	_portrait.dress(recipe, {})
+	for slot: String in ["", "head", "torso"]:
+		_portrait.inspect("", false, slot)
+		_finish()
+		for step in 8:
+			_check(_inside(crown), "restored crown cropped at " + slot)
+			_portrait.turn(1)
+			_finish()
 
 
 func _check_travel() -> void:

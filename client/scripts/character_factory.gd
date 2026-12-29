@@ -318,7 +318,7 @@ static func _skin_material(skin_name: String) -> StandardMaterial3D:
 		return _skin_materials[skin_name]
 	var material := StandardMaterial3D.new()
 	material.albedo_texture = load(SKINS_DIR + String(skins_registry()["skins"][skin_name]["texture"]))
-	material.roughness = 0.75
+	FaceFinish.apply(material, skin_name)
 	_skin_materials[skin_name] = material
 	return material
 

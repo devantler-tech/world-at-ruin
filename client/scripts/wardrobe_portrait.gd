@@ -7,8 +7,12 @@ extends SubViewportContainer
 signal framing(floor_weight: float)
 
 const TRAVEL := 0.18
+const IDLE_INTERVAL := 1.0 / 15.0
 const FLOOR := 0.945
 const SOLE := Vector3(0, -0.05, 0)
+
+static var _eye_shifts: Dictionary[StringName, Vector3] = {}
+static var _head_bind := Basis.IDENTITY
 
 var ground_position := Vector2(0.5, FLOOR)
 var ground_scale := 1.0
@@ -81,6 +85,8 @@ func dress(recipe: Dictionary, session: Dictionary) -> void:
 
 func shape(shape_name: String, value: float) -> void:
 	CharacterFactory.set_shape_weight(_body, shape_name, value)
+	if _eye_shifts.has(shape_name) and _slot.is_empty():
+		_aim(false)
 	_redraw(2)
 
 
@@ -117,12 +123,51 @@ func _joint(bone: String) -> Vector3:
 	return _rig.global_transform * _rig.get_bone_global_pose(_rig.find_bone(bone)).origin
 
 
+## Age, build and heritage move the sockets without moving the head joint.
+## Read the small eye surface once for the shared kit. Its two symmetric
+## spheres give the midpoint of both sockets, even as their radii change.
+static func _remember_sockets(body: MeshInstance3D, head: int) -> void:
+	var mesh := body.mesh as ArrayMesh
+	var origin := _midpoint(mesh.surface_get_arrays(1)[Mesh.ARRAY_VERTEX])
+	var shapes := mesh.surface_get_blend_shape_arrays(1)
+	for i in shapes.size():
+		var shift := _midpoint(shapes[i][Mesh.ARRAY_VERTEX])
+		if mesh.blend_shape_mode == Mesh.BLEND_SHAPE_MODE_NORMALIZED:
+			shift -= origin
+		if not shift.is_zero_approx():
+			_eye_shifts[mesh.get_blend_shape_name(i)] = shift
+	for bind in body.skin.get_bind_count():
+		if body.skin.get_bind_name(bind) == &"head" or body.skin.get_bind_bone(bind) == head:
+			_head_bind = body.skin.get_bind_pose(bind).basis
+			break
+
+
+static func _midpoint(points: PackedVector3Array) -> Vector3:
+	var bounds := AABB(points[0], Vector3.ZERO)
+	for point in points:
+		bounds = bounds.expand(point)
+	return bounds.get_center()
+
+
+func _face_shift() -> Vector3:
+	var body := CharacterFactory.find_skinned_mesh(_rig)
+	var head := _rig.find_bone("head")
+	if _eye_shifts.is_empty():
+		_remember_sockets(body, head)
+	var shift := Vector3.ZERO
+	for key in _eye_shifts:
+		shift += _eye_shifts[key] * body.get_blend_shape_value(body.find_blend_shape_by_name(key))
+	return _rig.global_transform.basis * _rig.get_bone_global_pose(head).basis * _head_bind * shift
+
+
 func _aim(animate := true) -> void:
 	# Measure the posed body, not the bind pose. Ankle height is fixed by
 	# CharacterFactory even when the recipe changes the length of the legs.
 	var head := _joint("head")
+	var shift := _face_shift()
+	var rise := maxf(shift.y, 0.0)
 	# Crown clearance includes the tallest crest at maximum head scale.
-	var crown := head.y + 0.22
+	var crown := head.y + rise + 0.22
 	_full_size = (crown - SOLE.y) / (2.0 * FLOOR - 1.0)
 	var height := _full_size
 	var point := Vector3(0, (crown + SOLE.y) * 0.5, 0)
@@ -130,14 +175,14 @@ func _aim(animate := true) -> void:
 	var fit_width := maxf(1.0, size.y / maxf(size.x, 1.0))
 	match _slot:
 		"head":
-			point = head
+			point = head + shift
 			height = 0.66 * fit_width
 		"neck":
 			point = _joint("neck_01")
 			height = 0.62 * fit_width
 		"torso":
-			point = head.lerp(_joint("pelvis"), 0.445)
-			height = 1.085 * fit_width
+			point = (head + Vector3.UP * rise).lerp(_joint("pelvis"), 0.445)
+			height = 1.085 * fit_width + rise
 		"hands":
 			point = _joint("hand_l").lerp(_joint("hand_r"), 0.5)
 			height = 0.88 * fit_width
@@ -240,12 +285,12 @@ func _process(delta: float) -> void:
 	if _settling > 0:
 		_settling -= 1
 		return
-	# Camera travel and edits draw every frame. For a four-second breath,
-	# sample the existing idle at 20 Hz and reuse the image between samples.
+	# Travel and edits still draw every frame. The idle clock keeps running
+	# at full speed. About 64 portraits cover each quiet 4.3 second breath.
 	_elapsed += delta
 	_studio.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	if _detail:
 		set_process(false)
-	elif _elapsed >= 0.05:
-		_elapsed = fmod(_elapsed, 0.05)
+	elif _elapsed >= IDLE_INTERVAL:
+		_elapsed = fmod(_elapsed, IDLE_INTERVAL)
 		_studio.render_target_update_mode = SubViewport.UPDATE_ONCE

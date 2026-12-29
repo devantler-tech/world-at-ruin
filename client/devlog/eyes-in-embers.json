@@ -1,0 +1,11 @@
+{
+  "version": "next",
+  "date": "2026-12-29",
+  "title": "Firelight in the eyes",
+  "notes": [
+    "Turn your wanderer and a glint travels across each eye. Brows, short hair, creases under the lids and weathered cheeks give the four starting looks more character.",
+    "The wardrobe preview now follows the face even when you combine several head and body adjustments. Your saved shape and skin stay yours.",
+    "While you look, the preview draws fewer frames of the same slow breath. Turning and changing pieces still respond immediately.",
+    "The gaze is still fixed. People do not yet blink or change expression, and the wardrobe remains a preview with WAR_WARDROBE=1."
+  ]
+}
