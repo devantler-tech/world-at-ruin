@@ -96,10 +96,10 @@ func _visit_hound() -> bool:
 
 
 func _interact() -> void:
-	if _walk.pad:
-		await _walk.button(JOY_BUTTON_X)
+	if _walk.settings:
+		await _walk.shortcut(KEY_K, JOY_BUTTON_LEFT_SHOULDER)
 	else:
-		await _walk.tap(KEY_E)
+		await _walk.shortcut(KEY_E, JOY_BUTTON_X)
 
 
 func _reach(point: Vector2) -> bool:

@@ -12,8 +12,8 @@ wakes, walks out, visits an ash hound, finds the shrine and attunes it.
 It tries Escape or Start, toggles controls, reads the log, opens the creator
 again and cancels. It walks near the shrine for any remaining time and sends
 the window close notification. A new Godot process opens the same profile.
-There is no quit action in the game. The hound cannot fight, and settings
-and death are absent. Those steps record the actual screen and the limitation.
+Without the settings trial there is no quit action in the game. The hound
+cannot fight and death is absent. Those steps record the actual limitation.
 No damage, respawn or private menu action is injected.
 
 The driver feeds key, mouse, stick and button events to Godot through
@@ -29,7 +29,7 @@ with its own clock. Output from the game is in `game.log` and `reload.log`.
 
 Choose one first argument. The default uses the Compatibility renderer at
 1280×720 and English. Compatibility is the lighter renderer available here.
-There is no graphics menu or Danish translation.
+The Danish locale still falls back to English.
 
 | Argument | Exercise |
 | --- | --- |
@@ -41,6 +41,24 @@ There is no graphics menu or Danish translation.
 | short-keys | Danish locale, 800×450, plates, keyboard only |
 | wide-pad | English, 2400×800, plates and regional stone, controller |
 | wardrobe, wardrobe-pad | The wardrobe switch on builds that include #2057 |
+| settings-small | Keyboard, 800×450, settings and wardrobe |
+| settings-wide | Controller, 2400×800, settings and wardrobe |
+
+For #2064 run `tools/first-walk.sh settings-small` and
+`tools/first-walk.sh settings-wide`. Both turn on `WAR_SETTINGS=1`.
+The walk chooses the largest text, stronger contrast, less motion, Low,
+a wider field of view, faster inverted look and a lower master volume.
+It provokes a binding conflict before moving Interact to K or LB. The walk
+uses that binding at the shrine, chooses Save and quit in the world and
+checks the settings, character and return point in a new process.
+The other walks keep the original controls and never enable the trial.
+
+For a timed walk with pictures only at checkpoints after loading, set
+`WAR_WALK_SPARSE=1`. The game still processes input and physics between
+pictures. Use this to inspect layout on a software renderer. Measure the
+cost of picture settings separately with `tools/measure-picture.sh OUTPUT`.
+The timed headless settings walks cap rendering at 30 frames a second and
+keep the normal physics clock. They write step logs without pictures.
 
 For software rendering, `WAR_WALK_FAST=1 tools/first-walk.sh short-keys`
 keeps the normal staged loading sequence, advances input at fixed 60 Hz
