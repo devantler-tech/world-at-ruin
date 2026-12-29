@@ -1,0 +1,9 @@
+{
+  "version": "next",
+  "date": "2026-12-29",
+  "title": "Stone stops you in the zone trial",
+  "notes": [
+    "On a trial server with ruin collision enabled, walking or sprinting into a pillar now stops your wanderer at the stone. You can slide along a broken wall, but you cannot squeeze through a gap narrower than your shoulders.",
+    "This preview uses the existing zone movement and prediction switches. Ordinary play keeps its local movement."
+  ]
+}

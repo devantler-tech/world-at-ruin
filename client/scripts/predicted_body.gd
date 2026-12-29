@@ -49,6 +49,7 @@ const DEMO_ZONE_SPEC := {
 
 var _predictor := PredictedMovement.new()
 var _configured := false
+var _display_spec: Dictionary = {}
 var _seeded := false
 var _last_ack: Dictionary = {}
 var _accumulator := 0.0
@@ -72,10 +73,30 @@ static func is_enabled() -> bool:
 	return OS.get_environment(ENV) == "1" and OS.get_environment(MOVEMENT_ENV) == "1"
 
 
+## The v3 join supplies the observer ID, but no speed, radius or layout.
+## Mirror sim.NewDemoWorld only in the paired, opt-in ruin trial (#1463).
+func configure_demo(observer: int) -> bool:
+	var spec := DEMO_ZONE_SPEC.duplicate()
+	match observer:
+		1, 2:
+			spec["max_speed_mm_s"] = 4000 if observer == 1 else 6000
+			spec["radius_mm"] = 300
+		3:
+			spec["max_speed_mm_s"] = 2500
+			spec["radius_mm"] = 400
+		_:
+			return _refuse({"error": "prediction_unknown_actor"})
+	spec["collision_mode"] = "ruins_v1"
+	spec["ruins"] = RuinCollision.load_layout()
+	return configure(spec)
+
+
 func configure(spec: Dictionary = DEMO_ZONE_SPEC) -> bool:
 	var result := _predictor.configure(spec)
 	if not result["ok"]:
 		return _refuse(result)
+	if spec["collision_mode"] == "ruins_v1":
+		_display_spec = spec.duplicate()
 	_configured = true
 	return true
 
@@ -132,7 +153,22 @@ func advance(ack: Dictionary, sent: Array[Dictionary], delta: float) -> void:
 ## Where the body is drawn this frame: between the two newest predicted ticks,
 ## plus whatever is left of the last correction's offset.
 func display_position() -> Vector3:
-	return interpolated_position() + correction_offset()
+	var drawn := interpolated_position() + correction_offset()
+	if _display_spec.is_empty() or not is_active():
+		return drawn
+	# A decaying correction can briefly put the visible body inside stone
+	# even when both fixed ticks are clear. Clip only that display movement.
+	var here := _predictor.state()
+	var target := {
+		"x": clampi(roundi(drawn.x * MM_PER_M), _display_spec.min_x, _display_spec.max_x),
+		"y": here.y,
+		"z": clampi(roundi(drawn.z * MM_PER_M), _display_spec.min_z, _display_spec.max_z),
+	}
+	var ruins: RuinCollision = _display_spec.ruins
+	var clear := ruins.constrain(here, target, _display_spec.radius_mm, _display_spec)
+	if clear.x != target.x or clear.z != target.z:
+		return _metres(clear)
+	return drawn
 
 
 ## The fixed-tick position at the display rate, without the correction offset.
