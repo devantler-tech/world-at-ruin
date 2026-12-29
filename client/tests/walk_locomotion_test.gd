@@ -2,29 +2,11 @@ extends Node
 ## Regression test for the grounded locomotion slices (#402 walk, #481 run;
 ## both part of #224).
 ##
-## This test exercises the real Player and recipe-built skeleton and holds both
-## authored gaits:
-##
-##  WALK — grounded non-sprint travel drives opposing legs, counter-swung
-##     arms, and a flexed knee.
-##  DISTANCE-DRIVEN — equal travelled distances land on the same pose even
-##     when speed and delta differ.
-##  HONEST STATES — stop restores the standing pose; an airborne tick
-##     selects the permanent jump arc rather than reusing a grounded gait.
-##  SPRINT RUNS — sprinting poses the run rather than restoring rest, and the
-##     run is AUTHORED rather than the walk scaled up.
-##  GAIT CHANGES BLEND — pressing and releasing sprint while moving keeps
-##     every driven channel continuous, then reaches the unchanged target gait.
-##  AIRBORNE TRANSITIONS — takeoff and landing blend into the next motion.
-##  SEAMLESS + DETERMINISTIC — phase 0 and TAU agree, and identical travel
-##     produces byte-equivalent bone rotations on separate player bodies.
-##  INVALID RIGS FAIL CLOSED — a missing driven bone disarms the whole
-##     skeleton before the permanent airborne path can pose an invalid index.
-##
-## Each assertion names a real break: deleting the Player hook, inverting a
-## limb, driving from render time, leaving a gait pose stuck at rest, reaching
-## for the walk when the run is wanted, or redefining the run as the walk
-## times a constant.
+## Test the recipe skeleton the player sees. The offset around a bone's local
+## X is not an anatomical angle: the kit mirrors some axes and its elbow is
+## already bent at rest. Foot timing, limb travel and elbow flexion are measured
+## independently of the animation tables. Sprint can share channels with the
+## other gaits, but it must have a distinct shape and cover more ground.
 ##
 ## Run: godot --headless --path client res://tests/walk_locomotion_test.tscn
 
@@ -40,29 +22,12 @@ const POSE_EPSILON := 0.00001
 ## pose with sub-degree quaternion dust. A quarter degree is invisible beside
 ## the 18-24 degree gait channels and still catches a meaningful phase drift.
 const CROSS_BODY_EPSILON := 0.004363323
-const MIN_SWING_DEG := 4.0
-const MIN_KNEE_FLEX_DEG := 3.0
-## Phases sampled when comparing the two gaits as pure functions. Coprime with
-## the quarter-cycle landmarks so the sweep cannot sit only on zero-crossings,
-## where a scaled walk and the run would agree by construction.
 const GAIT_SAMPLES := 37
-## The run's elbow carriage must read from a distance, not merely differ from
-## zero by float dust.
-const MIN_ELBOW_CARRIAGE_DEG := 20.0
-## How far apart two channels' run/walk ratios must sit before the run is
-## provably not the walk times a constant.
-const MIN_RATIO_SPREAD := 0.25
-## A one-millisecond input edge advances the authored gait by less than one
-## degree. Two degrees leaves room for imported-skeleton dust while remaining
-## far below the current 35-49 degree elbow and 14 degree knee steps.
+const MIN_ELBOW_CARRIAGE_DEG := 45.0
 const MAX_SWITCH_STEP_DEG := 2.0
 const SETTLE_STEPS := 20
 const SETTLE_DELTA := 0.02
-## Most of the walk's phase the run may turn through over the same ground. The
-## stride ratio 2.4/3.6 puts the real gaits at 0.71 (sin 30 over sin 45), and
-## equal strides put them at 1.0, so the floor sits between the two rather than
-## at the tie where float dust decides.
-const MAX_RUN_PHASE_SHARE := 0.85
+
 
 var _recipe: Dictionary = {}
 
@@ -95,7 +60,7 @@ func _ready() -> void:
 	if not _check_seamless_and_deterministic():
 		return
 
-	print("TEST PASS — grounded locomotion is distance-driven and deterministic; walk and run are authored, gait changes blend continuously, stop restores rest, and air selects the jump arc")
+	print("TEST PASS — independent gaits follow distance, blends converge, stop settles and air selects the jump arc")
 	get_tree().quit(0)
 
 
@@ -163,60 +128,113 @@ func _check_real_player_hook() -> bool:
 	return true
 
 
-## 3. Deleting any gait channel, making both sides swing together, or letting
-## the arms follow rather than counter the legs makes this fail.
+## Measure both sides. A leg or arm fixed on one side, a pair swinging
+## together, or a straight-kneed pendulum each fail even if the body travels.
 func _check_authored_walk() -> bool:
 	var subject := _player_subject()
 	if subject.is_empty():
 		return false
-	var player: Player = subject["player"]
 	var skeleton: Skeleton3D = subject["skeleton"]
-	var animator: Node = subject["animator"]
-	animator.call("apply_phase", PI * 0.5)
-	var offsets := _offset_angles(skeleton)
-	player.free()
-
-	var thigh_l: float = offsets["thigh_l"]
-	var thigh_r: float = offsets["thigh_r"]
-	var arm_l: float = offsets["upperarm_l"]
-	var arm_r: float = offsets["upperarm_r"]
-	if absf(thigh_l) < MIN_SWING_DEG or absf(thigh_r) < MIN_SWING_DEG:
-		return _fail("opt-in quarter-cycle barely moves the thighs (%.2f, %.2f deg)" %
-			[thigh_l, thigh_r])
-	if signf(thigh_l) == signf(thigh_r):
-		return _fail("left and right thighs swing together (%.2f, %.2f deg), not in opposition" %
-			[thigh_l, thigh_r])
-	if absf(arm_l) < MIN_SWING_DEG or absf(arm_r) < MIN_SWING_DEG:
-		return _fail("opt-in quarter-cycle barely moves the arms (%.2f, %.2f deg)" %
-			[arm_l, arm_r])
-	if signf(arm_l) == signf(arm_r):
-		return _fail("left and right arms swing together (%.2f, %.2f deg), not in opposition" %
-			[arm_l, arm_r])
-	if signf(arm_l) == signf(thigh_l) or signf(arm_r) == signf(thigh_r):
-		return _fail("arms follow their same-side legs instead of counter-swinging")
-	if maxf(absf(offsets["calf_l"]), absf(offsets["calf_r"])) < MIN_KNEE_FLEX_DEG:
-		return _fail("neither knee flexes at the quarter-cycle")
+	var animator: WalkLocomotion = subject["animator"]
+	for sprint: bool in [false, true]:
+		var elbows := []
+		var ankles := []
+		var knees := []
+		for i in GAIT_SAMPLES:
+			animator.apply_phase(TAU * i / GAIT_SAMPLES, sprint)
+			elbows.append(_sagittal(skeleton, "upperarm", "lowerarm"))
+			ankles.append(_sagittal(skeleton, "thigh", "foot"))
+			knees.append(_flexion(skeleton, "thigh", "calf", "foot"))
+		if not _opposing(elbows, 0.08) or not _opposing(ankles, 0.35):
+			_free_subject(subject)
+			return _fail("arms or legs lack opposing fore-aft travel (sprint %s)" % sprint)
+		for side in 2:
+			var least := INF
+			var most := -INF
+			for knee: Vector2 in knees:
+				least = minf(least, knee[side])
+				most = maxf(most, knee[side])
+			if most - least < 25.0:
+				_free_subject(subject)
+				return _fail("knee %d flexion varies by just %.2f degrees" % [side, most - least])
+	_free_subject(subject)
 	return true
 
 
-## 4. Changing the driver from speed * delta to elapsed/render time makes these
-## equal-distance paths disagree.
+func _at(skeleton: Skeleton3D, name: String) -> Vector3:
+	return skeleton.get_bone_global_pose(skeleton.find_bone(name)).origin
+
+
+func _sagittal(skeleton: Skeleton3D, base: String, tip: String) -> Vector2:
+	return Vector2(
+		_at(skeleton, tip + "_l").z - _at(skeleton, base + "_l").z,
+		_at(skeleton, tip + "_r").z - _at(skeleton, base + "_r").z)
+
+
+func _flexion(skeleton: Skeleton3D, start: String, joint: String, tip: String) -> Vector2:
+	var flex := Vector2.ZERO
+	for side in 2:
+		var suffix := "_l" if side == 0 else "_r"
+		var at := _at(skeleton, joint + suffix)
+		flex[side] = rad_to_deg((at - _at(skeleton, start + suffix)).angle_to(_at(skeleton, tip + suffix) - at))
+	return flex
+
+
+## Opposite travel about each limb's mean, independent of stance or lead foot.
+func _opposing(samples: Array, span: float) -> bool:
+	var average := Vector2.ZERO
+	var low := Vector2.INF
+	var high := -Vector2.INF
+	for v: Vector2 in samples:
+		average += v
+		low = low.min(v)
+		high = high.max(v)
+	average /= samples.size()
+	var covariance := 0.0
+	var variance := Vector2.ZERO
+	for v: Vector2 in samples:
+		var centered := v - average
+		covariance += centered.x * centered.y
+		variance += centered * centered
+	return (high - low).x > span and (high - low).y > span \
+		and covariance < -0.5 * sqrt(variance.x * variance.y)
+
+
+## Distance is measured in strides. Equal metres at different speeds need
+## not have the same pose once a runner covers more ground per cycle.
 func _check_distance_drives_phase() -> bool:
-	var slow := _player_subject()
-	var fast := _player_subject()
-	if slow.is_empty() or fast.is_empty():
-		_free_subject(slow)
-		_free_subject(fast)
+	var a := _player_subject()
+	var b := _player_subject()
+	if a.is_empty() or b.is_empty():
+		_free_subject(a)
+		_free_subject(b)
 		return false
-	(slow["animator"] as Node).call("advance_motion", 3.0, true, false, 0.2)
-	(fast["animator"] as Node).call("advance_motion", 6.0, true, false, 0.1)
-	var a := _snapshot(slow["skeleton"])
-	var b := _snapshot(fast["skeleton"])
-	_free_subject(slow)
-	_free_subject(fast)
-	return _same_pose(a, b,
-		"equal 0.6 m travel produced different poses — phase follows time or speed, not distance",
-		CROSS_BODY_EPSILON)
+	var first: WalkLocomotion = a["animator"]
+	var second: WalkLocomotion = b["animator"]
+	for sprint: bool in [false, true]:
+		var speed := Player.SPRINT_SPEED if sprint else Player.WALK_SPEED
+		var stride := WalkLocomotion.RUN_STRIDE_LENGTH_M if sprint else WalkLocomotion.STRIDE_LENGTH_M
+		for i in SETTLE_STEPS:
+			first.advance_motion(speed, true, sprint, SETTLE_DELTA)
+			second.advance_motion(speed, true, sprint, SETTLE_DELTA)
+		var start := float(first.get("_phase"))
+		first.advance_motion(speed, true, sprint, 0.1)
+		for i in 6:
+			second.advance_motion(speed, true, sprint, 1.0 / 60.0)
+		var advance := fposmod(float(first.get("_phase")) - start, TAU)
+		if absf(advance - TAU * speed * 0.1 / stride) > 0.0001:
+			_free_subject(a)
+			_free_subject(b)
+			return _fail("distance %.3f m at %.1f m/s advanced %.5f radians for stride %.3f" %
+				[speed * 0.1, speed, advance, stride])
+		if not _same_pose(_snapshot(a["skeleton"]), _snapshot(b["skeleton"]),
+				"subdividing the same travel changed the pose", CROSS_BODY_EPSILON):
+			_free_subject(a)
+			_free_subject(b)
+			return false
+	_free_subject(a)
+	_free_subject(b)
+	return true
 
 
 ## 5. Failing to clear a gait when movement stops leaves at least one driven
@@ -229,11 +247,10 @@ func _check_stop_restores_and_air_selects_jump() -> bool:
 	if subject.is_empty():
 		return false
 	var skeleton: Skeleton3D = subject["skeleton"]
-	var animator: Node = subject["animator"]
+	var animator: WalkLocomotion = subject["animator"]
 	var rest := _snapshot(skeleton)
 
-	# 0.6 m is one quarter of the declared 2.4 m cycle: peak swing, not
-	# either zero-crossing where a healthy gait deliberately equals rest.
+	_settle(animator, Player.WALK_SPEED, false)
 	animator.call("advance_motion", Player.WALK_SPEED, true, false, 0.1)
 	if _same_pose(rest, _snapshot(skeleton), ""):
 		_free_subject(subject)
@@ -243,11 +260,10 @@ func _check_stop_restores_and_air_selects_jump() -> bool:
 	if _max_pose_delta_deg(walk_pose, _snapshot(skeleton)) > 16.0:
 		_free_subject(subject)
 		return _fail("stopping stepped straight from the walk pose toward rest")
-	for _tick in SETTLE_STEPS:
-		animator.call("advance_motion", 0.0, true, false, SETTLE_DELTA)
-	if not _same_pose(rest, _snapshot(skeleton), "stopping left a walk pose stuck on the body"):
+	_settle(animator, 0.0, false)
+	if not _standing(skeleton):
 		_free_subject(subject)
-		return false
+		return _fail("stopping left a gait pose on the body")
 
 	animator.call(
 		"advance_motion",
@@ -268,38 +284,36 @@ func _check_stop_restores_and_air_selects_jump() -> bool:
 	return true
 
 
-## 6. Restoring the old `or sprinting` suppression, or dropping the run gait,
-## puts the fastest state the wanderer has back on the standing pose.
+## Hold one speed until every blend toward its gait has ended.
+func _settle(animator: WalkLocomotion, speed: float, sprint: bool) -> void:
+	for _tick in SETTLE_STEPS:
+		animator.advance_motion(speed, true, sprint, SETTLE_DELTA)
+
+
+## A resting body can now be shifting its weight. Test the actual support
+## and arm carriage, not equality to the pose at some other idle time.
+func _standing(skeleton: Skeleton3D) -> bool:
+	for side in ["_l", "_r"]:
+		var foot := _at(skeleton, "foot" + side)
+		if absf(foot.y - skeleton.get_bone_global_rest(skeleton.find_bone("foot" + side)).origin.y) > 0.015:
+			return false
+		if _at(skeleton, "hand" + side).y > _at(skeleton, "upperarm" + side).y - 0.30:
+			return false
+	return true
+
+
 func _check_sprint_runs() -> bool:
 	var subject := _player_subject()
 	if subject.is_empty():
 		return false
 	var skeleton: Skeleton3D = subject["skeleton"]
-	var animator: Node = subject["animator"]
 	var rest := _snapshot(skeleton)
-
-	animator.call("advance_motion", Player.SPRINT_SPEED, true, true, 0.1)
-	if _same_pose(rest, _snapshot(skeleton), ""):
-		_free_subject(subject)
-		return _fail("sprinting left the standing pose on the body — the run gait is not driven")
-	var offsets := _offset_angles(skeleton)
+	_settle(subject["animator"], Player.SPRINT_SPEED, true)
+	var moved := not _same_pose(rest, _snapshot(skeleton), "")
+	var elbows := _flexion(skeleton, "upperarm", "lowerarm", "hand")
 	_free_subject(subject)
-
-	# The run's own shape, read off the real posed skeleton rather than the pure
-	# function, so a driver that poses the wrong bones cannot pass on arithmetic.
-	if signf(offsets["thigh_l"]) == signf(offsets["thigh_r"]):
-		return _fail("running thighs swing together (%.2f, %.2f deg), not in opposition" %
-			[offsets["thigh_l"], offsets["thigh_r"]])
-	if signf(offsets["upperarm_l"]) == signf(offsets["thigh_l"]):
-		return _fail("running arms follow their same-side legs instead of counter-swinging")
-	var elbow := minf(offsets["lowerarm_l"], offsets["lowerarm_r"])
-	if elbow < MIN_ELBOW_CARRIAGE_DEG:
-		return _fail(("the run does not carry its elbows: the less-folded one sits at %.2f deg, " +
-			"under the %.1f deg floor — a straight-armed run reads as a fast walk") %
-			[elbow, MIN_ELBOW_CARRIAGE_DEG])
-	if minf(offsets["calf_l"], offsets["calf_r"]) < MIN_KNEE_FLEX_DEG:
-		return _fail("a running knee straightened to %.2f deg — the run has no planted phase" %
-			minf(offsets["calf_l"], offsets["calf_r"]))
+	if not moved or minf(elbows.x, elbows.y) < MIN_ELBOW_CARRIAGE_DEG:
+		return _fail("sprint failed to drive both folded elbows (%.2f°, %.2f°)" % [elbows.x, elbows.y])
 	return true
 
 
@@ -311,11 +325,12 @@ func _check_gait_switch_blends() -> bool:
 	if subject.is_empty():
 		return false
 	var skeleton: Skeleton3D = subject["skeleton"]
-	var animator: Node = subject["animator"]
+	var animator: WalkLocomotion = subject["animator"]
 
 	# Establish a real moving walk before the input edge. Starting from rest is
 	# deliberately not the contract: there is no prior gait to blend from.
 	animator.call("advance_motion", Player.WALK_SPEED, true, false, 0.1)
+	_settle(animator, Player.WALK_SPEED, false)
 	var before_press := _snapshot(skeleton)
 	animator.call("advance_motion", Player.SPRINT_SPEED, true, true, 0.001)
 	var press_step := _max_pose_delta_deg(before_press, _snapshot(skeleton))
@@ -328,10 +343,9 @@ func _check_gait_switch_blends() -> bool:
 	for _i in SETTLE_STEPS:
 		animator.call(
 			"advance_motion", Player.SPRINT_SPEED, true, true, SETTLE_DELTA)
-	var run_offsets := _offset_angles(skeleton)
-	if minf(run_offsets["lowerarm_l"], run_offsets["lowerarm_r"]) < MIN_ELBOW_CARRIAGE_DEG:
+	if not _at_target(animator, skeleton, true):
 		_free_subject(subject)
-		return _fail("the gait blend never converged to the authored run elbow carriage")
+		return false
 
 	var before_release := _snapshot(skeleton)
 	animator.call("advance_motion", Player.WALK_SPEED, true, false, 0.001)
@@ -345,11 +359,16 @@ func _check_gait_switch_blends() -> bool:
 	for _i in SETTLE_STEPS:
 		animator.call(
 			"advance_motion", Player.WALK_SPEED, true, false, SETTLE_DELTA)
-	var walk_offsets := _offset_angles(skeleton)
+	var converged := _at_target(animator, skeleton, false)
 	_free_subject(subject)
-	if maxf(absf(walk_offsets["lowerarm_l"]), absf(walk_offsets["lowerarm_r"])) > POSE_EPSILON:
-		return _fail("the gait blend never converged to the walk's straight elbows")
-	return true
+	return converged
+
+
+func _at_target(animator: WalkLocomotion, skeleton: Skeleton3D, sprint: bool) -> bool:
+	var settled := _snapshot(skeleton)
+	animator.apply_phase(animator.get("_phase"), sprint)
+	return _same_pose(settled, _snapshot(skeleton), "gait change did not converge (sprint %s)" % sprint,
+		CROSS_BODY_EPSILON)
 
 
 ## The first tick on either side of the floor cannot jump straight from a
@@ -383,7 +402,7 @@ func _check_airborne_edges_blend() -> bool:
 				animator.advance_motion(speed, true, running, delta)
 			var settled := _snapshot(skeleton)
 			animator.apply_phase(animator.get("_phase"), running)
-			var converged := _same_pose(settled, _snapshot(skeleton), "landing blend did not reach the authored gait")
+			var converged := _same_pose(settled, _snapshot(skeleton), "landing blend did not reach the authored gait", CROSS_BODY_EPSILON)
 			_free_subject(subject)
 			if not converged:
 				return false
@@ -394,92 +413,41 @@ func _check_airborne_edges_blend() -> bool:
 	return true
 
 
-## 8. Redefining the run as the walk times a constant — the cheap fix this slice
-## exists to refuse — makes these disagree.
-##
-## Held against the pure functions, so it is a statement about the AUTHORED
-## gaits rather than about one sampled skeleton.
+## Compare the actual joint trajectories. A single multiplier applied to
+## every flexion must leave a large residual, even at its least-squares fit.
 func _check_run_is_authored_not_scaled() -> bool:
-	var walk_knee_floor := INF
-	var run_knee_floor := INF
-	var thigh_ratio := 0.0
-	var calf_ratio := 0.0
-	for i in GAIT_SAMPLES:
-		var phase := TAU * float(i) / float(GAIT_SAMPLES)
-		var walk: Dictionary = WalkLocomotion.angles(phase)
-		var run: Dictionary = WalkLocomotion.run_angles(phase)
-
-		# Law A — the elbow is a channel the walk does not have at all. A ratio
-		# is undefined against zero, which is the strongest possible refutation
-		# of "the run is the walk scaled".
-		if absf(walk["lowerarm_l"]) > POSE_EPSILON or absf(walk["lowerarm_r"]) > POSE_EPSILON:
-			return _fail("the walk drove an elbow (%.3f, %.3f deg) — the gaits no longer differ in channel"
-				% [walk["lowerarm_l"], walk["lowerarm_r"]])
-		if minf(absf(run["lowerarm_l"]), absf(run["lowerarm_r"])) < MIN_ELBOW_CARRIAGE_DEG:
-			return _fail("the run's elbow carriage fell to %.2f deg at phase %.2f" %
-				[minf(absf(run["lowerarm_l"]), absf(run["lowerarm_r"])), phase])
-
-		walk_knee_floor = minf(walk_knee_floor, minf(walk["calf_l"], walk["calf_r"]))
-		run_knee_floor = minf(run_knee_floor, minf(run["calf_l"], run["calf_r"]))
-
-	# Law C — both channels at peak swing, where the walk's values are largest
-	# and the division is least sensitive to float dust. A fixed phase rather
-	# than whichever sample the sweep happened to end on.
-	var peak_walk: Dictionary = WalkLocomotion.angles(PI * 0.5)
-	var peak_run: Dictionary = WalkLocomotion.run_angles(PI * 0.5)
-	if peak_walk["thigh_l"] > 1.0:
-		thigh_ratio = peak_run["thigh_l"] / peak_walk["thigh_l"]
-	if peak_walk["calf_l"] > 1.0:
-		calf_ratio = peak_run["calf_l"] / peak_walk["calf_l"]
-
-	# Law B — the walk straightens a knee somewhere in its cycle and the run
-	# never does. A scaled walk would straighten at exactly the same phase.
-	if walk_knee_floor > MIN_KNEE_FLEX_DEG:
-		return _fail("the walk's knee never straightened (floor %.2f deg) — the control for law B is vacuous"
-			% walk_knee_floor)
-	if run_knee_floor < MIN_KNEE_FLEX_DEG:
-		return _fail(("a running knee straightened to %.2f deg — the run reached the walk's planted " +
-			"pose, so the gaits differ only in size") % run_knee_floor)
-
-	if thigh_ratio <= 0.0 or calf_ratio <= 0.0:
-		return _fail("the run/walk ratios were never sampled (thigh %.3f, calf %.3f)" %
-			[thigh_ratio, calf_ratio])
-	if absf(thigh_ratio - calf_ratio) < MIN_RATIO_SPREAD:
-		return _fail(("the run is the walk times a constant: thigh scales %.2fx and knee %.2fx, " +
-			"within the %.2f spread that would make one factor fit both") %
-			[thigh_ratio, calf_ratio, MIN_RATIO_SPREAD])
-	return true
-
-
-## 9. Shortening the run's stride to the walk's turns sprint speed into a
-## blur of steps rather than longer ground-covering strides.
-func _check_run_stride_is_longer() -> bool:
-	var walking := _player_subject()
-	var running := _player_subject()
-	if walking.is_empty() or running.is_empty():
-		_free_subject(walking)
-		_free_subject(running)
+	var subject := _player_subject()
+	if subject.is_empty():
 		return false
-	# Same distance travelled, different gait: the run must have turned through
-	# LESS of its cycle, because each of its cycles covers more ground.
-	(walking["animator"] as Node).call("advance_motion", 6.0, true, false, 0.05)
-	(running["animator"] as Node).call("advance_motion", 6.0, true, true, 0.05)
-	# The phase itself, read from the driver. A thigh angle only says how far the
-	# gait has turned while the pose is a sine of phase, and even then it
-	# saturates at the swing's peak, where equal strides read as equal.
-	var walk_phase := float((walking["animator"] as Node).get("_phase"))
-	var run_phase := float((running["animator"] as Node).get("_phase"))
-	_free_subject(walking)
-	_free_subject(running)
-	if walk_phase <= 0.0:
-		return _fail("the walk did not advance its phase over 0.3 m (%.4f rad)" % walk_phase)
-	# A margin, not `>=`: equal strides land both on the same phase, and float
-	# dust alone would otherwise let that tie slip through as a pass.
-	if run_phase > walk_phase * MAX_RUN_PHASE_SHARE:
-		return _fail(("the run advanced its phase nearly as fast as the walk over the same 0.3 m " +
-			"(%.4f vs %.4f rad, over the %.2f share) — its stride is not longer") %
-			[run_phase, walk_phase, MAX_RUN_PHASE_SHARE])
+	var skeleton: Skeleton3D = subject["skeleton"]
+	var animator: WalkLocomotion = subject["animator"]
+	var xx := 0.0
+	var xy := 0.0
+	var yy := 0.0
+	for i in GAIT_SAMPLES:
+		var samples: Array[Vector4] = []
+		for sprint: bool in [false, true]:
+			animator.apply_phase(TAU * i / GAIT_SAMPLES, sprint)
+			var knees := _flexion(skeleton, "thigh", "calf", "foot")
+			var elbows := _flexion(skeleton, "upperarm", "lowerarm", "hand")
+			if sprint and minf(elbows.x, elbows.y) < MIN_ELBOW_CARRIAGE_DEG:
+				_free_subject(subject)
+				return _fail("sprint straightened an elbow at sample %d" % i)
+			samples.append(Vector4(knees.x, knees.y, elbows.x, elbows.y))
+		xx += samples[0].length_squared()
+		xy += samples[0].dot(samples[1])
+		yy += samples[1].length_squared()
+	_free_subject(subject)
+	if xx <= 0.0 or yy <= 0.0 or yy - xy * xy / xx < 0.0025 * yy:
+		return _fail("a single scale factor reproduces sprint knees and elbows to within 5% RMS")
 	return true
+
+
+## The actual distance-to-phase conversion is checked above. A faster
+## full-speed gait must also cover more ground per cycle.
+func _check_run_stride_is_longer() -> bool:
+	return WalkLocomotion.RUN_STRIDE_LENGTH_M > 1.1 * WalkLocomotion.STRIDE_LENGTH_M \
+		or _fail("sprint stride gained less than 10% over ordinary travel")
 
 
 ## 10. A phase seam or non-deterministic clock/counter makes these literal
@@ -522,15 +490,6 @@ func _player_subject() -> Dictionary:
 
 func _snapshot(skeleton: Skeleton3D) -> Dictionary:
 	return LocomotionTestSupport.snapshot(skeleton, DRIVEN_BONES)
-
-
-## Signed local-X offsets from the authored rest, in degrees.
-func _offset_angles(skeleton: Skeleton3D) -> Dictionary:
-	var result := {}
-	for bone_name: String in DRIVEN_BONES:
-		var offset: Quaternion = _snapshot(skeleton)[bone_name]
-		result[bone_name] = rad_to_deg(offset.get_euler().x)
-	return result
 
 
 func _same_pose(

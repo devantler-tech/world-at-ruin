@@ -1,0 +1,9 @@
+{
+  "version": "next",
+  "date": "2026-12-29",
+  "title": "Checking how a step lands",
+  "notes": [
+    "We now check where your feet, hands and knees go during a step and whether both feet come back to the ground after a jump.",
+    "This first pass changes the checks only. The hurried stride and stiff stance are still visible in play."
+  ]
+}

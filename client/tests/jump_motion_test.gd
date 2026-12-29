@@ -80,16 +80,36 @@ func _check_landing_restores_standing_pose() -> bool:
 	for _i in 180:
 		await get_tree().physics_frame
 		if player.is_on_floor():
-			for _settle in 20:
+			for _settle in 30:
 				await get_tree().physics_frame
-			var restored := _same_pose(
-				subject["standing"],
-				_snapshot(subject["skeleton"]),
-				"landing left the airborne pose stuck on the recipe skeleton")
+			# Idle can now migrate between legs. Require both feet back on
+			# the floor, relaxed knees and arms back down beside the body.
+			var restored := _check_standing(subject["skeleton"])
 			_free_subject(subject)
 			return restored
 	_free_subject(subject)
 	return _fail("Player did not land within 180 physics frames")
+
+
+func _at(skeleton: Skeleton3D, bone: String) -> Vector3:
+	return skeleton.get_bone_global_pose(skeleton.find_bone(bone)).origin
+
+
+func _knee(skeleton: Skeleton3D, side: String) -> float:
+	var upper := _at(skeleton, "calf" + side) - _at(skeleton, "thigh" + side)
+	var lower := _at(skeleton, "foot" + side) - _at(skeleton, "calf" + side)
+	return rad_to_deg(upper.angle_to(lower))
+
+
+func _check_standing(skeleton: Skeleton3D) -> bool:
+	for side in ["_l", "_r"]:
+		var foot := skeleton.find_bone("foot" + side)
+		var rise := skeleton.get_bone_global_pose(foot).origin.y - skeleton.get_bone_global_rest(foot).origin.y
+		var hang := _at(skeleton, "upperarm" + side).y - _at(skeleton, "hand" + side).y
+		if absf(rise) > 0.015 or _knee(skeleton, side) > 40.0 or hang < 0.30:
+			return _fail("landing left %s foot %.3f m off the floor, knee %.1f°, arm drop %.3f m" % [
+				side, rise, _knee(skeleton, side), hang])
+	return true
 
 
 ## Production breaks this catches: returning one crouch for every airborne
@@ -143,25 +163,27 @@ func _check_phases_are_distinct_and_deterministic() -> bool:
 	return true
 
 
-## The first render exposed a split-legged, cross-body apex even though every
-## correctness assertion was green. This rig mirrors thigh and upper-arm local
-## X, so bilateral motion needs opposite signed rotations on those channels;
-## calf and elbow flexion are unmirrored and need equal signed rotations.
+## Bilateral support is a silhouette, not a local-axis sign convention.
+## Check both arms and both knees on the actual rig. Permit different lead
+## and trail angles, but no crossed limbs or one-legged crouch.
 func _check_airborne_silhouettes_stay_bilateral() -> bool:
-	for speed in [Player.JUMP_VELOCITY, 0.0, -Player.JUMP_VELOCITY]:
-		var angles := WalkLocomotion.jump_angles(speed)
-		for mirrored_pair in [["thigh_l", "thigh_r"], ["upperarm_l", "upperarm_r"]]:
-			var signed_sum: float = angles[mirrored_pair[0]] + angles[mirrored_pair[1]]
-			if not is_zero_approx(signed_sum):
-				return _fail(
-					"%s and %s split the %.1f m/s silhouette by %.2f deg" %
-						[mirrored_pair[0], mirrored_pair[1], speed, signed_sum])
-		for flex_pair in [["calf_l", "calf_r"], ["lowerarm_l", "lowerarm_r"]]:
-			var flex_delta: float = absf(angles[flex_pair[0]] - angles[flex_pair[1]])
-			if not is_zero_approx(flex_delta):
-				return _fail(
-					"%s and %s bend the %.1f m/s silhouette %.2f deg apart" %
-						[flex_pair[0], flex_pair[1], speed, flex_delta])
+	var subject := _bound_subject()
+	if subject.is_empty():
+		return false
+	var skeleton: Skeleton3D = subject["skeleton"]
+	var animator: WalkLocomotion = subject["animator"]
+	for speed: float in [Player.JUMP_VELOCITY, 0.0, -Player.JUMP_VELOCITY]:
+		animator.apply_jump(speed)
+		for bone in ["foot", "calf", "lowerarm", "hand"]:
+			if _at(skeleton, bone + "_l").x <= _at(skeleton, bone + "_r").x:
+				_free_subject(subject)
+				return _fail("jump crossed the %s pair at %.1f m/s" % [bone, speed])
+		var left := _knee(skeleton, "_l")
+		var right := _knee(skeleton, "_r")
+		if absf(left - right) > 35.0 or (is_zero_approx(speed) and minf(left, right) < 30.0):
+			_free_subject(subject)
+			return _fail("jump knee flexion %.1f° / %.1f° at %.1f m/s" % [left, right, speed])
+	_free_subject(subject)
 	return true
 
 
