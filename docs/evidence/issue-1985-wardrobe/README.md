@@ -30,13 +30,29 @@ that covers a saved layer and lasts until the player quits. This keeps the
 Cancel restores the look from before reshaping. The existing Saved Outfit menu
 remains available for editing the underlying layers.
 
-## Originality
+## Against the reference
 
 The [UI art direction](../../art-direction/README.md#ui-and-ux-227) names Guild
-Wars 2 character creation. The [character creation guide](https://wiki.guildwars2.com/wiki/Character_creation)
-is linked for context. External image access was denied during review, so
-comparison with an individual external frame remains open. The target here is
-a clear order of choices with an unobstructed view of the person being dressed.
+Wars 2 character creation. The 1920 × 1080 capture was compared with
+[this frame of its hair and colour step](https://wiki.guildwars2.com/images/7/7d/Sylvari_Character_Creation.jpg)
+from the public [character creation guide](https://wiki.guildwars2.com/wiki/Character_creation).
+The frame is linked, not stored here.
+
+| What the frame does | The wardrobe |
+| --- | --- |
+| The person stands free of every panel | The same: nothing covers the figure |
+| Pictures show each choice, and an outline marks the current one | The same, and each piece also has a name, its kind and the word Worn |
+| The person fills half the screen, close to the part being changed | The whole figure is small. **Inspect** moves close, but only when asked |
+| Painted backdrop, brushed panel edges and lettering of its own | Flat slate, straight lines and plain lettering |
+| Colours are chosen below the pictures | There is no dye step yet |
+
+The layout reads as clearly as the frame. Its look does not reach it: the frame
+and the lettering are the largest gap, then how close the view stands.
+
+## Originality
+
+The target taken from the reference is a clear order of choices with an
+unobstructed view of the person being dressed.
 The amber focus outline stays
 separate from the diamond and word telling you what is worn. The warm, grainy
 slate behind the garments contrasts with the cool light around the figure.
