@@ -1,0 +1,66 @@
+# The settings trial
+
+Part of [#2064](https://github.com/devantler-tech/world-at-ruin/issues/2064).
+Start with `WAR_SETTINGS=1`, then press F10 or Start, or choose Settings. In
+the world, Escape and right click work too. Without the switch nothing changes.
+
+## The page at 800 × 450
+
+| What | Frame |
+| --- | --- |
+| Controls: camera speed, inverted look and every key and button | ![Controls](controls.jpg) |
+| A key that is already in use | ![Conflict](conflict.jpg) |
+| Picture: window, quality, frame limit and field of view | ![Picture](picture.jpg) |
+| Reading at the largest text size, with stronger contrast and less motion | ![Reading](reading.jpg) |
+| Save and quit asks first | ![Quit](quit.jpg) |
+| The standard choices | ![Standard](standard.jpg) |
+
+The frames come from Godot 4.8 with software rendering. They show layout, not speed.
+
+## What each picture quality costs
+
+The same view of the cave at 800 × 450, in three rounds with a new process for
+each level. The time is the middle of the three rounds.
+
+| Level | Frame time (ms) | Render memory (bytes) | What it does |
+| --- | --- | --- | --- |
+| Low | 729.5 | 13,954,315 | Half of each dimension, no edge smoothing |
+| Balanced | 995.2 | 18,087,115 | 75% of each dimension, 2× edge smoothing |
+| Full | 1,595.3 | 24,754,315 | As before, 4× edge smoothing |
+
+Low softens edges and distant lettering most. Menus stay sharp at every level.
+Software rendering on a shared computer gives these times, so only the
+comparison counts. Repeat it with `tools/measure-picture.sh OUTPUT`.
+
+## Two ten-minute walks
+
+`tools/first-walk.sh settings-small` uses the keyboard at 800 × 450 and moves
+Interact to K. `tools/first-walk.sh settings-wide` uses a virtual controller at
+2400 × 800 and moves it to LB. Both change text size, contrast, motion, picture,
+sound and camera, attune the shrine with the new binding, save and quit, and find
+every choice again after a restart. The character and the shrine are unchanged.
+
+A missing, damaged, read-only or newer settings file starts the game with the
+standard choices and one message. The character and world files kept their
+checksums in all four cases.
+
+## Reference and remaining gaps
+
+The reference is the
+[Guild Wars 2 hair and colour screen](https://wiki.guildwars2.com/images/7/7d/Sylvari_Character_Creation.jpg),
+through the notes in the [wardrobe comparison](../issue-1985-wardrobe/README.md#against-the-reference).
+
+| Check | Reference | This page |
+| --- | --- | --- |
+| Focus | The chosen picture has an outline, and the subject is clear of the panel | The section, the focused value and the heading share one amber |
+| Material | Painted backdrop, brushed edges, distinctive lettering | A warm rim with fine scratches; the corners and faces still look flat |
+| At a glance | Pictures tell the choices apart | Names and arrows are readable, but the sections have no symbols |
+| Small size | The figure and the panel are separate regions | The bright Back button draws the eye before the current choice |
+
+The page is below the art bar, so it stays off by default.
+
+## Originality
+
+The sun, the cut corners and the scratches are drawn by code in the colours the
+game already has. Tabs, rows and a question before quitting are ordinary
+conventions. No outside picture, font, sound or layout is part of the game.
