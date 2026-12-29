@@ -409,8 +409,6 @@ func _test_shader_source_contract(constants: Dictionary) -> void:
 		"terrain_cell_hash(cell,0u),terrain_cell_hash(cell,7u));",
 		"vec2centre=cell+0.15+0.7*jitter;",
 		"floatd=length(uv-centre);",
-		"if(d<f1){",
-		"f1=d;c1=centre;id=cell;",
 		"returnstep(0.60,terrain_cell_hash(terrain_slab_block(id),19u));",
 		"vec2q=floor(id*0.5);vec2pair=q*2.0;floath=terrain_cell_hash(q,31u);if(h<0.30){returnpair;}if(h<0.55){returnvec2(pair.x,id.y);}if(h<0.80){returnvec2(id.x,pair.y);}returnid;",
 		"id=terrain_slab_block(id);",
@@ -426,6 +424,20 @@ func _test_shader_source_contract(constants: Dictionary) -> void:
 	for law in partition_laws:
 		if not compact_partition.contains(law):
 			_fail("shader partition parity law is missing: %s" % law)
+	# The nearest centres can be kept with branches or without them. Both give the same
+	# order, ties included. The one without branches is cheaper to draw (#548).
+	var searches := [
+		["if(d<f1){", "f1=d;c1=centre;id=cell;"],
+		[
+			"c3=d<f3?(d<f2?c2:centre):c3;c2=d<f2?(d<f1?c1:centre):c2;c1=d<f1?centre:c1;",
+			"f4=min(f4,max(d,f3));f3=min(f3,max(d,f2));f2=min(f2,max(d,f1));f1=min(f1,d);",
+			"id=floor(c1);id2=floor(c2);id3=floor(c3);",
+		],
+	]
+	var complete := searches.filter(func(laws: Array) -> bool:
+		return laws.all(func(law: String) -> bool: return compact_partition.contains(law)))
+	if complete.size() != 1:
+		_fail("shader partition must keep the nearest centres in one of the two known ways")
 	var ground_laws := [
 		"uniformfloatdrift_scale=0.055;",
 		"uniformfloatplate_scale=0.85;",
