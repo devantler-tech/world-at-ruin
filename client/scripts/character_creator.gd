@@ -172,6 +172,23 @@ func _update_prompts(device: int, blurb: Label, cancel: Button) -> void:
 		cancel.text = InputDevice.action_prompt("ui_cancel", device, "Cancel")
 
 
+func _frame_preview(panel: Control) -> void:
+	var window := get_viewport().get_visible_rect().size
+	if window.y <= 0.0:
+		return
+	# Keep the normal perspective if the centre has room for half the
+	# silhouette, including outstretched hands.
+	if window.x * 0.5 - panel.size.x >= window.y * 0.2:
+		_camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+		return
+	# Centre the figure in the remaining space without moving the camera
+	# into a cave wall. Keep the vertical field of view and shift the
+	# projection by half the panel width, expressed on the near plane.
+	var height := 2.0 * _camera.near * tan(deg_to_rad(_camera.fov) * 0.5)
+	var offset := Vector2(-0.5 * panel.size.x * height / window.y, 0)
+	_camera.set_frustum(height, offset, _camera.near, _camera.far)
+
+
 func _build_portrait_rig() -> void:
 	var eye := _player.global_position + Vector3(0, 1.25, 0)
 	# The third-person camera sits behind the body looking the way it faces,
@@ -208,6 +225,9 @@ func _build_panel() -> void:
 	# scattered through the builders (#270).
 	panel.theme = UiTheme.creator_theme()
 	add_child(panel)
+	get_viewport().size_changed.connect(_frame_preview.bind(panel))
+	panel.resized.connect(_frame_preview.bind(panel))
+	_frame_preview(panel)
 
 	var column := VBoxContainer.new()
 	column.name = "Column"
