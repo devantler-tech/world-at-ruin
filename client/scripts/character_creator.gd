@@ -75,6 +75,8 @@ var first_run := false
 var _player: Player
 var _recipe: Dictionary
 var _initial_recipe: Dictionary
+var _initial_wardrobe: Dictionary
+var _wardrobe: WardrobeView
 var _shape_sliders := {}
 var _bone_sliders := {}
 var _outfit_pickers := {}
@@ -94,17 +96,36 @@ func open(player: Player, initial: Dictionary, p_first_run: bool) -> void:
 	_player = player
 	_recipe = initial.duplicate(true)
 	_initial_recipe = initial.duplicate(true)
+	_initial_wardrobe = player.wardrobe.duplicate()
 	first_run = p_first_run
 	_player.control_enabled = false
 	_player.set_character(_recipe)
+	_bind_pad("ui_accept", JOY_BUTTON_A)
+	_bind_pad("ui_cancel", JOY_BUTTON_B)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_build_portrait_rig()
 	_build_panel()
 	_sync_sliders_from_recipe()
 
 
+## Godot can supply the D-pad without supplying accept or cancel. Borrow
+## those two buttons only while the creator has control of the player.
+func _bind_pad(action: StringName, button: JoyButton) -> void:
+	var event := InputEventJoypadButton.new()
+	event.device = -1
+	event.button_index = button
+	if not InputMap.action_has_event(action, event):
+		InputMap.action_add_event(action, event)
+		tree_exiting.connect(func() -> void: InputMap.action_erase_event(action, event), CONNECT_ONE_SHOT)
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel") and not first_run:
+	if not event.is_action_pressed("ui_cancel"):
+		return
+	if _wardrobe != null:
+		_back_to_body()
+		get_viewport().set_input_as_handled()
+	elif not first_run:
 		_close(false)
 		get_viewport().set_input_as_handled()
 
@@ -170,6 +191,7 @@ func _build_portrait_rig() -> void:
 
 func _build_panel() -> void:
 	var panel := PanelContainer.new()
+	panel.name = "Creator"
 	panel.set_anchors_preset(Control.PRESET_LEFT_WIDE)
 	panel.custom_minimum_size = Vector2(360, 0)
 	# The authored look, applied at the panel root so every control below it
@@ -179,6 +201,7 @@ func _build_panel() -> void:
 	add_child(panel)
 
 	var column := VBoxContainer.new()
+	column.name = "Column"
 	column.add_theme_constant_override("separation", 6)
 	panel.add_child(column)
 
@@ -194,6 +217,19 @@ func _build_panel() -> void:
 	blurb.add_theme_font_size_override("font_size", UiTheme.FONT_BODY)
 	blurb.add_theme_color_override("font_color", COL_DIM)
 	column.add_child(blurb)
+
+	# The wardrobe stays an opt-in preview until its panels and lettering reach
+	# the art direction (docs/evidence/issue-1985-wardrobe/README.md).
+	var first_control: Button = null
+	var wardrobe_enabled := OS.get_environment("WAR_WARDROBE") == "1"
+	if wardrobe_enabled:
+		first_control = Button.new()
+		first_control.name = "Wardrobe"
+		first_control.text = "WARDROBE    ▸"
+		first_control.add_theme_font_size_override("font_size", UiTheme.FONT_PROMPT)
+		first_control.add_theme_color_override("font_color", COL_EMBER)
+		first_control.pressed.connect(_open_wardrobe)
+		column.add_child(first_control)
 
 	# The archetypes are the PRIMARY surface: named choices with a line saying
 	# what each one is, not a row of terse buttons above a parameter dump. The
@@ -228,7 +264,6 @@ func _build_panel() -> void:
 	# roster asks the player to imagine each option and lets them inspect only
 	# the one body currently on screen; portraits make the four comparable at a
 	# glance, which is the actual function of a character-choice surface (#293).
-	var first_preset: Button = null
 	for preset_name in PRESETS:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
@@ -263,12 +298,12 @@ func _build_panel() -> void:
 			caption.add_theme_color_override("font_color", COL_DIM)
 			text_column.add_child(caption)
 
-		if first_preset == null:
-			first_preset = choice
+		if first_control == null:
+			first_control = choice
 
 	# Outfit and skin stay on the primary surface: they ARE named choices, which
 	# is what the art direction asks the creator to lead with.
-	var outfit := _add_section(content, "OUTFIT")
+	var outfit := _add_section(content, "SAVED OUTFIT" if wardrobe_enabled else "OUTFIT")
 	# Only regions something can actually be put in. #251 declared the whole
 	# specified wardrobe (#222) up front so the vocabulary is settled before the
 	# garments arrive, which means most regions have no baked piece yet — and a
@@ -315,7 +350,48 @@ func _build_panel() -> void:
 	# the container layout gives every slider and button automatic focus
 	# neighbours from there. (open() adds this node to the tree before calling
 	# _build_panel, so the control is focusable here.)
-	first_preset.grab_focus()
+	first_control.grab_focus()
+
+
+func _open_wardrobe() -> void:
+	$Creator.hide()
+	_wardrobe = WardrobeView.new()
+	add_child(_wardrobe)
+	_wardrobe.open(self)
+
+
+func _back_to_body() -> void:
+	_wardrobe.hide()
+	_wardrobe.queue_free()
+	_wardrobe = null
+	$Creator.show()
+	$Creator/Column/Wardrobe.grab_focus()
+
+
+## Session looks cover saved clothing. Taking one off reveals that same
+## garment, including its original layer order and save version.
+func choose_garment(slot: String, layer: String, piece: String) -> void:
+	if piece in WardrobeGear.PIECES:
+		if _player.wardrobe.get(slot) == piece:
+			_player.wardrobe.erase(slot)
+		else:
+			_player.wardrobe[slot] = piece
+	else:
+		var current := String(_worn_by_layer(slot).get(layer, ""))
+		var uncovered := _uncover_layer(slot, layer)
+		if current != piece:
+			_set_recipe_equipment(slot, layer, piece)
+		elif not uncovered:
+			_set_recipe_equipment(slot, layer, "")
+	_sync_sliders_from_recipe()
+	_player.set_character(_recipe)
+
+
+func _uncover_layer(slot: String, layer: String) -> bool:
+	var overlay := String(_player.wardrobe.get(slot, ""))
+	if overlay != "" and WardrobeGear.PIECES[overlay]["layer"] == layer:
+		return _player.wardrobe.erase(slot)
+	return false
 
 
 ## Sorts shape names into the SHAPE_GROUPS sections, in declared order, keeping
@@ -535,8 +611,11 @@ func _add_layer_outfit_picker(into: Container, slot: String, layer: String) -> v
 	picker.item_selected.connect(func(index: int) -> void:
 		if _syncing:
 			return
-		_set_recipe_equipment(slot, layer, CreatorNames.saved_name_at(picker, index))
-		_say_what_is_hidden(slot)
+		_uncover_layer(slot, layer)
+		var choice := CreatorNames.saved_name_at(picker, index)
+		if choice != _worn_by_layer(slot).get(layer, ""):
+			_set_recipe_equipment(slot, layer, choice)
+		_sync_sliders_from_recipe()
 		_player.set_character(_recipe))
 	row.add_child(picker)
 	if not _outfit_pickers.has(slot):
@@ -547,11 +626,13 @@ func _add_layer_outfit_picker(into: Container, slot: String, layer: String) -> v
 ## Says on the row that a chosen garment is hidden by another one. Without it,
 ## choosing goggles under a helm looks like a menu that does nothing. Only the
 ## words on the button change; the saved name is the item's metadata.
-func _say_what_is_hidden(slot: String) -> void:
-	var visible_pieces := CharacterFactory.pieces_to_wear(_recipe.get("equipment", {}))
+func _say_what_is_hidden(slot: String, visible_pieces: PackedStringArray) -> void:
 	var pickers: Dictionary = _outfit_pickers[slot]
+	var overlay: Dictionary = WardrobeGear.PIECES.get(_player.wardrobe.get(slot, ""), {})
 	for layer: String in pickers:
 		var picker := pickers[layer] as OptionButton
+		# Choosing the already saved piece (or Nothing) removes its cover.
+		picker.allow_reselect = overlay.get("layer") == layer
 		var piece_name := CreatorNames.saved_name_at(picker, picker.selected)
 		var words := picker.get_item_text(picker.selected)
 		if piece_name != "" and piece_name not in visible_pieces:
@@ -562,14 +643,32 @@ func _say_what_is_hidden(slot: String) -> void:
 ## Adds a garment to a menu with its picture beside its name.
 func _add_garment_choice(picker: OptionButton, piece_name: String) -> void:
 	CreatorNames.add_choice(picker, piece_name)
-	var picture := GarmentPicture.new()
-	picture.setup(piece_name)
-	add_child(picture)
-	_garment_pictures.append(picture)
 	var index := picker.item_count - 1
-	picker.set_item_icon(index, picture.get_texture())
+	picker.set_item_icon(index, garment_picture(piece_name))
 	picker.get_popup().set_item_icon_max_width(index, GARMENT_IN_MENU)
 	picker.add_theme_constant_override("icon_max_width", GARMENT_ON_BUTTON)
+
+
+## Both surfaces share a single photograph. The wardrobe requests only the
+## pieces in the current group, still taken one per frame by the creator.
+func garment_picture(piece_name: String, large := false) -> Texture2D:
+	var picture: GarmentPicture
+	for existing in _garment_pictures:
+		if existing.piece_name == piece_name:
+			picture = existing
+			break
+	if picture == null:
+		picture = GarmentPicture.new()
+		picture.setup(piece_name)
+		add_child(picture)
+		_garment_pictures.append(picture)
+	# When the card outgrows its small menu icon, draw the same mesh
+	# once more at double resolution. No second mesh or photograph.
+	if large and picture.size == GarmentPicture.PIXELS:
+		picture.size *= 2
+		if picture.is_taken:
+			picture.render_target_update_mode = SubViewport.UPDATE_ONCE
+	return picture.get_texture()
 
 
 ## The regions the OUTFIT section offers a picker for: every declared region
@@ -795,6 +894,7 @@ func _on_preset(preset_name: String) -> void:
 		return
 	_recipe = recipe.duplicate(true)
 	_recipe.erase("comment")
+	_player.wardrobe.clear()
 	_player.set_character(_recipe)
 	_sync_sliders_from_recipe()
 
@@ -806,12 +906,13 @@ func _sync_sliders_from_recipe() -> void:
 		(_shape_sliders[shape_name] as HSlider).value = shapes.get(shape_name, 0.0)
 	for spec: Array in writable_bone_sliders():
 		(_bone_sliders[spec[0]] as HSlider).value = _recipe.get(spec[1], {}).get(spec[2], 1.0)
+	var visible_pieces := WardrobeGear.visible_pieces(_recipe.get("equipment", {}), _player.wardrobe)
 	for slot: String in _outfit_pickers:
 		var worn := _worn_by_layer(slot)
 		var pickers: Dictionary = _outfit_pickers[slot]
 		for layer: String in pickers:
 			CreatorNames.select_saved_name(pickers[layer], String(worn.get(layer, "")))
-		_say_what_is_hidden(slot)
+		_say_what_is_hidden(slot, visible_pieces)
 	if _skin_picker != null:
 		CreatorNames.select_saved_name(_skin_picker, String(_recipe.get("skin", "")))
 	_syncing = false
@@ -890,9 +991,9 @@ func _close(apply_changes: bool) -> void:
 		applied.emit(_recipe)
 	elif not first_run:
 		# Rebuild the body the recipe on disk describes.
+		_player.wardrobe = _initial_wardrobe
 		var saved = CharacterStore.load_saved()
-		if saved is Dictionary:
-			_player.set_character(saved)
+		_player.set_character(saved if saved is Dictionary else _initial_recipe)
 	_player.control_enabled = true
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if _camera != null:
