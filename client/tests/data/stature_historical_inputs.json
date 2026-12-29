@@ -45,7 +45,6 @@
     "res://tests/data/historical_elder_recipe.json": "953729a1bc9382405011f2205ae78b15e30cc289629896fba738af520b507366",
     "res://recipes/villager.json": "03f25e75f409c1072cc6d8d1ffd2f64df122eef38b1183563695ab02ca17ee46",
     "res://recipes/wanderer.json": "7d8655bfa6dfe8ed9127aabcb358d877f3e58ff4fbdedc19c9f46dcb1218f00f",
-    "res://scripts/breathing_idle.gd": "f9368ee9aeb4ceec90cf8968d36d54c3ff21dedb4e8376509345acc159216e8a",
     "res://scripts/ragged_cloth.gd": "b0a9d040b1e9b32d713577a03cac42a44dae1c9919a8c8cf9eaf343aebb79d5e",
     "res://scripts/ragged_drape.gd": "526451dcc126b5c20688df6a3b686863b7e6700ce86d5d9380f5b77ae4872b15",
     "res://tests/data/golden_recipe_v1.json": "2cccdf8f3d27f48cb6c0af8aee50bdf7f814a197dbf4f9e607a2923a6aa9bc4a",
