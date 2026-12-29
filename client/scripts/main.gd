@@ -1077,6 +1077,7 @@ func _open_creator(first_run: bool) -> void:
 			initial = { "version": 1 }
 	_creator = CharacterCreator.new()
 	add_child(_creator)
+	var initial_wardrobe := _player.wardrobe.duplicate()
 	_creator.applied.connect(func(recipe: Dictionary) -> void:
 		# Only claim the body changed if it was actually recorded. The store can
 		# refuse between opening the creator and applying, and showing the new
@@ -1111,6 +1112,7 @@ func _open_creator(first_run: bool) -> void:
 			# body, so fall back to it. Leaving the edit up in that case would
 			# contradict the notice below on exactly the paths load_saved() cannot
 			# answer for, which is the one case the player has no way to check.
+			_player.wardrobe = initial_wardrobe
 			var on_disk = CharacterStore.load_saved()
 			if on_disk is Dictionary:
 				_player.set_character(on_disk)
