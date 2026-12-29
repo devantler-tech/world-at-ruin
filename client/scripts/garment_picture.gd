@@ -46,6 +46,19 @@ func take() -> bool:
 	if mesh == null:
 		return false
 	mesh.name = "Garment"
+	# Isolated pictures always render at rest. The helm, gloves and
+	# goggles would otherwise keep all body morphs just for icons. The
+	# full boot shafts also outlive their wearers unless the image lets go.
+	if piece_name in CharacterFactory.WORN_SURFACES or piece_name == "boots_worn":
+		var rest := ArrayMesh.new()
+		for i in mesh.mesh.get_surface_count():
+			var geometry := mesh.mesh.surface_get_arrays(i)
+			geometry[Mesh.ARRAY_WEIGHTS] = null
+			geometry[Mesh.ARRAY_BONES] = null
+			rest.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, geometry)
+			rest.surface_set_material(i, mesh.get_active_material(i))
+		mesh.skin = null
+		mesh.mesh = rest
 	# A shared mesh may already be on the moving model. Use its rest bounds
 	# here, or the renderer can cull small details such as finger rings.
 	mesh.custom_aabb = mesh.mesh.get_aabb().grow(0.02)
