@@ -176,6 +176,10 @@ type World struct {
 	// golden is unchanged.
 	SweptCollision bool
 
+	// Ruins opts the zone into static obstacle collision. Nil preserves the
+	// original bounds-only movement and all historical hash fixtures.
+	Ruins *Ruins
+
 	bounds Bounds
 	ents   map[EntityID]*Entity
 	order  []EntityID // ascending EntityID; rebuilt when the membership changes
@@ -303,9 +307,9 @@ func (w *World) Step() {
 // integrate is the plain movement pass. For each entity, in ascending-ID order,
 // it clamps the intent to the entity's max speed, converts the per-second
 // velocity into a per-tick displacement by integer division, and clamps the new
-// position into the navmesh bounds. Integer division truncates toward zero —
+// position to the bounds and optional ruins. Integer division truncates toward zero —
 // deterministically — so the same inputs always yield the same positions. This
-// is discrete collision: overlap is resolved only afterwards by separate, which
+// is discrete actor collision: overlap is resolved afterwards by separate, which
 // a fast enough mover can skip (the tunneling gap SweptCollision closes).
 func (w *World) integrate() {
 	for _, id := range w.order {
@@ -320,7 +324,7 @@ func (w *World) integratedTarget(e *Entity) Vec3 {
 	v := clampSpeed(e.Intent, e.MaxSpeed)
 	// mm/s / (ticks/s) = mm/tick; integer division truncates toward zero.
 	disp := Vec3{X: v.X / TickHz, Y: v.Y / TickHz, Z: v.Z / TickHz}
-	return w.bounds.clamp(e.Pos.Add(disp))
+	return w.constrain(e.Pos, e.Pos.Add(disp), e.Radius)
 }
 
 // clampSpeed limits the horizontal (ground-plane) speed of v to maxSpeed mm/s,

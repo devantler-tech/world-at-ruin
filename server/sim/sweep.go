@@ -130,7 +130,13 @@ func (w *World) integrateSwept() {
 	}
 
 	for _, id := range w.order {
-		w.ents[id].Pos = alongPath(starts[id], full[id], stopAt[id])
+		e := w.ents[id]
+		end := alongPath(starts[id], full[id], stopAt[id])
+		if end != full[id] && w.Ruins != nil {
+			// A shortened diagonal may touch a different static face.
+			end = w.constrain(starts[id], end, e.Radius)
+		}
+		e.Pos = end
 	}
 }
 

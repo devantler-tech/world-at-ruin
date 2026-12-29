@@ -528,6 +528,66 @@ go run ./cmd/zone -listen :8443 -tls-cert cert.pem -tls-key key.pem -agones \
   -agones-admission-public-key /var/run/world-at-ruin/admission/public.pem
 ```
 
+## Opt-in collision with ruins
+
+Part of #1463. The current zone knows its outer bounds and other actors.
+To make it stop a capsule at stone too, pass the operator option
+`-ruin-footprints ../client/registries/ruin_footprints.json` from `server/`.
+The default is empty and reads no file. An explicit missing or invalid layout
+fails startup. Supply the same file to the server and game for a trial.
+Wire v3 does not negotiate geometry, speed, radius or hold time.
+
+### Where the solids come from
+
+[WorldGen](../client/scripts/world_gen.gd) places 44 ruin sites from seed
+1409 and builds the Wardens' Shrine. Local physics uses convex colliders
+for standing and fallen columns, rubble, the seven shrine stones and the hearth.
+The broken walls use triangle meshes. The [bake](../client/tools/ruin_footprints.gd)
+instantiates that world, visits the shrine first, then sites and bodies in
+construction order. It reads enabled collision children in world space,
+including offsets inside fallen columns. For a wall, it merges touching
+courses in local X before transforming each solid run. Taking one hull over
+the whole wall would seal the openings.
+
+Format 1 stores the seed and 200 counterclockwise convex rings of integer
+`[x, z]` pairs in millimetres. Round before taking the hull, start at the least
+pair and close implicitly. These are ground-plane projections. A leaning
+stone blocks its projected extent, and jumping does not clear low rubble.
+Terrain, vertical clearance and dynamic actor prediction remain separate.
+
+### Contact order and cost
+
+The zone builds a 4 m grid once. Each sweep visits cells in increasing X
+then Z and polygons in file order. Repeated candidates only affect min/max.
+A sweep covering more than 64 cells visits the complete list once. Clamp to
+bounds, sweep X, then sweep Z at the resolved X. The forbidden interval on
+each axis comes from parallel edge offsets and circular vertex arcs, rounded
+outward to whole millimetres. Touching is legal. The free component of a
+diagonal step can slide along the stone. Separation pushes use the same test.
+
+A centre already inside stone spends that tick escaping along the nearest
+clear cardinal ray in bounds. Ties prefer −X, +X, −Z, +Z. Overlapping solids
+extend the search. If every ray is blocked the centre stays put.
+
+Run from the repository root with the pinned Godot 4.8 and Go 1.27.5.
+Regenerate the registry only when the authored layout changes. The test
+rebuilds it in memory and checks the exact bytes.
+
+```sh
+godot --headless --editor --quit --path client
+godot --headless --path client --script res://tools/ruin_footprints.gd
+./tools/run-client-test.sh ruin_footprints_test
+go -C server run ./cmd/groundgoldens -ruins ../client/registries/ruin_footprints.json > client/tests/data/ruin_step_goldens.json
+go -C server test -race -count=1 ./cmd/zone ./sim ./zonesock ./internal/groundgoldens
+GOMAXPROCS=1 go -C server test -run '^$' -bench '^BenchmarkRuinTick$' -benchmem -benchtime=1s -count=3 ./sim
+```
+
+The benchmark restores the same contacts on every tick for 4,096 moving
+capsules, the largest existing separation workload. Compare the default,
+the shipped layout and nine extra distant copies. The 30 Hz budget is
+33.33 ms for a tick. This measures a full simulation step with position
+restoration and excludes network and rendering costs.
+
 ## Opt-in private claiming
 
 `-private-claims` joins the sealed SDK observation with the private mutual-TLS
