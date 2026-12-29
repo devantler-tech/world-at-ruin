@@ -189,22 +189,12 @@ the permanent blocking policy.
   repository check and its positive, collision and incomplete-inventory controls.
 
 - **CI, CD and releases:**
-  - **Link checking remains blocking under rate limits.** `lychee.toml` permits five retries
-    with exponential backoff while retaining Godot-specific request pacing. A fatal MegaLinter
-    pre-command tests and builds `tools/lychee-retry/main.go` as its executable adapter, then
-    runs the real HTTP controls against that adapter, its own lychee binary and the production
-    config. The adapter uses native extraction, refuses extraction warnings, and deduplicates
-    citations. Request timeouts, resets, Lychee connection failures and responses with HTTP
-    429, 500, 502, 503 or 504 share the same bounded budget. An initial HTTP 403 from the jscpd
-    funding page gets one retry of the original URL. A repeated denial remains blocking.
-    Other persistent retryable failures exhaust six attempts. Healthy pages and 404s receive
-    one request. The adapter rejects malformed,
-    incomplete or inconsistent reports. Local validation: run the two Go tests named in
-    `.mega-linter.yml`, build the adapter, and set `LYCHEE_VALIDATOR` to that binary for the HTTP
-    tests. Go and lychee are required; requests use a local fixture. Never accept an error status
-    or exclude a valid host to make lint pass. Remove the adapter only after a released native
-    validator passes these same real HTTP controls. CLI remaps are applied once; configuration
-    remaps are refused until supported without replaying them.
+  - **A dead link fails the lint job, a site that is down doesn't.** The shared
+    `tolerate-unavailable-sites` action installs the link check before MegaLinter. A missing page, an
+    unknown host name, an invalid certificate and a missing file still fail. A site that refuses, limits
+    or doesn't answer gives a warning on the run, and the shared `show-unchecked-links` action lists it.
+    `lychee.toml` keeps the pause between requests to Godot's documentation. Change the check itself in
+    [the shared repository](https://github.com/devantler-tech/.github/tree/main/.github/actions/tolerate-unavailable-sites).
   - `ci.yaml` (`pull_request` + `merge_group`) lints, tests and analyses. It is the gate on a
     change. Its required aggregate includes a reachable-vulnerability scan for both Go modules.
     A new PR run cancels the previous initial CI run for that PR. Manual re-runs and

@@ -1,15 +1,6 @@
 # MegaLinter passes this file to lychee with --config when it exists at the repository root
-# (verified: an invalid value here fails the lint job). The timeout in .mega-linter.yml is
-# passed on the command line alongside it and still applies.
-
-# Brief rate limits can outlast the default three retries even with host pacing.
-# Allow five retries (six attempts total), retaining lychee's exponential backoff.
-# The MegaLinter adapter owns this budget for temporary transport failures and HTTP
-# 429, 500, 502, 503 and 504.
-# Nested native retries are disabled so mixed outcomes share six attempts.
-# Persistent errors and dead links still fail.
-# tools/lychee-retry/lychee_test.go exercises this policy with the CI binary.
-max_retries = 5
+# (verified: an invalid value here fails the lint job). The link check sets the timeout and the number
+# of retries itself, so they are not set here.
 
 # docs.godotengine.org rate-limits bursts. Several Godot class pages are cited from the same
 # documents, and lychee fetches URLs concurrently, so the host answers the first request and
