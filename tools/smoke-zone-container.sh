@@ -56,8 +56,8 @@ trap cleanup EXIT
 layout_id="$(docker create --network none "$image")"
 packed_layout="$credentials/ruin_footprints.json"
 if ! timeout 15s docker cp "$layout_id:$ruin_layout" "$packed_layout" ||
-   [[ ! -f "$packed_layout" || -L "$packed_layout" ]] ||
-   ! cmp -s "$root/client/registries/ruin_footprints.json" "$packed_layout"; then
+  [[ ! -f "$packed_layout" || -L "$packed_layout" ]] ||
+  ! cmp -s "$root/client/registries/ruin_footprints.json" "$packed_layout"; then
   echo 'zone image must carry the exact client ruin layout' >&2
   exit 1
 fi
@@ -68,7 +68,7 @@ layout_id=""
 open="$(run_fixed_zone -ticks 90)"
 blocked="$(run_fixed_zone -ticks 90 -ruin-footprints "$ruin_layout")"
 if [[ "$open" != 'zone: entities=3 tick=90 hash=c98a609cc047d5fe' ||
-      "$blocked" != 'zone: entities=3 tick=90 hash=348a253ca86d97e6' ]]; then
+  "$blocked" != 'zone: entities=3 tick=90 hash=348a253ca86d97e6' ]]; then
   echo 'zone container did not match the pillar contact scenario and its control' >&2
   exit 1
 fi
