@@ -1,0 +1,9 @@
+{
+  "version": "next",
+  "date": "2026-12-29",
+  "title": "Solid edges on the raised stone",
+  "notes": [
+    "In the stone preview, the ground now follows the edge you see. Even a small tip of a slab can hold you up. Bare gaps stay open.",
+    "The preview stays off by default. Some edges still look too straight."
+  ]
+}

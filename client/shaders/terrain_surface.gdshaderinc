@@ -141,16 +141,23 @@ void terrain_plates(
 	f2 = 1000.0;
 	f3 = 1000.0;
 	f4 = 1000.0;
-	id = base;
 	c1 = base;
 	c2 = base;
 	c3 = base;
-	id2 = base;
-	id3 = base;
+	// Lower bounds for BOTH outer rows or columns, using the same centre
+	// inset as the per-cell check. Once the nearer of the two cannot reach
+	// the fourth place, neither can the farther one. Keep ties in visit order.
+	vec2 outer = min(base + 2.0 + 0.15 - uv, uv - (base - 2.0) - 0.85);
 	// Nearest rows and columns first (0, 1, -1, 2, -2), so most of the outer
 	// ring is ruled out before it is hashed.
 	for (int j = 0; j < 5; j++) {
+		if (j >= 3 && outer.y * outer.y > f4 * f4) {
+			break;
+		}
 		for (int i = 0; i < 5; i++) {
+			if (i >= 3 && outer.x * outer.x > f4 * f4) {
+				break;
+			}
 			vec2 turn = vec2(float(i), float(j));
 			vec2 cell = base + ceil(turn * 0.5) * (2.0 * mod(turn, 2.0) - 1.0);
 			// A centre lies at least 0.15 inside its cell. One that cannot be
@@ -164,35 +171,23 @@ void terrain_plates(
 				terrain_cell_hash(cell, 7u));
 			vec2 centre = cell + 0.15 + 0.7 * jitter;
 			float d = length(uv - centre);
-			if (d < f1) {
-				f4 = f3;
-				f3 = f2;
-				c3 = c2;
-				id3 = id2;
-				f2 = f1;
-				c2 = c1;
-				id2 = id;
-				f1 = d;
-				c1 = centre;
-				id = cell;
-			} else if (d < f2) {
-				f4 = f3;
-				f3 = f2;
-				c3 = c2;
-				id3 = id2;
-				f2 = d;
-				c2 = centre;
-				id2 = cell;
-			} else if (d < f3) {
-				f4 = f3;
-				f3 = d;
-				c3 = centre;
-				id3 = cell;
-			} else if (d < f4) {
-				f4 = d;
-			}
+			// Insert back to front. In each slot d can displace the current
+			// centre, or push its predecessor into the slot. The distance is
+			// d clamped between the two old distances.
+			c3 = d < f3 ? (d < f2 ? c2 : centre) : c3;
+			c2 = d < f2 ? (d < f1 ? c1 : centre) : c2;
+			c1 = d < f1 ? centre : c1;
+			f4 = min(f4, max(d, f3));
+			f3 = min(f3, max(d, f2));
+			f2 = min(f2, max(d, f1));
+			f1 = min(f1, d);
 		}
 	}
+	// Every centre is at least 0.15 inside its cell. Recover its identity
+	// once, instead of carrying three more vectors through the search.
+	id = floor(c1);
+	id2 = floor(c2);
+	id3 = floor(c3);
 }
 
 // How a fragment's coverage divides between the three nearest plates, as

@@ -103,6 +103,7 @@ func _ready() -> void:
 		and _check_ground_fades(subject)
 		and _check_ground_fades_feet(subject)
 		and _check_lip_eases(subject)
+		and _check_grade_ends()
 		and _check_tolerance_follows_floor()
 		and _check_standing_plant(subject, true)
 		and _check_standing_plant(subject, false, true)
@@ -864,6 +865,23 @@ func _check_lip_eases(subject: Dictionary) -> bool:
 	if worst > limit:
 		return _fail("a %.2f m lip moved a ground target %.4f m in one tick, above %.4f m" % [LIP_HEIGHT_M, worst, limit])
 	print("lip: a %.2f m lip moves each ground target at most %.4f m a tick (bound %.4f m)" % [LIP_HEIGHT_M, worst, limit])
+	return true
+
+
+## At running speed the last ground change on a slope can exceed the
+## single-tick ease. Once on level stone the pelvis must stop following it.
+func _check_grade_ends() -> bool:
+	var gait := WalkLocomotion.new()
+	gait.fit_steps = true
+	gait._ground_step = 1.0 / (60.0 * WalkLocomotion.GROUND_BLEND_SECONDS)
+	for height: float in [0.0, 0.03, 0.09, 0.15]:
+		gait._without_steps(2, height)
+	var drop := 0.0
+	for tick in 60:
+		drop = gait._without_steps(2, 0.15)
+	gait.free()
+	if not is_equal_approx(drop, 0.15):
+		return _fail("pelvis still following the grade after 60 stationary ticks: %f" % drop)
 	return true
 
 

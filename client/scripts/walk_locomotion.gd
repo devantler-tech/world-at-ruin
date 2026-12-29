@@ -82,6 +82,10 @@ extends Node
 ## skeleton the controller moves. The feet follow the terrain height under them,
 ## not its tilt: a planted foot keeps its standing orientation, so on a slope its
 ## sole meets the ground at the ankle but not along its whole length.
+## On the raised-stone trial, finish the blended pose against the supporting
+## edge of the shoe. An ankle alone can stand on ash with the toe inside rock.
+
+const ShoeSupport := preload("res://scripts/stone_soles.gd")
 
 ## Walk↔run pose crossfade. Short enough to keep sprint input responsive, but
 ## long enough to show a dozen-plus intermediate frames at 60 Hz. Smoothstep is
@@ -235,6 +239,8 @@ var _pose_edge_pelvis := Vector3.ZERO
 
 # The rig facts the planted legs are solved from, captured at bind.
 var _legs_ready := false
+var _soles: ShoeSupport
+var _lift := Vector2.ZERO
 var _lateral := Vector3.LEFT
 var _forward := Vector3.BACK
 var _pelvis := -1
@@ -248,6 +254,8 @@ var _run_reach := 0.0
 ## ground to stand on. Supplied by the controller; unset, the feet plant on the
 ## body's own flat ground plane (see "Feet on the ground under them").
 var ground_height: Callable
+var fit_steps := false
+var sole_support: Callable
 
 ## See [constant BODY_ON_GROUND_M]. The player sets it from its capsule's radius
 ## and steepest walkable slope, the most a resting capsule rides above the
@@ -286,6 +294,7 @@ var _planted := false
 ## Bind the driver to the newest recipe-built body. Character editing rebuilds
 ## that body in place, so the player keeps one driver and rebinds it.
 func bind(body: Node3D) -> void:
+	_soles = null
 	_skeleton = CharacterFactory.find_skeleton(body)
 	_body = body
 	_root_lift = body.position.y if body != null else 0.0
@@ -396,16 +405,27 @@ func advance_motion(
 		grounded: bool,
 		sprinting: bool,
 		delta: float,
-		vertical_speed: float = 0.0) -> void:
+		vertical_speed: float = 0.0,
+		fit_now: bool = true) -> void:
 	if _skeleton == null:
 		return
 	if _has_pose and grounded != _was_grounded:
 		_capture_pose_edge()
 	_has_pose = true
 	_was_grounded = grounded
+	_lift = Vector2.ZERO
 	_pose_motion(horizontal_speed, grounded, sprinting, delta, vertical_speed)
 	if not _pose_edge_rotations.is_empty():
 		_blend_pose_edge(delta)
+	if fit_now and fit_steps:
+		place_shoes(grounded)
+
+
+func place_shoes(grounded: bool) -> void:
+	if _legs_ready and ground_height.is_valid() and sole_support.is_valid() and _has_pose:
+		if _soles == null:
+			_soles = ShoeSupport.new(_skeleton)
+		_soles.place(ground_height, sole_support, _lift, grounded, _forward)
 
 
 ## Keep the pose the player actually saw, including the feet and pelvis that
@@ -577,6 +597,7 @@ func _pose_legs(phase: float, run_weight: float, travel_weight: float) -> void:
 		run_paths.append(resting.lerp(foot_path(cycle_position(phase, run_stance, right), run_stance,
 			_run_reach, RUN_FOOT_CLEARANCE_M), travel_weight))
 		forwards.append(lerpf(walk_paths[i].x, run_paths[i].x, run_weight))
+		_lift[i] = lerpf(walk_paths[i].y, run_paths[i].y, run_weight)
 	var grounds := _ground_offsets(forwards, lerpf(_walk_reach, _run_reach, run_weight) * travel_weight)
 	var walk_drop := WALK_PELVIS_DROP_M * travel_weight + _ground_lower
 	var run_drop := RUN_PELVIS_DROP_M * travel_weight + _ground_lower
@@ -719,7 +740,13 @@ func _without_steps(channel: int, sample: float) -> float:
 	var change := sample - _ground_previous[channel]
 	var surprise := change - _ground_change[channel]
 	if absf(surprise) > limit:
-		_ground_residual[channel] -= surprise
+		if fit_steps:
+			# The lip may end a slope. Extrapolating the last steep change
+			# every tick can move the pelvis metres while standing still.
+			_ground_residual[channel] -= change
+			_ground_change[channel] = 0.0
+		else:
+			_ground_residual[channel] -= surprise
 	else:
 		_ground_change[channel] = change
 	_ground_previous[channel] = sample

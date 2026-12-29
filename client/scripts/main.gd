@@ -245,7 +245,7 @@ func _ready() -> void:
 	add_child(_player)
 	# With the raised exposed-stone preview on, its slab lips are ledges the
 	# wanderer has to be able to walk up (#548); 0 otherwise, which is no step.
-	_player.enable_step(world.ground_plates_step_height())
+	_player.enable_step(world.ground_plates_step_height(), world.sole_support)
 	# Look along the first tunnel on the way out. The shrine lies behind solid rock
 	# from here, so facing it showed a dark wall instead of the light. The spine runs
 	# mouth, entrance, bend, main chamber; the wanderer wakes in that chamber.

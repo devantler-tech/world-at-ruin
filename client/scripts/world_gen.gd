@@ -111,6 +111,10 @@ var _ground_plates_stats := {}
 ## the cell index over them. Empty when the overlay was never built.
 var _ground_plate_tops: Array[Dictionary] = []
 var _ground_plate_index := {}
+## Only offer the extra contact pass when the character can climb slabs.
+var sole_support: Callable:
+	get:
+		return _shoe_offset if _ground_plates_enabled else Callable()
 var _ground_plate_rubble: Array[Dictionary] = []
 var _ground_plate_aprons: Array[Dictionary] = []
 ## Original cosmetic placements and slab-edge provenance, returned as owned copies.
@@ -282,19 +286,26 @@ func _raw_height(x: float, z: float) -> float:
 ## the ground must use it (mid-triangle the two can differ by tens of cm).
 ## Returns NO_GROUND outside the terrain bounds.
 func surface_height_at(x: float, z: float) -> float:
-	var cell := _terrain_cell(x, z)
-	if cell.is_empty():
+	# A shoe can ask hundreds of times per tick. Read just the three
+	# corners of its supporting triangle without allocating a cell record.
+	const STEP := SIZE / QUADS
+	const HALF := SIZE / 2.0
+	var gx := (x + HALF) / STEP
+	var gz := (z + HALF) / STEP
+	if gx < 0.0 or gz < 0.0 or gx > QUADS or gz > QUADS or _heights.is_empty():
 		return NO_GROUND
-	var fx: float = cell[&"fx"]
-	var fz: float = cell[&"fz"]
-	var h00: float = cell[&"h00"]
-	var h10: float = cell[&"h10"]
-	var h01: float = cell[&"h01"]
-	var h11: float = cell[&"h11"]
-	# Quads split along the v00→v11 diagonal (see _build_terrain): the
-	# (v00, v11, v10) triangle covers fx >= fz, (v00, v01, v11) the rest.
+	var ix := mini(int(gx), QUADS - 1)
+	var iz := mini(int(gz), QUADS - 1)
+	var at := iz * (QUADS + 1) + ix
+	var fx := gx - ix
+	var fz := gz - iz
+	var h00 := _heights[at]
+	var h11 := _heights[at + QUADS + 2]
+	# Same v00 to v11 split and operation order as _build_terrain.
 	if fx >= fz:
+		var h10 := _heights[at + 1]
 		return h00 + (h10 - h00) * fx + (h11 - h10) * fz
+	var h01 := _heights[at + QUADS + 1]
 	return h00 + (h11 - h01) * fx + (h01 - h00) * fz
 
 
@@ -540,10 +551,14 @@ func _add_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
 ## geometry above the ground, which is what keeps every plates-off golden
 ## byte-identical; [method walkable_height_at] is where the raised tops are read.
 func _build_ground_plates() -> void:
+	# Read the baked terrain stream once. Looking up the three palette colours
+	# and scorch noise again for every slab footprint dominated mesh emission.
+	var terrain := get_node("Terrain") as MeshInstance3D
+	var colors: PackedColorArray = terrain.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
 	var geometry := ExposedSlabGeometry.new()
 	var result := geometry.build(
 		ExposedSlabField.new(), WORLD_SEED, SIZE, QUADS,
-		surface_height_at, _rendered_normal_at, rendered_ground_color_at, cave_protects,
+		surface_height_at, _rendered_normal_at, _ground_plate_color.bind(colors), cave_protects,
 		_stone_profile if _region_stone_enabled else Callable())
 	_ground_plates_stats = result[&"stats"] as Dictionary
 	var mesh := result[&"mesh"] as ArrayMesh
@@ -570,8 +585,18 @@ func _build_ground_plates() -> void:
 	# player climbs it with Player.enable_step, which main turns on with the
 	# overlay. Solid from both sides, as the terrain is, so a tunnelling slip
 	# cannot fall through a top from above.
-	var shape := mesh.create_trimesh_shape() as ConcavePolygonShape3D
+	# create_trimesh_shape() snaps vertices and retains a second triangle
+	# tree on the mesh. Expand the draw indices exactly once for physics.
+	var arrays := mesh.surface_get_arrays(0)
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var faces := PackedVector3Array()
+	faces.resize(indices.size())
+	for index in indices.size():
+		faces[index] = vertices[indices[index]]
+	var shape := ConcavePolygonShape3D.new()
 	shape.backface_collision = true
+	shape.set_faces(faces)
 	var body := StaticBody3D.new()
 	body.name = GROUND_PLATES_BODY
 	var collider := CollisionShape3D.new()
@@ -579,6 +604,21 @@ func _build_ground_plates() -> void:
 	body.add_child(collider)
 	add_child(body)
 	_build_ground_plate_rubble()
+
+
+## _build_terrain emits two unindexed triangles per quad in row order.
+## _add_tri writes their colours in a, c, b order. Use the same weights and
+## addition order as rendered_ground_color_at, including region roughness.
+func _ground_plate_color(x: float, z: float, colors: PackedColorArray) -> Color:
+	var cell := _terrain_cell(x, z)
+	if cell.is_empty():
+		return rendered_ground_color_at(x, z)
+	var fx: float = cell[&"fx"]
+	var fz: float = cell[&"fz"]
+	var at := (int(cell[&"iz"]) * QUADS + int(cell[&"ix"])) * 6
+	if fx >= fz:
+		return colors[at] * (1.0 - fx) + colors[at + 1] * (fx - fz) + colors[at + 2] * fz
+	return colors[at + 3] * (1.0 - fz) + colors[at + 4] * fx + colors[at + 5] * (fz - fx)
 
 
 ## Cosmetic chips and grit gather only at the built slabs' ash-facing edges.
@@ -694,6 +734,46 @@ func walkable_height_at(x: float, z: float) -> float:
 	return ground + ground_plate_thickness_at(x, z)
 
 
+## Vertical shift to put the lowest supported point of a posed shoe on
+## the ground. Equivalent to max(walkable_height_at(x, z) - y). Most of a
+## shoe shares one index cell. Visit its slabs once, skipping any too low
+## to improve the answer even at the best bare-ground point.
+func _shoe_offset(points: PackedVector3Array) -> float:
+	if points.is_empty():
+		return NAN
+	var lo := points[0]
+	var hi := lo
+	var base := PackedFloat64Array()
+	base.resize(points.size())
+	var best := -INF
+	for i in points.size():
+		var v := points[i]
+		lo = lo.min(v)
+		hi = hi.max(v)
+		base[i] = surface_height_at(v.x, v.z)
+		best = maxf(best, base[i] - v.y)
+	if not _ground_plates_enabled:
+		return best
+	var bare := best
+	for x in range(floori(lo.x / GROUND_PLATE_INDEX_CELL), floori(hi.x / GROUND_PLATE_INDEX_CELL) + 1):
+		for z in range(floori(lo.z / GROUND_PLATE_INDEX_CELL), floori(hi.z / GROUND_PLATE_INDEX_CELL) + 1):
+			for index: int in _ground_plate_index.get(Vector2i(x, z), PackedInt32Array()):
+				var top := _ground_plate_tops[index]
+				var lift: float = top[&"thickness"]
+				if bare + lift <= best:
+					continue
+				var polygon: PackedVector2Array = top[&"polygon"]
+				var bounds := ExposedSlabGeometry.polygon_bounds(polygon)
+				if bounds[0].x > hi.x or bounds[0].y > hi.z or bounds[1].x < lo.x or bounds[1].y < lo.z:
+					continue
+				for i in points.size():
+					var v := points[i]
+					var candidate := base[i] + lift - v.y
+					if candidate > best and _covers_plate_point(polygon, Vector2(v.x, v.z)):
+						best = candidate
+	return best
+
+
 ## Lift of the raised slab over world (x, z), metres, or 0.0 where none is built
 ## or the overlay is hidden. Exposed so a caller (and the physics test) can tell
 ## "on the ground" from "on stone" without comparing floats.
@@ -702,17 +782,34 @@ func ground_plate_thickness_at(x: float, z: float) -> float:
 	return 0.0 if index < 0 else float(_ground_plate_tops[index][&"thickness"])
 
 
-## Index into [method ground_plate_tops] of the raised top over world (x, z), or
-## -1 where none is built or the overlay is hidden.
+## Index into [method ground_plate_tops] of the highest top over world (x, z),
+## or -1 where none is built or the overlay is hidden. Closed footprints can
+## both own a point on a seam. A walker meets the taller slab there.
 func ground_plate_at(x: float, z: float) -> int:
 	if not _ground_plates_enabled:
 		return -1
 	var cell := Vector2i(floori(x / GROUND_PLATE_INDEX_CELL), floori(z / GROUND_PLATE_INDEX_CELL))
 	var at := Vector2(x, z)
+	var highest := -1
 	for index: int in _ground_plate_index.get(cell, PackedInt32Array()):
-		if Geometry2D.is_point_in_polygon(at, _ground_plate_tops[index][&"polygon"] as PackedVector2Array):
-			return index
-	return -1
+		var top := _ground_plate_tops[index]
+		if highest >= 0 and top[&"thickness"] <= _ground_plate_tops[highest][&"thickness"]:
+			continue
+		if _covers_plate_point(top[&"polygon"], at):
+			highest = index
+	return highest
+
+
+## These footprints are convex and counter-clockwise. A tolerant polygon
+## test can put a point just outside a lip on top of it. Measure the side
+## of each edge in local coordinates and leave even a narrow crack open.
+static func _covers_plate_point(polygon: PackedVector2Array, at: Vector2) -> bool:
+	var previous := polygon[-1]
+	for current in polygon:
+		if (current - previous).cross(at - previous) < 0.0:
+			return false
+		previous = current
+	return true
 
 
 ## The tallest ledge the raised overlay puts in a walker's way, metres, or 0.0
@@ -1677,7 +1774,7 @@ func shrine_respawn_point() -> Vector3:
 	# The walkable surface, not the smooth field: the wanderer is a body that
 	# collides with the terrain MESH, so waking from the analytic height put
 	# them a few centimetres inside it or above it.
-	var s := surface_height_at(0, 5.0)
+	var s := walkable_height_at(0, 5.0)
 	if s <= NO_GROUND + 1.0:
 		s = height_at(0, 5.0)
 	return Vector3(0, s + 0.1, 5.0)
