@@ -17,6 +17,28 @@ the world, Escape and right click work too. Without the switch nothing changes.
 
 The frames come from Godot 4.8 with software rendering. They show layout, not speed.
 
+## The camera with less motion
+
+The same 170 recorded controller steps, once with the standard choices and once
+with **Less motion**. Read each row from left to right.
+
+![The camera with standard and with less motion](camera.jpg)
+
+| While moving | Standard | Less motion |
+| --- | --- | --- |
+| Field of view when sprinting | Widens from 70° to about 78° | Stays at 70° |
+| Camera over a short rise | Moves 7.0 cm | Moves 2.8 cm |
+
+The land's name is still on the screen because the walk starts at once. In the
+last row the hills and the people stand closer on the right: that is the view
+that does not widen.
+
+The moving reference is the [Kingmakers announcement trailer, 1:06 to
+1:10](https://www.youtube.com/watch?v=OvezgDni8z4&t=66s): the camera follows
+the whole running body. Our land banner can cover the torso, so these frames show
+the camera and not the stride. The game has no separate camera shake. The steps
+are recorded, so nothing here says how comfortable the view is for a person.
+
 ## What each picture quality costs
 
 The same view of the cave at 800 × 450, in three rounds with a new process for
