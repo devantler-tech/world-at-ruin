@@ -25,8 +25,12 @@ func _ready() -> void:
 			_atlas = material.detail_albedo
 		else:
 			_check(material.detail_albedo == _atlas, "created a private face texture for " + skin)
+		var observed: WeakRef = weakref(material)
+		material = null
 		person.free()
+		_check(observed.get_ref() == null, "kept the last wearer's skin " + skin)
 	source.free()
+	_check_distance()
 	if not _problem.is_empty() or _atlas == null:
 		print("TEST FAIL — face finish: " + _problem)
 		get_tree().quit(1)
@@ -73,3 +77,36 @@ func _surfaces(skin: StandardMaterial3D, body: MeshInstance3D) -> void:
 func _check(ok: bool, message: String) -> void:
 	if not ok and _problem.is_empty():
 		_problem = message
+
+
+func _check_distance() -> void:
+	var player := Player.new()
+	add_child(player)
+	for preset in ["wanderer", "brute"]:
+		var recipe: Dictionary = CharacterFactory.load_recipe("res://recipes/%s.json" % preset)
+		player.set_character(recipe)
+		var worn := player.character_mesh()
+		var portrait := CharacterFactory.build(recipe)
+		add_child(portrait)
+		var display := CharacterFactory.find_skinned_mesh(CharacterFactory.find_skeleton(portrait))
+		_check(worn.mesh == display.mesh, "different models for the same outfit")
+		_check(display.lod_bias > 100.0 and is_equal_approx(worn.lod_bias, 1.0), "wrong distance policy")
+		var mesh := worn.mesh as ArrayMesh
+		var data := mesh.surface_get_arrays(0)
+		var original: PackedInt32Array = data[Mesh.ARRAY_INDEX]
+		var single := data.duplicate()
+		single[Mesh.ARRAY_INDEX] = original.slice(0, 3)
+		_check(FaceFinish.distant(single).is_empty(), "reduced a single triangle")
+		var choices := FaceFinish.distant(data)
+		_check(choices.size() == 1, "missing distance view")
+		var drawn := {}
+		for corner in original:
+			drawn[corner] = true
+		for distance: float in choices:
+			var far: PackedInt32Array = choices[distance]
+			_check(distance >= 0.008 and far.size() > 0 and far.size() < original.size() / 2, "wrong reduction")
+			for corner in far:
+				_check(drawn.has(corner), "distant mesh uses a hidden vertex")
+		_check(data[Mesh.ARRAY_INDEX] == original, "lost the close-up surface")
+		portrait.free()
+	player.free()

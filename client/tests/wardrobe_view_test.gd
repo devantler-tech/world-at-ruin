@@ -32,6 +32,7 @@ func _ready() -> void:
 		OS.set_environment("WAR_WARDROBE", "1")
 		_creator.open(_player, CharacterFactory.load_recipe("res://recipes/wanderer.json"), false)
 		await get_tree().process_frame
+		_check(_creator._garment_pictures.is_empty(), "photographed a closed outfit")
 		for size: Vector2i in SIZES:
 			await _body_controls(size)
 			await _keyboard(size)
@@ -110,6 +111,8 @@ func _pointer_and_pad() -> void:
 		_click(fold)
 		await get_tree().process_frame
 		_check(fold.button_pressed, "pointer missed " + fold.text)
+		if fold == _creator._sections[0]:
+			_check_outfit_icons()
 		_pad(JOY_BUTTON_DPAD_DOWN)
 		var first := _screen.gui_get_focus_owner()
 		_check(first is OptionButton or first is HSlider, "could not enter " + fold.text)
@@ -339,3 +342,17 @@ func _press(event: InputEvent) -> void:
 func _check(ok: bool, message: String) -> void:
 	if not ok and _problem.is_empty():
 		_problem = message
+
+
+func _check_outfit_icons() -> void:
+	var photos := {}
+	for picture in _creator._garment_pictures:
+		_check(not photos.has(picture.piece_name), "duplicate picture " + picture.piece_name)
+		photos[picture.piece_name] = picture.get_texture()
+	for choices: Dictionary in _creator._outfit_pickers.values():
+		for menu: OptionButton in choices.values():
+			_check(menu.get_item_icon(0) == null, "unexpected icon for Nothing")
+			for i in range(1, menu.item_count):
+				var piece := CreatorNames.saved_name_at(menu, i)
+				_check(photos.has(piece) and menu.get_item_icon(i) == photos.get(piece),
+					"missing or unshared picture " + piece)

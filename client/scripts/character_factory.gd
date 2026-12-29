@@ -271,6 +271,7 @@ static func build(recipe: Dictionary, wardrobe := {}) -> Node3D:
 		mesh_instance.set_surface_override_material(0, _skin_material(String(recipe["skin"])))
 		instance.set_meta("skin", recipe["skin"])
 	GarmentLayers.apply(skeleton, mesh_instance)
+	mesh_instance.ready.connect(FaceFinish.select_distance.bind(mesh_instance))
 	if not wardrobe.is_empty():
 		WardrobeGear.fit(skeleton, mesh_instance)
 
@@ -311,15 +312,17 @@ static func _idle_phase_for(recipe: Dictionary) -> float:
 	return float(key.hash() % 1000) / 1000.0 * BreathingIdle.BREATH_PERIOD
 
 
-## One shared material per skin: N villagers with the same skin are one
-## texture and one material, not N.
+## Share one material per live skin. Let the last wearer release its
+## texture, including the other three portraits when leaving creation.
 static func _skin_material(skin_name: String) -> StandardMaterial3D:
 	if skin_name in _skin_materials:
-		return _skin_materials[skin_name]
+		var active := _skin_materials[skin_name].get_ref() as StandardMaterial3D
+		if active != null:
+			return active
 	var material := StandardMaterial3D.new()
 	material.albedo_texture = load(SKINS_DIR + String(skins_registry()["skins"][skin_name]["texture"]))
 	FaceFinish.apply(material, skin_name)
-	_skin_materials[skin_name] = material
+	_skin_materials[skin_name] = weakref(material)
 	return material
 
 

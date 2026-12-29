@@ -98,7 +98,7 @@ static func add(body: ArrayMesh) -> void:
 	var material := body.surface_get_material(0)
 	skin[Mesh.ARRAY_TEX_UV2] = FaceFinish.coordinates(skin)
 	body.clear_surfaces()
-	body.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, skin, skin_shapes, {}, flags)
+	body.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, skin, skin_shapes, FaceFinish.distant(skin), flags)
 	body.surface_set_name(0, label)
 	body.surface_set_material(0, material)
 	body.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, shapes, {}, flags)

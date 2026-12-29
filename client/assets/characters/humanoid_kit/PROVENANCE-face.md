@@ -18,3 +18,8 @@ These runtime additions are first-party code under the repository licence.
 No generated image is loaded from disk and no new asset file is shipped.
 The screenshots in the [review](../../../../docs/evidence/issue-1985-faces/README.md)
 are outputs only.
+
+For the local player at a distance, FaceFinish asks Godot's ImporterMesh to
+simplify the same kit in its rest pose. Only an alternate list of indices
+is retained, using existing vertices. A body with covered areas uses its
+own cut surface as the input. This adds no outside geometry or textures.

@@ -193,3 +193,37 @@ static func _mouth(x: float, y: float, fibre: float) -> Color:
 	var red := Color.WHITE.lerp(Color(0.80, 0.78, 0.86), lip)
 	var hollow := _spot(x, y, 10, 43, 7, 4)
 	return red * (1.0 - 0.24 * upper - 0.37 * corner - 0.20 * dent - 0.43 * hollow - 0.075 * fold + lip * fibre * 0.062)
+
+
+## Only a player in the world needs the distant view. The shared kit
+## also supplies offscreen portraits and other people. Leave those on
+## the original triangle list, even when the picture is very small.
+static func select_distance(skin: MeshInstance3D) -> void:
+	var owner: Node = skin.get_parent()
+	while owner != null and not owner is Viewport:
+		if owner is Player:
+			return
+		owner = owner.get_parent()
+	skin.lod_bias = 128.0
+
+
+## At follow distance in the small window the head spans about 15 pixels.
+## Ask Godot for the second reduction (roughly a quarter of the triangles).
+## Supply only a new index list. Skin weights, positions, morphs, texture
+## coordinates and the original high-detail surface stay intact.
+static func distant(arrays: Array) -> Dictionary:
+	var rest := arrays.duplicate()
+	rest[Mesh.ARRAY_BONES] = null
+	rest[Mesh.ARRAY_WEIGHTS] = null
+	var chart := ImporterMesh.new()
+	chart.add_surface(Mesh.PRIMITIVE_TRIANGLES, rest)
+	chart.generate_lods(25.0, 180.0, [])
+	# Keep the original alone if the backend cannot simplify this mesh
+	# or the simplifier had to split vertices at a seam.
+	if chart.get_surface_lod_count(0) < 2:
+		return {}
+	if chart.get_surface_arrays(0)[Mesh.ARRAY_VERTEX] != arrays[Mesh.ARRAY_VERTEX]:
+		return {}
+	# Reserve a factor of two on the reported rest-pose error for fitting.
+	var distance := maxf(0.008, 2.0 * chart.get_surface_lod_size(0, 1))
+	return {distance: chart.get_surface_lod_indices(0, 1)}

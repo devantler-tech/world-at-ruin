@@ -361,6 +361,10 @@ func _build_panel() -> void:
 	for slot: String in pickable_regions(equipment_registry):
 		for layer: String in pickable_layers(equipment_registry, slot):
 			_add_layer_outfit_picker(outfit, slot, layer)
+	# Keep saved choices and focus ready. Do not build seven studios
+	# for a closed fold. Reuse any pictures already taken in Wardrobe.
+	if wardrobe_enabled:
+		outfit.visibility_changed.connect(_show_outfit_icons, CONNECT_ONE_SHOT)
 	var skin := _add_section(content, "SKIN", not wardrobe_enabled)
 	_add_skin_picker(skin)
 
@@ -715,9 +719,17 @@ func _say_what_is_hidden(slot: String, visible_pieces: PackedStringArray) -> voi
 func _add_garment_choice(picker: OptionButton, piece_name: String) -> void:
 	CreatorNames.add_choice(picker, piece_name)
 	var index := picker.item_count - 1
-	picker.set_item_icon(index, garment_picture(piece_name))
+	if _stage == null:
+		picker.set_item_icon(index, garment_picture(piece_name))
 	picker.get_popup().set_item_icon_max_width(index, GARMENT_IN_MENU)
 	picker.add_theme_constant_override("icon_max_width", GARMENT_ON_BUTTON)
+
+
+func _show_outfit_icons() -> void:
+	for choices: Dictionary in _outfit_pickers.values():
+		for picker: OptionButton in choices.values():
+			for index in range(1, picker.item_count):
+				picker.set_item_icon(index, garment_picture(CreatorNames.saved_name_at(picker, index)))
 
 
 ## Both surfaces share a single photograph. The wardrobe requests only the
