@@ -42,6 +42,7 @@ var _zone_trial: Label
 ## Set by the player through `toggle_hints`: the bar stays up until they say
 ## otherwise, so anyone who wants the old permanent bar can simply have it.
 var _hints_pinned := false
+var _strong_ink := false
 
 func _ready() -> void:
 	# The hint bar is derived from the live input map, so make sure the map
@@ -115,7 +116,7 @@ func update_zone_trial_status(state: ZoneConnection.State, tick: int = -1, entit
 	if _zone_trial == null:
 		_zone_trial = Label.new()
 		_zone_trial.name = "ZoneTrialStatus"
-		_zone_trial.position = Vector2(18, 62)
+		_zone_trial.position = Vector2(18, 62 + ($Build.position.y - 38) * 2)
 		_zone_trial.add_theme_font_size_override("font_size", UiTheme.FONT_BODY)
 		_zone_trial.add_theme_color_override("font_color", UiTheme.BONE)
 		add_child(_zone_trial)
@@ -136,6 +137,7 @@ func update_zone_trial_status(state: ZoneConnection.State, tick: int = -1, entit
 
 func _build_title() -> void:
 	var title := Label.new()
+	title.name = "Title"
 	title.text = "WORLD AT RUIN"
 	title.add_theme_font_size_override("font_size", UiTheme.FONT_TITLE)
 	title.add_theme_color_override("font_color", UiTheme.BONE)
@@ -143,6 +145,7 @@ func _build_title() -> void:
 	add_child(title)
 
 	var build := Label.new()
+	build.name = "Build"
 	build.text = "pre-alpha v%s · %s" % [DevLog.VERSION, DevLog.CODENAME]
 	build.add_theme_font_size_override("font_size", UiTheme.FONT_BODY)
 	build.add_theme_color_override("font_color", UiTheme.BONE_DIM)
@@ -209,6 +212,10 @@ func _affordance_text(device: int) -> String:
 func set_creating(creating: bool) -> void:
 	# The walking controls sit behind the panel and cannot be used there.
 	# Leave the toast alone so a save refusal can still be read.
+	if OS.get_environment("WAR_SETTINGS") == "1":
+		# Enlarged build text bleeds through the translucent creator blurb.
+		$Title.visible = not creating
+		$Build.visible = not creating
 	_hints.get_parent().visible = not creating
 	_hint_affordance.visible = not creating
 	set_process_unhandled_input(not creating)
@@ -336,8 +343,8 @@ func _fit_devlog() -> void:
 
 func _render_devlog() -> String:
 	var ember := UiTheme.EMBER.to_html(false)
-	var bone := UiTheme.BONE.to_html(false)
-	var dim := UiTheme.BONE_DIM.to_html(false)
+	var bone := (Color.WHITE if _strong_ink else UiTheme.BONE).to_html(false)
+	var dim := (Color.WHITE if _strong_ink else UiTheme.BONE_DIM).to_html(false)
 	var out := "[color=#%s][b]DEV LOG — watch the world grow[/b][/color]\n" % ember
 	var close := InputDevice.binding_label("toggle_devlog", active_device(), true)
 	var hint := "" if close.is_empty() else " %s closes." % close
@@ -358,3 +365,19 @@ func _render_devlog() -> String:
 			out += "[color=#%s]  • %s[/color]\n" % [bone, note]
 		out += "\n"
 	return out
+
+
+## Keep the title, build and private trial status on separate baselines.
+## Give long messages room to wrap even on a short screen.
+func fit_reading(percent: int, strong := false) -> void:
+	_strong_ink = strong
+	var extra := roundi((percent - 100) * 0.25)
+	$Build.position.y = 38 + extra
+	if _zone_trial:
+		_zone_trial.position.y = 62 + extra * 2
+	_toast.anchor_left = 0.08
+	_toast.anchor_right = 0.92
+	_toast.offset_left = 0
+	_toast.offset_right = 0
+	_hint_affordance.offset_top = -AFFORDANCE_BASELINE - extra
+	_hints.get_parent().offset_bottom = -AFFORDANCE_BASELINE - extra - 3.0

@@ -14,6 +14,7 @@ var _longest_us := 0
 var _first_us := 0
 var _events: FileAccess
 var _observer
+var settings
 
 
 func _initialize() -> void:
@@ -60,10 +61,14 @@ func _start() -> void:
 		await draws(2)
 	# On a software renderer keep the real loading sequence but only
 	# rasterise requested checkpoints during the accelerated replay.
-	_sparse = _fast and DisplayServer.get_name() != "headless"
+	_sparse = (_fast or OS.get_environment("WAR_WALK_SPARSE") == "1") and DisplayServer.get_name() != "headless"
 	if _sparse:
 		RenderingServer.render_loop_enabled = false
+	if OS.get_environment("WAR_SETTINGS") == "1":
+		settings = load("res://tools/settings_walk.gd").new(self)
 	if OS.get_environment("WAR_WALK_RESUME") == "1":
+		if settings:
+			await settings.verify_restart()
 		await mark("restart")
 		quit()
 		return
@@ -71,6 +76,8 @@ func _start() -> void:
 		fail("Expected a fresh first start.")
 		return
 	await mark("start")
+	if settings:
+		await settings.configure()
 	await load("res://tools/first_walk_creator.gd").new().play(self)
 	if game._creator != null or not game._player.control_enabled:
 		fail("Wake did not give control to the player.")
@@ -112,11 +119,11 @@ func _step() -> void:
 
 
 func _finish(world) -> void:
-	if pad:
-		await button(JOY_BUTTON_START)
+	if settings:
+		await settings.in_world()
 	else:
-		await tap(KEY_ESCAPE)
-	await mark("settings", "No settings screen. Escape only releases the mouse.")
+		await shortcut(KEY_ESCAPE, JOY_BUTTON_START)
+		await mark("settings", "No settings screen. Escape only releases the mouse.")
 	await shortcut(KEY_H, JOY_BUTTON_RIGHT_SHOULDER)
 	await mark("hints-off")
 	await shortcut(KEY_L, JOY_BUTTON_BACK)
@@ -137,6 +144,9 @@ func _finish(world) -> void:
 	if not _fast:
 		await world.walk_until(600000)
 		await mark("ten-minutes")
+	if settings:
+		await settings.save_and_quit()
+		return
 	await mark("quit")
 	# There is no quit action in the input map. Send the normal window-close notice.
 	root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
