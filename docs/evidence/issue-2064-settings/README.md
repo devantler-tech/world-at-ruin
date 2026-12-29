@@ -17,6 +17,17 @@ the world, Escape and right click work too. Without the switch nothing changes.
 
 The frames come from Godot 4.8 with software rendering. They show layout, not speed.
 
+## Larger text in the character screens
+
+![The character screen and the wardrobe with standard and with larger text](larger-text.jpg)
+
+This is the character trial (`WAR_WARDROBE=1`) at 800 × 450. In the wardrobe all
+twelve regions, the worn mark and the buttons stay on the screen at the largest
+size: the heading is large already, so it keeps its size and the rows close up.
+On the first screen the last sections scroll, and Wake always stays in view.
+
+These four frames come from Godot 4.7 on a Mac.
+
 ## The camera with less motion
 
 The same 170 recorded controller steps, once with the standard choices and once

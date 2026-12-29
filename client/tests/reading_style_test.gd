@@ -62,23 +62,30 @@ func _surface_changes() -> void:
 
 func _creator_changes() -> void:
 	_reader.apply(130, true)
-	var creator := CharacterCreator.new()
-	var player := Player.new()
-	_screen.add_child(player)
-	_screen.add_child(creator)
-	OS.set_environment("WAR_WARDROBE", "1")
-	creator.open(player, {"version": 3}, true)
-	await get_tree().process_frame
-	for portrait: ArchetypePortrait in creator._portraits:
+	OS.set_environment("WAR_WARDROBE", "")
+	var plain := await _open_creator()
+	for portrait: ArchetypePortrait in plain._portraits:
 		portrait._viewport.size_changed.connect(func() -> void: _portrait_resized = true)
 	for percent in [100, 115, 130]:
 		_reader.apply(percent, percent == 130)
 		await get_tree().process_frame
 	_check(not _portrait_resized, "caption reflow cleared a portrait texture")
+	_check_menu(plain, 16)
+	_reader.apply(100, false)
+	_check(plain.get_node("Creator").size.x == 360, "panel did not reset")
+	plain.queue_free()
+	await get_tree().process_frame
+	_reader.apply(130, true)
+	OS.set_environment("WAR_WARDROBE", "1")
+	var creator := await _open_creator()
+	for extent: Vector2i in [COMPACT, WIDE, COMPACT]:
+		_screen.size = extent
+		for _i in 3:
+			await get_tree().process_frame
+		_check_portraits(creator, CreatorStage.units(extent))
 	var scroll := creator.find_children("*", "ScrollContainer", true, false).front() as ScrollContainer
 	_check(not scroll.get_h_scroll_bar().visible, "outfit labels need horizontal scrolling")
-	var picker := creator.find_children("*", "OptionButton", true, false).front() as OptionButton
-	_check(picker.get_popup().get_theme_font_size("font_size") == 16, "outfit menu stayed small")
+	_check_menu(creator, 17)
 	var event := InputEventJoypadButton.new()
 	event.button_index = JOY_BUTTON_A
 	for down in [true, false]:
@@ -97,14 +104,46 @@ func _creator_changes() -> void:
 			_check_view(view, group)
 	_reader.apply(100, false)
 	await get_tree().process_frame
-	_check(view._title.get_theme_font_size("font_size") == 20, "wardrobe did not reset")
-	_check(creator.get_node("Creator").size.x == 360, "panel did not reset")
+	_check(view._title.get_theme_font_size("font_size") == 24, "wardrobe did not reset")
+	var label := creator._leaf._roster.get_child(0).get_node("Name") as Label
+	_check(label.get_theme_font_size("font_size") == 14, "portrait name did not reset")
+
+
+func _open_creator() -> CharacterCreator:
+	var creator := CharacterCreator.new()
+	var player := Player.new()
+	_screen.add_child(player)
+	_screen.add_child(creator)
+	creator.open(player, {"version": 3}, true)
+	for _i in 2:
+		await get_tree().process_frame
+	return creator
+
+
+func _check_menu(creator: CharacterCreator, large: int) -> void:
+	var picker := creator.find_children("*", "OptionButton", true, false).front() as OptionButton
+	_check(picker.get_popup().get_theme_font_size("font_size") == large, "outfit menu stayed small")
+
+
+## The names under the portraits grow once, and stay inside their own seal.
+func _check_portraits(creator: CharacterCreator, unit: float) -> void:
+	var large := roundi(roundi(14 * unit) * 1.3)
+	for turn: Button in creator._stage.turns.get_children():
+		_check(turn.get_theme_font_size("font_size") == large, "a turn button missed the change")
+	for seal: Button in creator._leaf._roster.get_children():
+		var label := seal.get_node("Name") as Label
+		_check(label.get_theme_font_size("font_size") == large, "%s has the wrong size" % seal.name)
+		_check(seal.get_global_rect().encloses(label.get_global_rect()), "%s left its seal" % seal.name)
+		_check(not label.get_global_rect().intersects(seal.get_node("Bust").get_global_rect()), "%s covers its portrait" % seal.name)
 
 
 func _check_view(view: WardrobeView, group: Button) -> void:
 	var width := view._portrait.position.x
 	var hint := view._hint.get_global_rect()
-	_check(view._title.get_theme_font_size("font_size") == (26 if _screen.size == COMPACT else 47), "wrong title size")
+	_check(view._title.get_theme_font_size("font_size") == (24 if _screen.size == COMPACT else 43), "the large heading grew")
+	_check(view._hint.get_theme_font_size("font_size") == (17 if _screen.size == COMPACT else 30), "wrong hint size")
+	var regions := view._groups.get_global_rect()
+	_check(regions.end.y <= view._actions.get_global_rect().position.y, "the last region fell behind the buttons")
 	_check(hint.end.x < width and hint.end.y <= group.get_parent().position.y, "hint overlaps a control or the portrait")
 	_check(group.get_theme_color("font_color") == UiTheme.EMBER, "selection lost as the group changed")
 	_check(view.get_global_rect().encloses(view._actions.get_global_rect()), "actions fell below the window")

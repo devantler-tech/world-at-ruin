@@ -26,6 +26,8 @@ func apply(percent: int, contrast: bool) -> void:
 	var scene := get_parent()
 	for view: WardrobeView in scene.find_children("*", "WardrobeView", true, false):
 		_wardrobe(view)
+	for creator: CharacterCreator in scene.find_children("*", "CharacterCreator", true, false):
+		_portraits(creator)
 	if _percent == 100 and not _contrast:
 		return
 	for item: Control in scene.find_children("*", "Control", true, false):
@@ -39,11 +41,9 @@ func _is_text(node: Node) -> bool:
 
 
 func _control(node: Control) -> void:
-	if node is ArchetypePortrait and _percent != 100:
-		# The finished portraits stop rendering. Stretching one while its
-		# caption reflows would clear its texture, leaving an empty frame.
-		_change(node, "size_flags_vertical", Control.SIZE_SHRINK_BEGIN)
-	elif node is PanelContainer and node.get_parent() is CharacterCreator:
+	if _portrait_screen(node) != null:
+		return
+	if node is PanelContainer and node.get_parent() is CharacterCreator:
 		# The outfit rows include a garment, a picture and two labels.
 		# Leave room for all three and let the existing camera re-centre.
 		if _percent != 100:
@@ -55,7 +55,7 @@ func _control(node: Control) -> void:
 func _added(node: Node) -> void:
 	if _percent == 100 and not _contrast:
 		return
-	if not (_is_text(node) or node is Label3D or node is WardrobeView or node is PanelContainer or node is ArchetypePortrait):
+	if not (_is_text(node) or node is Label3D or node is WardrobeView or node is PanelContainer):
 		return
 	if get_parent().is_ancestor_of(node):
 		_queue(node)
@@ -79,15 +79,22 @@ func _queue(node: Node) -> void:
 func _finish() -> void:
 	var pending := _waiting.keys()
 	_waiting.clear()
+	var screens := {}
 	for node in pending:
 		if not is_instance_valid(node) or not node.is_inside_tree():
 			continue
+		var creator := _portrait_screen(node)
 		if node is WardrobeView:
 			_wardrobe(node)
+		elif creator != null:
+			screens[creator] = true
 		elif node is Label3D:
 			_nameplate(node)
 		else:
 			_control(node)
+	# Its controls read their new theme sizes only after this pass.
+	for creator: CharacterCreator in screens:
+		_portraits.call_deferred(creator)
 
 
 func _change(node: Node, property: String, value: Variant) -> void:
@@ -99,6 +106,8 @@ func _change(node: Node, property: String, value: Variant) -> void:
 
 
 func _restore(node: Node) -> void:
+	if node is OptionButton:
+		_restore(node.get_popup())
 	if not _previous.has(node):
 		return
 	for property: String in _previous[node]:
@@ -156,6 +165,7 @@ func _wardrobe(view: WardrobeView) -> void:
 	var controls := view.find_children("*", "Control", true, false)
 	for item: Control in controls:
 		_restore(item)
+	_restore(view)
 	view._layout()
 	if _percent == 100 and not _contrast:
 		return
@@ -164,15 +174,47 @@ func _wardrobe(view: WardrobeView) -> void:
 			_text(item)
 	if _percent == 100:
 		return
-	var title := view._title
-	var hint := view._hint
-	var top := maxf(hint.position.y, title.position.y + title.get_minimum_size().y)
-	_change(hint, "position", Vector2(hint.position.x, top))
-	_change(hint, "autowrap_mode", TextServer.AUTOWRAP_WORD_SMART)
-	hint.update_minimum_size()
-	_change(hint, "size", Vector2(view._actions.size.x, 0))
-	var start := maxf(view._groups.position.y, top + hint.get_minimum_size().y + 3.0)
-	for column: VBoxContainer in [view._groups, view._cards]:
-		var bottom := column.position.y + column.size.y
-		_change(column, "position", Vector2(column.position.x, start))
-		_change(column, "size", Vector2(column.size.x, bottom - start))
+	_change(view._hint, "autowrap_mode", TextServer.AUTOWRAP_WORD_SMART)
+	_change(view, "enlarged", true)
+	# Every region has to stay on screen. The heading is large already, so
+	# it keeps its size and the rows close up to make room for the words.
+	var heading := roundi(24 * CreatorStage.units(view.size))
+	view._title.add_theme_font_size_override("font_size", heading)
+	view._groups.add_theme_constant_override("separation", 0)
+	for card: Button in view._cards.get_children():
+		card.get_node("Row/Words").add_theme_constant_override("separation", 0)
+	view._fit_sections()
+
+
+## The trial creator with the row of portraits, if [param node] belongs to it.
+## It sizes its own lettering, so the whole screen is enlarged at once.
+func _portrait_screen(node: Node) -> CharacterCreator:
+	while node != null and not node is CharacterCreator and not node is WardrobeView:
+		node = node.get_parent()
+	var creator := node as CharacterCreator
+	return creator if creator != null and creator._leaf != null else null
+
+
+func _portraits(creator: CharacterCreator) -> void:
+	if creator._leaf == null:
+		return
+	var update := _queue.bind(creator)
+	if not creator._stage.resized.is_connected(update):
+		creator._stage.resized.connect(update)
+	var controls: Array[Node] = creator._leaf._panel.find_children("*", "Control", true, false)
+	controls.append_array(creator._stage.turns.get_children())
+	for item: Control in controls:
+		_restore(item)
+	creator._leaf._layout()
+	if _percent == 100 and not _contrast:
+		return
+	for item: Control in controls:
+		if _is_text(item):
+			_text(item)
+	if _percent == 100:
+		return
+	# A larger name needs a taller strip below its portrait.
+	for seal: Control in creator._leaf._roster.get_children():
+		_change(seal.get_node("Name"), "offset_top", _pixels(seal.get_node("Name").offset_top))
+		for plate: Control in [seal.get_node("Bust"), seal.get_node("Ground")]:
+			_change(plate, "offset_bottom", _pixels(plate.offset_bottom))
