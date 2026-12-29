@@ -995,17 +995,6 @@
       "reason": "Frozen version-4 save-reader reference; changing it would erase the historical compatibility oracle."
     },
     {
-      "identitySHA256": "fe15036c113a2b1b6bb7ae0639d74eecc84602273415c89c7bc081de941fc9c6",
-      "format": "gdscript",
-      "files": [
-        "client/scripts/character_factory.gd",
-        "client/tests/historical/character_factory_v4.gd"
-      ],
-      "fragmentSHA256": "25eb0156668479c8e3cf6d94b684a054f11ecb3ae58dbde750178050f5a21ad1",
-      "occurrences": 1,
-      "reason": "Frozen version-4 save-reader reference; changing it would erase the historical compatibility oracle."
-    },
-    {
       "identitySHA256": "fe65d363be8a9cbb9e3f94877358ab389449ead5bfd0a1298d41b9b00b8c0348",
       "format": "go",
       "files": [

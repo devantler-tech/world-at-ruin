@@ -46,6 +46,9 @@ func take() -> bool:
 	if mesh == null:
 		return false
 	mesh.name = "Garment"
+	# A shared mesh may already be on the moving model. Use its rest bounds
+	# here, or the renderer can cull small details such as finger rings.
+	mesh.custom_aabb = mesh.mesh.get_aabb().grow(0.02)
 	add_child(mesh)
 	_frame(_shown_points(mesh.mesh))
 	# Nothing here moves or is still being fitted, so one drawing is the picture.
@@ -75,6 +78,12 @@ func _shown_points(mesh: Mesh) -> PackedVector3Array:
 
 func _frame(points: PackedVector3Array) -> void:
 	var back := VIEW_FROM.normalized()
+	if WardrobeGear.PIECES.get(piece_name, {}).get("slot") in WardrobeGear.JEWELLERY:
+		back = SalvageJewels.view_from(piece_name).normalized()
+	elif piece_name == "rime_greaves":
+		# The tall greave brings its partner into the edge of a frontal
+		# picture. Show its profile and stop just behind the near boot.
+		back = Vector3(1.0, 0.0, 0.4).normalized()
 	var view := Basis.looking_at(-back, Vector3.UP)
 	# The extent as this camera sees it.
 	var seen := AABB(points[0] * view, Vector3.ZERO)
@@ -83,6 +92,9 @@ func _frame(points: PackedVector3Array) -> void:
 	var camera := Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = maxf(seen.size.x, seen.size.y) * MARGIN
-	camera.transform = Transform3D(view, view * seen.get_center() + back * (seen.size.z + 1.0))
+	var distance := seen.size.z + 1.0
+	camera.transform = Transform3D(view, view * seen.get_center() + back * distance)
+	if piece_name == "rime_greaves":
+		camera.far = distance + seen.size.z * 0.5 + 0.002
 	add_child(camera)
 	camera.make_current()
