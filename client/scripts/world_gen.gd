@@ -551,10 +551,14 @@ func _add_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
 ## geometry above the ground, which is what keeps every plates-off golden
 ## byte-identical; [method walkable_height_at] is where the raised tops are read.
 func _build_ground_plates() -> void:
+	# Read the baked terrain stream once. Looking up the three palette colours
+	# and scorch noise again for every slab footprint dominated mesh emission.
+	var terrain := get_node("Terrain") as MeshInstance3D
+	var colors: PackedColorArray = terrain.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
 	var geometry := ExposedSlabGeometry.new()
 	var result := geometry.build(
 		ExposedSlabField.new(), WORLD_SEED, SIZE, QUADS,
-		surface_height_at, _rendered_normal_at, rendered_ground_color_at, cave_protects,
+		surface_height_at, _rendered_normal_at, _ground_plate_color.bind(colors), cave_protects,
 		_stone_profile if _region_stone_enabled else Callable())
 	_ground_plates_stats = result[&"stats"] as Dictionary
 	var mesh := result[&"mesh"] as ArrayMesh
@@ -600,6 +604,21 @@ func _build_ground_plates() -> void:
 	body.add_child(collider)
 	add_child(body)
 	_build_ground_plate_rubble()
+
+
+## _build_terrain emits two unindexed triangles per quad in row order.
+## _add_tri writes their colours in a, c, b order. Use the same weights and
+## addition order as rendered_ground_color_at, including region roughness.
+func _ground_plate_color(x: float, z: float, colors: PackedColorArray) -> Color:
+	var cell := _terrain_cell(x, z)
+	if cell.is_empty():
+		return rendered_ground_color_at(x, z)
+	var fx: float = cell[&"fx"]
+	var fz: float = cell[&"fz"]
+	var at := (int(cell[&"iz"]) * QUADS + int(cell[&"ix"])) * 6
+	if fx >= fz:
+		return colors[at] * (1.0 - fx) + colors[at + 1] * (fx - fz) + colors[at + 2] * fz
+	return colors[at + 3] * (1.0 - fz) + colors[at + 4] * fx + colors[at + 5] * (fz - fx)
 
 
 ## Cosmetic chips and grit gather only at the built slabs' ash-facing edges.
