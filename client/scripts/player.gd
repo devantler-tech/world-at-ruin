@@ -369,6 +369,7 @@ func _physics_process(delta: float) -> void:
 	# with it would inch forward and never clear the edge.
 	var intended := _held_inside_the_world(wish * target_speed)
 	var stepping := step_height > 0.0 and is_on_floor() and velocity.y <= 0.0
+	var descending := step_height > 0.0 and not _jumped and velocity.y <= 0.0 and is_grounded()
 	# Projection against a lip must not erase input history. True airborne
 	# intervals earn only air-control acceleration; rounded-lip support can
 	# retain ground acceleration even when the engine calls that contact a wall.
@@ -388,6 +389,8 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	if stepping:
 		_step_up(slide_from, intended, horizontal, standing_on)
+	if descending and not is_on_floor():
+		_step_down()
 
 	# Face the direction of travel. Before the gait poses: its planted feet sample
 	# the ground where they will be drawn this tick, at this tick's facing.
@@ -544,6 +547,27 @@ func _step_up(from: Transform3D, intended: Vector3, ramped: Vector3, standing_on
 	velocity.x = ramped.x
 	velocity.z = ramped.z
 	velocity.y = 0.0
+
+
+## A rounded heel can roll off a lip with a normal too steep for floor
+## snap. Keep contact while descending, up to the same step we can climb.
+## Sweep the capsule, never move to a height read through an obstacle.
+func _step_down() -> void:
+	var drop := KinematicCollision3D.new()
+	if not test_move(global_transform, Vector3.DOWN * step_height, drop, safe_margin):
+		return
+	# Only follow the ground mesh and its raised lips. Following the side
+	# of a tall platform down every tick would erase a real fall.
+	if drop.get_normal().y <= 0.0 or not _is_ground_surface(drop.get_collider() as Node):
+		return
+	global_position += drop.get_travel()
+	# A grazing hit can still be a wall. Cancelling gravity there would
+	# leave a braking runner stuck on the rounded edge.
+	apply_floor_snap()
+
+
+func _is_ground_surface(body: Node) -> bool:
+	return body != null and body.name in ["TerrainBody", WorldGen.GROUND_PLATES_BODY]
 
 
 ## A physically swept landing, with bounded same-length inward alternatives.
