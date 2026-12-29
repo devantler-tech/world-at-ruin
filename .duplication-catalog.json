@@ -16,17 +16,6 @@
       "cleanupIssue": 276
     },
     {
-      "identitySHA256": "07e3fd2cfeb7677fe4c3e171b48c0ad55d5bcd6d192fc15040053164e61d9c3f",
-      "format": "gdscript",
-      "files": [
-        "client/scripts/character_factory.gd",
-        "client/tests/historical/character_factory_v4.gd"
-      ],
-      "fragmentSHA256": "5b9f33f9c73d0f8edf391ae1db58adb38a1abb25fa952d91b845d14d9a26fe28",
-      "occurrences": 1,
-      "reason": "Frozen version-4 save-reader reference; changing it would erase the historical compatibility oracle."
-    },
-    {
       "identitySHA256": "0af16ac79fc3657e8c69065317becb7c81ab55ae838600a0fc7b2f49362cb3e2",
       "format": "go",
       "files": [

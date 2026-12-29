@@ -101,6 +101,8 @@ static func hem(mesh: ArrayMesh, height: float) -> PackedVector3Array:
 static func without(source: ArrayMesh, is_covered: Callable) -> ArrayMesh:
 	# The copy keeps the shape names, which cannot change while there are surfaces.
 	var result := source.duplicate() as ArrayMesh
+	# A cut body needs a new distant index list too, with the same openings.
+	var body := source.get_surface_count() == 2 and source.surface_get_name(1) == "eyes"
 	result.clear_surfaces()
 	for surface in source.get_surface_count():
 		var arrays := source.surface_get_arrays(surface)
@@ -115,8 +117,9 @@ static func without(source: ArrayMesh, is_covered: Callable) -> ArrayMesh:
 				kept.append_array(indices.slice(i, i + 3))
 		arrays[Mesh.ARRAY_INDEX] = kept
 		var flags := source.surface_get_format(surface) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
+		var lods := FaceFinish.distant(arrays) if body and surface == 0 else {}
 		result.add_surface_from_arrays(source.surface_get_primitive_type(surface), arrays,
-			source.surface_get_blend_shape_arrays(surface), {}, flags)
+			source.surface_get_blend_shape_arrays(surface), lods, flags)
 		result.surface_set_material(surface, source.surface_get_material(surface))
 		result.surface_set_name(surface, source.surface_get_name(surface))
 	return result
