@@ -6,7 +6,11 @@ class names. Factory calls point to the frozen KitAssembly. The only behavioral 
 which contribute no bytes and otherwise trigger an engine diagnostic. All rest, skin, equipment and fingerprint
 operations remain original.
 
-`data/stature_historical_inputs.json` pins the derived references, shared idle/cloth helpers, historical kit assets and import sidecars, registries, presets and goldens. The trusted stature scene pins that manifest and requires every input byte to match before constructing a reference.
+The frozen factory attaches the idle of the game, `client/scripts/breathing_idle.gd`, which is not pinned. The idle only
+writes poses, no fingerprint reads a pose, and a reference is built, read and freed without entering the tree. How a
+person stands can therefore change without touching this baseline.
+
+`data/stature_historical_inputs.json` pins the derived references, shared cloth helpers, historical kit assets and import sidecars, registries, presets and goldens. The trusted stature scene pins that manifest and requires every input byte to match before constructing a reference.
 For the import sidecars and their provenance record, it accepts two exact versions: the one that matches Godot 4.7.2 and the one that matches 4.8 (#1622). Ragged previews are temporarily disabled and restored. Recipe paths belong to the test.
 
 Before any candidate parsing or construction, the frozen factory parses all eight historical recipes and captures their
