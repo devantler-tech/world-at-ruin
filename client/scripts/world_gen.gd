@@ -570,8 +570,18 @@ func _build_ground_plates() -> void:
 	# player climbs it with Player.enable_step, which main turns on with the
 	# overlay. Solid from both sides, as the terrain is, so a tunnelling slip
 	# cannot fall through a top from above.
-	var shape := mesh.create_trimesh_shape() as ConcavePolygonShape3D
+	# create_trimesh_shape() snaps vertices and retains a second triangle
+	# tree on the mesh. Expand the draw indices exactly once for physics.
+	var arrays := mesh.surface_get_arrays(0)
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var faces := PackedVector3Array()
+	faces.resize(indices.size())
+	for index in indices.size():
+		faces[index] = vertices[indices[index]]
+	var shape := ConcavePolygonShape3D.new()
 	shape.backface_collision = true
+	shape.set_faces(faces)
 	var body := StaticBody3D.new()
 	body.name = GROUND_PLATES_BODY
 	var collider := CollisionShape3D.new()
