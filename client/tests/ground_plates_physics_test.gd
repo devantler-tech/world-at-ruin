@@ -59,6 +59,7 @@ var _not_ground: Array[RID] = []
 
 
 func _ready() -> void:
+	OS.unset_environment("WAR_REGION_STONE")
 	OS.set_environment("WAR_GROUND_PLATES", "1")
 	var world := WorldGen.new()
 	world.name = "World"
@@ -137,6 +138,11 @@ func _check_collision_is_the_surface(world: WorldGen, tops: Array[Dictionary]) -
 
 
 func _check_query_both_ways(world: WorldGen, tops: Array[Dictionary]) -> bool:
+	# Without regional exposure a raised slab lies under the shrine's
+	# recovery point. Restoring the attunement must keep its 10 cm clearance.
+	var shrine := RespawnPoints.resolve(SaveVault.SHRINE_WARDENS, world) as Vector3
+	if absf(shrine.y - 0.170152306) > 0.0001 or shrine.x != 0.0 or shrine.z != 5.0:
+		return _fail("the shrine should wake the player 10 cm over its raised slab, got %s" % shrine)
 	var top := tops[0]
 	var centre := ExposedSlabGeometry.centroid(top[&"polygon"] as PackedVector2Array)
 	var raised := world.walkable_height_at(centre.x, centre.y)

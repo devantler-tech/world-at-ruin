@@ -93,7 +93,12 @@ func _check_rays(world: WorldGen, faces: PackedVector3Array) -> bool:
 	_ray.exclude = excluded
 	for row: Array in SAMPLES:
 		var at := Vector2(row[0], row[1])
+		var base := world.surface_height_at(at.x, at.y)
+		var answer := world.walkable_height_at(at.x, at.y)
 		var ash: bool = row[2] == row[3]
+		if absf(base - row[2]) > 0.0001 or absf(answer - row[3]) > 0.0001 or (ash and answer != base):
+			return _fail("at %s expected base %.6f and surface %.6f, got %.6f and %.6f" %
+				[at, row[2], row[3], base, answer])
 		if not _hit(Vector3(at.x, row[3], at.y), ash):
 			return false
 	var tested := 0
@@ -104,6 +109,8 @@ func _check_rays(world: WorldGen, faces: PackedVector3Array) -> bool:
 		if (c - a).cross(b - a).y <= 0.0:
 			continue  # Vertical lip.
 		var point := (a + b + c) / 3.0
+		if absf(world.walkable_height_at(point.x, point.z) - point.y) > TOLERANCE:
+			return _fail("height query missed the rendered triangle at %s" % point)
 		if not _hit(point, false):
 			return false
 		tested += 1

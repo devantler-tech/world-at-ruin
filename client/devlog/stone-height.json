@@ -1,0 +1,9 @@
+{
+  "version": "next",
+  "date": "2026-12-29",
+  "title": "Stand on the higher stone",
+  "notes": [
+    "Where two slabs meet, you stand on the higher one. When you wake at the shrine, the starting point also follows the stone.",
+    "This only affects the stone preview. Some joints still look like lines drawn over ash."
+  ]
+}

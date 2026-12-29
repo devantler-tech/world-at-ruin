@@ -712,17 +712,34 @@ func ground_plate_thickness_at(x: float, z: float) -> float:
 	return 0.0 if index < 0 else float(_ground_plate_tops[index][&"thickness"])
 
 
-## Index into [method ground_plate_tops] of the raised top over world (x, z), or
-## -1 where none is built or the overlay is hidden.
+## Index into [method ground_plate_tops] of the highest top over world (x, z),
+## or -1 where none is built or the overlay is hidden. Closed footprints can
+## both own a point on a seam. A walker meets the taller slab there.
 func ground_plate_at(x: float, z: float) -> int:
 	if not _ground_plates_enabled:
 		return -1
 	var cell := Vector2i(floori(x / GROUND_PLATE_INDEX_CELL), floori(z / GROUND_PLATE_INDEX_CELL))
 	var at := Vector2(x, z)
+	var highest := -1
 	for index: int in _ground_plate_index.get(cell, PackedInt32Array()):
-		if Geometry2D.is_point_in_polygon(at, _ground_plate_tops[index][&"polygon"] as PackedVector2Array):
-			return index
-	return -1
+		var top := _ground_plate_tops[index]
+		if highest >= 0 and top[&"thickness"] <= _ground_plate_tops[highest][&"thickness"]:
+			continue
+		if _covers_plate_point(top[&"polygon"], at):
+			highest = index
+	return highest
+
+
+## These footprints are convex and counter-clockwise. A tolerant polygon
+## test can put a point just outside a lip on top of it. Measure the side
+## of each edge in local coordinates and leave even a narrow crack open.
+static func _covers_plate_point(polygon: PackedVector2Array, at: Vector2) -> bool:
+	var previous := polygon[-1]
+	for current in polygon:
+		if (current - previous).cross(at - previous) < 0.0:
+			return false
+		previous = current
+	return true
 
 
 ## The tallest ledge the raised overlay puts in a walker's way, metres, or 0.0
@@ -1687,7 +1704,7 @@ func shrine_respawn_point() -> Vector3:
 	# The walkable surface, not the smooth field: the wanderer is a body that
 	# collides with the terrain MESH, so waking from the analytic height put
 	# them a few centimetres inside it or above it.
-	var s := surface_height_at(0, 5.0)
+	var s := walkable_height_at(0, 5.0)
 	if s <= NO_GROUND + 1.0:
 		s = height_at(0, 5.0)
 	return Vector3(0, s + 0.1, 5.0)
