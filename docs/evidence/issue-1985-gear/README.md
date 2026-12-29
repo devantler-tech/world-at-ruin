@@ -11,6 +11,27 @@ bottom left cell of its own fitting sheet. Left and right rings and the two
 trinket slots have separate entries even when their names match. Icons use
 different scales so that small details remain visible.
 
+## Starter clothes
+
+![The Wanderer before and after the change, with paired close-ups of the shirt, trousers, shoes and boots](starter-clothes.jpg)
+
+Each pair shows main (`8bdea98`) on the left and this branch (`357c256`) on
+the right. Both figures wear cloth shoes. Only the last pair swaps them for
+boots. The session wardrobe is empty throughout.
+
+The [Kingmakers character brief](../../art-direction/README.md#characters-clothing-and-equipment-222-224-228)
+calls for materials you can recognise at a glance. We used that written
+standard because the [armour frame cited below](#originality) was unavailable.
+The grain on the cloth shoe and the shine across the boot creases are
+clearest up close. At full length, colour still does most of the work.
+The trouser seam just below the shirt looks jagged in both versions.
+
+A local extension of `client/tools/wardrobe_fitting.gd` rendered each revision
+in Godot `4.8.stable.official.6b1d9928d` on a virtual Xorg display. Each pair
+uses the same camera, lights, `wanderer.json` body and frozen standing pose.
+With only `WardrobeGear.finish_kit` disabled in a separate run, all five
+views matched main again.
+
 ## All 36 choices
 
 | Region | First cut | Second cut | Third cut |
@@ -109,10 +130,9 @@ and metal knee plates stay different against a dark background. At full-body
 distance the ring motifs occupy too few pixels for reliable identification.
 Use the isolated pictures and the wardrobe's Inspect control. Arms hide parts
 of the rings in guard. Skinned hems still move more stiffly than free cloth.
-The old trouser seam under the shirt can show a jagged edge. The original
-bindings can show fingertip flecks. The helm, goggles, bindings and their
-surface treatment remain with #1983. The fitting sheets support review of the
-opt-in outfits. The maintainer's art judgement remains open.
+The helm, goggles and bindings have [their own review](../issue-1983-worn-gear/README.md).
+The fitting sheets support review of the opt-in outfits. The maintainer's art
+judgement remains open.
 
 ## Originality
 
@@ -174,7 +194,7 @@ raking light, isolated silhouette and matte clay under the same raking light.
 Compare cells four and six for surface detail. The overview uses the first
 240 × 240 cell of this row at offset `+0+720`, labelled using `CreatorNames`.
 
-Only the overview is tracked. Verify its bytes from the repository root.
+Verify both the overview and the starter comparison from the repository root.
 
 ```bash
 (cd docs/evidence/issue-1985-gear && sha256sum --check SHA256SUMS)
