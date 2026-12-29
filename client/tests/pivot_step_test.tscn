@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/pivot_step_test.gd" id="1_pivot"]
+
+[node name="PivotStepTest" type="Node"]
+script = ExtResource("1_pivot")
