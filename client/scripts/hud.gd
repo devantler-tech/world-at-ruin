@@ -281,11 +281,6 @@ func _build_devlog() -> void:
 	_devlog_panel = PanelContainer.new()
 	_devlog_panel.visible = false
 	_devlog_panel.set_anchors_preset(Control.PRESET_CENTER)
-	_devlog_panel.custom_minimum_size = Vector2(640, 480)
-	# Grow out from the centre anchor in both directions, so the panel stays
-	# centred whatever size it takes.
-	_devlog_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_devlog_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	_devlog_panel.add_theme_stylebox_override("panel", UiTheme.panel_box(18))
 	add_child(_devlog_panel)
 
@@ -296,6 +291,15 @@ func _build_devlog() -> void:
 	# launches never show it, so composing every entry here spent launch time
 	# laying out text nobody is looking at.
 	_devlog_panel.add_child(_devlog_label)
+	get_viewport().size_changed.connect(_fit_devlog)
+	_fit_devlog()
+
+
+func _fit_devlog() -> void:
+	# Keep the frame on screen and let the existing text area scroll.
+	var window := get_viewport().get_visible_rect().size
+	_devlog_panel.size = Vector2(640, 480).min((window - Vector2(36, 36)).max(Vector2.ZERO))
+	_devlog_panel.position = (window - _devlog_panel.size) * 0.5
 
 func _render_devlog() -> String:
 	var ember := UiTheme.EMBER.to_html(false)
