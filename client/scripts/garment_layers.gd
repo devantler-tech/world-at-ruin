@@ -24,6 +24,10 @@ const OVERLAP := 0.004
 const WAIST_FROM := 0.86
 const WAIST_TO := 1.02
 const WAIST_HALF_WIDTH := 0.3
+## In the kit pose the hands reach forward. Stop inside the cuffs, leaving
+## the forearms intact. The baked 12 mm inset alone pushes nails right
+## through the other side of a thin finger.
+const HAND_FROM_Z := 0.13
 
 static var _uncovered := {}
 static var _bodies := {}
@@ -60,11 +64,16 @@ static func apply(skeleton: Skeleton3D, body: MeshInstance3D) -> void:
 			_uncovered[under] = without(whole[under], func(point: Vector3) -> bool:
 				return point.y > _hem_height(point, edge) + OVERLAP)
 		_swap(garment, _uncovered[under])
-	if "shirt_ragged" in meshes and "pants_wool" in meshes:
-		if body.mesh not in _uncovered:
-			_uncovered[body.mesh] = without(body.mesh as ArrayMesh, func(point: Vector3) -> bool:
-				return point.y > WAIST_FROM and point.y < WAIST_TO and absf(point.x) < WAIST_HALF_WIDTH)
-		_swap(body, _uncovered[body.mesh])
+	var waist := "shirt_ragged" in meshes and "pants_wool" in meshes
+	var hands := "ashen_bindings" in meshes
+	if waist or hands:
+		var key := [body.mesh, waist, hands]
+		if key not in _uncovered:
+			_uncovered[key] = without(body.mesh as ArrayMesh, func(point: Vector3) -> bool:
+				if absf(point.x) >= WAIST_HALF_WIDTH:
+					return hands and point.z > HAND_FROM_Z
+				return waist and point.y > WAIST_FROM and point.y < WAIST_TO)
+		_swap(body, _uncovered[key])
 
 
 ## The points on the open edges of a garment below `height`.

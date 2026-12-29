@@ -37,6 +37,7 @@ const SKINS_REGISTRY_PATH := SKINS_DIR + "skins.json"
 ## Equipment mesh nodes get this name prefix so the body's skinned mesh stays
 ## unambiguous (find_skinned_mesh skips them).
 const EQUIP_PREFIX := "Equip_"
+const WORN_SURFACES := {"ruin_drake_helm": 0, "relic_goggles": 1, "ashen_bindings": 2}
 ## Blend shapes with this prefix are composition plumbing (skin tucked under a
 ## worn piece), never a body slider.
 const HIDE_SHAPE_PREFIX := "equip_hide_"
@@ -194,6 +195,7 @@ const ACCESSORY_REGIONS := ["pelvis", "neck", "ring_l", "ring_r", "trinket_1", "
 static var _equipment_registry: Dictionary = {}
 static var _skins_registry: Dictionary = {}
 static var _skin_materials: Dictionary = {}
+static var _worn_materials: Dictionary = {}
 ## The GUARDED bone keys per field — exactly the set the golden recipe
 ## exercises forever. Persisted recipes may only touch these; anything else
 ## would dodge the forward-compat guarantee (a future rig rename could break
@@ -472,6 +474,14 @@ static func garment_mesh(piece_name: String) -> MeshInstance3D:
 	piece_mesh.get_parent().remove_child(piece_mesh)
 	piece_mesh.owner = null
 	scene.free()
+	# Wardrobe pictures and equipped pieces share the same finish.
+	if piece_name in WORN_SURFACES:
+		if piece_name not in _worn_materials:
+			var material := ShaderMaterial.new()
+			material.shader = preload("res://shaders/worn_gear.gdshader")
+			material.set_shader_parameter("piece", WORN_SURFACES[piece_name])
+			_worn_materials[piece_name] = material
+		piece_mesh.set_surface_override_material(0, _worn_materials[piece_name])
 	return piece_mesh
 
 
