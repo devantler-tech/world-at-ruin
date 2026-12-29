@@ -89,3 +89,31 @@ static func same_pose(a: Dictionary, b: Dictionary, bones: Array, epsilon: float
 		return fail.call("%s (%s differs by %.6f rad)" %
 			[message, difference["bone"], difference["angle"]]) if not message.is_empty() else false
 	return true
+
+
+## Drive every starting character through the real player on one wide floor.
+## [param exercise] takes the player and its skeleton, and returns a problem or
+## nothing. The inputs it pressed are released before the next body.
+static func on_every_player(host: Node, bones: Array, motion: String, inputs: Array, exercise: Callable) -> String:
+	var ground := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(80.0, 0.2, 80.0)
+	shape.shape = box
+	shape.position.y = -0.1
+	ground.add_child(shape)
+	host.add_child(ground)
+	for key: String in ["wanderer", "villager", "elder", "brute"]:
+		var subject := build_subject(host, CharacterFactory.load_recipe("res://recipes/%s.json" % key), bones, motion)
+		var problem: String = subject["problem"]
+		if problem.is_empty():
+			var player: Player = subject["player"]
+			player.position.y = 0.02
+			player.set_physics_process(true)
+			problem = await exercise.call(player, subject["skeleton"])
+			for action: String in inputs:
+				Input.action_release(action)
+			player.free()
+		if not problem.is_empty():
+			return "%s, %s" % [key, problem]
+	return ""

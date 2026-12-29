@@ -261,7 +261,11 @@ static func build(recipe: Dictionary, wardrobe := {}) -> Node3D:
 					_scale_joint_origin(skeleton, bone, _applied_factor("joint_push", key, pushes[key]))
 		instance.position.y += historical_ankle - _lowest_ankle_rest_y(skeleton)
 	# A pose, set once the person is in the world, so the rests stay as built.
+	var form: Dictionary = recipe.get("shapes", {})
+	skeleton.set_meta("posture", Vector3(form.get("body_aged", 0.0), form.get("torso_broad", 0.0), form.get("belly", 0.0)).clamp(Vector3.ZERO, Vector3.ONE))
+	StandingArms.fit(skeleton, mesh_instance, form)
 	instance.ready.connect(StandingArms.apply.bind(skeleton))
+	instance.ready.connect(GarmentLayers.cover_thighs.bind(skeleton))
 	KitAssembly.commit_rests_and_apply_shapes(skeleton, mesh_instance, recipe.get("shapes", {}))
 
 	for piece_name in WardrobeGear.visible_pieces(recipe.get("equipment", {}), wardrobe):
