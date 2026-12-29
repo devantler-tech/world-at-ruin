@@ -9,12 +9,11 @@ package sim
 // Two shapes, both read-only and both built on Interest:
 //
 //   - A full Snapshot is the whole replicated state an observer should hold this
-//     tick — every in-interest entity's id, position and radius, ascending-ID.
+//     tick — each in-interest entity's id, position, radius and optional kind.
 //   - A SnapshotDelta is the minimal per-tick update: who ENTERED interest (with
-//     their state, to spawn on the client), who MOVED while staying in interest
-//     (with new state, to update), and who LEFT (by id, to despawn). A still,
-//     in-interest entity appears in none of them, so a client's bandwidth scales
-//     with change rather than with zone population.
+//     their state, to spawn on the client), whose state changed while in
+//     interest (MOVED, including a change of kind at rest), and who LEFT
+//     (by id, to despawn). Unchanged entities cost no bandwidth.
 //
 // Like AoI and the tick core, everything here is deterministic and integer-only:
 // it reads the same stable ascending-ID order and copies integer fields, so the
@@ -23,16 +22,24 @@ package sim
 
 import "sort"
 
+// EntityKind is a server-owned presentation hint. Zero denotes an untyped
+// actor or a retained observer whose state records carry no kind.
+type EntityKind uint8
+
+const (
+	EntityCreature EntityKind = 1
+	EntityPlayer   EntityKind = 2
+)
+
 // EntityState is the replicated state of one entity: the fields a remote client
-// needs to represent it. Position and radius are what exist to replicate today;
-// velocity, orientation, health and the rest arrive with the systems that add
-// them, each a later child. It is a pure value type (no pointers), so two states
+// needs to represent it. It is a pure value type (no pointers), so two states
 // compare equal with == exactly when every replicated field matches — which is
 // what lets the delta tracker detect a state change cheaply.
 type EntityState struct {
 	ID     EntityID
 	Pos    Vec3
 	Radius int64
+	Kind   EntityKind
 }
 
 // Snapshot is the authoritative replicated state a single observer should hold
@@ -64,9 +71,16 @@ func (w *World) Snapshot(observer EntityID) Snapshot {
 	for _, cast := range w.casts {
 		activeByCaster[cast.Caster] = cast
 	}
+	// Project before tracking changes. A control transfer alone must update
+	// a typed observer even at rest, and cost an untyped observer no bytes.
+	typed := w.ents[observer].ReplicateKinds
 	for _, id := range interest {
 		e := w.ents[id]
-		s.Entities = append(s.Entities, EntityState{ID: id, Pos: e.Pos, Radius: e.Radius})
+		state := EntityState{ID: id, Pos: e.Pos, Radius: e.Radius}
+		if typed {
+			state.Kind = e.Kind
+		}
+		s.Entities = append(s.Entities, state)
 		if cast, active := activeByCaster[id]; active {
 			s.Casts = append(s.Casts, cast)
 		}

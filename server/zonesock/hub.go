@@ -14,7 +14,7 @@
 //   - Sockets carry write and idle deadlines. A peer that does not drain writes
 //     or answer pings in time is disconnected and its observer state released.
 //   - Inbound reads carry a hard size limit far below the codec's outbound
-//     ceiling. Retained peers remain replication-only; explicitly enabled v3
+//     ceiling. Retained v1/v2 peers remain replication-only. Enabled v3/v4
 //     peers have a bounded movement mailbox and frame budget.
 //
 // Concurrency contract: all sim.World access stays on the caller's simulation
@@ -25,7 +25,9 @@ package zonesock
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"strconv"
@@ -66,7 +68,7 @@ type Config struct {
 	// IdleTimeout/2 and each ping must be answered within IdleTimeout/2, so
 	// an unresponsive peer is disconnected within roughly IdleTimeout.
 	IdleTimeout time.Duration
-	// MovementEnabled requires explicit v3 negotiation; retained peers remain
+	// MovementEnabled requires explicit v3 or v4 negotiation. Older peers remain
 	// replication-only. MovementHoldTicks is a bounded experimental coast.
 	MovementEnabled   bool
 	MovementHoldTicks uint64
@@ -181,15 +183,25 @@ func (h *Hub) runPending(w *sim.World) {
 	for _, f := range pending {
 		f(w)
 	}
+	// Publish joins after applying the whole batch. Two simultaneous joins
+	// must see each other as players in their first snapshots. A second
+	// frame changing just the kind at that same tick would be refused.
+	if len(pending) > 0 {
+		for _, c := range h.conns {
+			if c.tracker == nil {
+				h.join(w, c)
+			}
+		}
+	}
 }
 
-// attach admits c into the replication set: it grants the observer its
-// interest radius, primes a snapshot tracker, and enqueues the join snapshot
-// (wire KindSnapshot). It refuses an unknown observer and a second connection
+// attach admits c into the replication set and grants its observer an
+// interest radius. It refuses an unknown observer and a second connection
 // for an already-attached one — closing happens off the sim goroutine so a
 // slow close handshake can never stall the tick loop.
 func (h *Hub) attach(w *sim.World, c *conn) {
-	if w.Get(c.observer) == nil {
+	actor := w.Get(c.observer)
+	if actor == nil {
 		go c.close(websocket.StatusPolicyViolation, "unknown observer")
 		return
 	}
@@ -198,6 +210,19 @@ func (h *Hub) attach(w *sim.World, c *conn) {
 		return
 	}
 	w.SetInterestRadius(c.observer, h.cfg.InterestMM)
+	actor.ReplicateKinds = c.wireVersion() >= wire.EntityKindVersion
+	h.conns[c.observer] = c
+	if wire.SupportsMovement(c.wireVersion()) {
+		// Only the zone's admission of a controller changes the body.
+		// A spectator token observes the actor's existing scripted role.
+		c.priorKind, actor.Kind = actor.Kind, sim.EntityPlayer
+		h.controlled[c.observer] = struct{}{}
+		w.SetIntent(c.observer, sim.Vec3{})
+	}
+	h.connected.Add(1)
+}
+
+func (h *Hub) join(w *sim.World, c *conn) {
 	join := w.Snapshot(c.observer)
 	c.tracker = sim.NewSnapshotTracker(c.observer)
 	c.tracker.Update(w) // prime: the join snapshot already carries this state
@@ -206,16 +231,13 @@ func (h *Hub) attach(w *sim.World, c *conn) {
 		// Sim guarantees canonical snapshots, so this is an upstream
 		// determinism bug — fail loudly for this peer, keep the zone alive.
 		log.Printf("zonesock: encode join snapshot for observer %d: %v", c.observer, err)
+		h.detach(w, c)
 		go c.close(websocket.StatusInternalError, "encode failure")
 		return
 	}
-	h.conns[c.observer] = c
-	if c.wireVersion() == wire.MovementVersion {
-		h.controlled[c.observer] = struct{}{}
-		w.SetIntent(c.observer, sim.Vec3{})
+	if wire.SupportsMovement(c.wireVersion()) {
 		c.inputActive.Store(true)
 	}
-	h.connected.Add(1)
 	h.send(w, c, b)
 }
 
@@ -224,18 +246,19 @@ func (h *Hub) attach(w *sim.World, c *conn) {
 // state.
 func (h *Hub) detach(w *sim.World, c *conn) {
 	if cur, ok := h.conns[c.observer]; ok && cur == c {
-		if c.wireVersion() == wire.MovementVersion {
+		actor := w.Get(c.observer)
+		actor.ReplicateKinds = false
+		if wire.SupportsMovement(c.wireVersion()) {
 			c.inputActive.Store(false)
+			actor.Kind = c.priorKind
 			w.SetIntent(c.observer, sim.Vec3{})
-		}
-		delete(h.conns, c.observer)
-		h.connected.Add(-1)
-		w.SetInterestRadius(c.observer, 0)
-		if c.wireVersion() == wire.MovementVersion {
 			counts := c.intents.snapshot()
 			log.Printf("zonesock: observer %d movement intents applied=%d held=%d dropped=%d",
 				c.observer, counts.Applied, counts.Held, counts.Dropped)
 		}
+		delete(h.conns, c.observer)
+		h.connected.Add(-1)
+		w.SetInterestRadius(c.observer, 0)
 	}
 }
 
@@ -331,7 +354,7 @@ func (h *Hub) Handler() http.Handler {
 		}
 		version, status, err := requestedWireVersion(r, h.cfg.MovementEnabled)
 		if err != nil {
-			http.Error(rw, "wire version refused", status)
+			http.Error(rw, err.Error(), status)
 			return
 		}
 		if h.claim != nil {
@@ -387,10 +410,10 @@ func requestedWireVersion(r *http.Request, movement bool) (uint16, int, error) {
 	version := uint16(parsed)
 	ceiling := wire.Version
 	if movement {
-		ceiling = wire.MovementVersion
+		ceiling = wire.EntityKindVersion
 	}
 	if version < wire.LegacyVersion || version > ceiling {
-		return 0, http.StatusUpgradeRequired, errors.New("unsupported wire version")
+		return 0, http.StatusUpgradeRequired, fmt.Errorf("unsupported wire version %d: zone accepts %d-%d", version, wire.LegacyVersion, ceiling)
 	}
 	return version, 0, nil
 }
@@ -417,6 +440,7 @@ type conn struct {
 	once                                     sync.Once
 	workers                                  atomic.Int32
 	tracker                                  *sim.SnapshotTracker // sim-goroutine-owned
+	priorKind                                sim.EntityKind
 	inputActive                              atomic.Bool
 	inputMu                                  sync.Mutex
 	received                                 uint64
@@ -513,7 +537,7 @@ func (c *conn) writeLoop(parent context.Context, cfg Config) {
 
 // readLoop services the socket's inbound side. Reading is what processes the
 // peer's control frames (pong, close); the read limit set at accept time
-// bounds assembled bytes. Only an explicitly enabled v3 peer can send intents;
+// bounds assembled bytes. Only an explicitly enabled movement peer can send intents;
 // server-only kinds and text remain protocol violations even over budget.
 func (c *conn) readLoop(ctx context.Context) {
 	defer c.teardown()
@@ -522,13 +546,17 @@ func (c *conn) readLoop(ctx context.Context) {
 		if err != nil {
 			return
 		}
-		if typ != websocket.MessageBinary || !c.hub.cfg.MovementEnabled || c.wireVersion() != wire.MovementVersion {
+		if typ != websocket.MessageBinary || !c.hub.cfg.MovementEnabled || !wire.SupportsMovement(c.wireVersion()) {
 			c.close(websocket.StatusPolicyViolation, "client message refused")
 			return
 		}
 		if len(b) < 3 {
 			_ = c.inputBudget()
 			continue
+		}
+		if version := binary.LittleEndian.Uint16(b); version != c.wireVersion() {
+			c.close(websocket.StatusProtocolError, fmt.Sprintf("wire version %d differs from negotiated %d", version, c.wireVersion()))
+			return
 		}
 		if b[2] != wire.KindIntent {
 			c.close(websocket.StatusPolicyViolation, "client message refused")
@@ -539,7 +567,7 @@ func (c *conn) readLoop(ctx context.Context) {
 			continue
 		}
 		m, err := wire.Decode(b)
-		if err == nil && m.Version == wire.MovementVersion {
+		if err == nil {
 			c.offerIntent(m.Intent)
 		} else {
 			c.intents.dropped.Add(1)

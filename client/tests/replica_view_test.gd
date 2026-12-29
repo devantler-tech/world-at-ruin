@@ -66,6 +66,10 @@ func _ready() -> void:
 		return
 	if not _check_capture_marker_contract():
 		return
+	if not _check_known_bodies():
+		return
+	if not _check_kind_change():
+		return
 	print("TEST PASS — replicated entities appear, track, resize and leave the scene tree exactly as the store reports them")
 	get_tree().quit(0)
 
@@ -454,3 +458,135 @@ func _based_store() -> ReplicaStore:
 	if not _apply(store, StreamFixtureSupport.snapshot_result(10, 1, [StreamFixtureSupport.entity(2, 100, 0, 0, 300), StreamFixtureSupport.entity(3, 200, 0, 0, 400)])):
 		return null
 	return store
+
+
+func _entity(id: int, kind: int, x: int = 0, radius: int = 300) -> Dictionary:
+	var item := StreamFixtureSupport.entity(id, x, 0, 0, radius)
+	item["kind"] = kind
+	return item
+
+
+func _check_known_bodies() -> bool:
+	var view := _mounted_view()
+	view.ground_height_provider = func(x: float, z: float) -> float: return x + z + 1.0
+	var store := ReplicaStore.new()
+	view.sync(store) # A real first frame at tick zero must still draw.
+	var player := _entity(2, WireCodec.ENTITY_PLAYER)
+	var hound := _entity(3, WireCodec.ENTITY_CREATURE)
+	var other := _entity(4, WireCodec.ENTITY_PLAYER, 500)
+	if not _apply(store, StreamFixtureSupport.snapshot_result(0, 1, [player, hound, other])):
+		return false
+	view.sync(store)
+	var person := view.marker_for(2)
+	var dog := view.marker_for(3)
+	var body := CharacterFactory.find_skeleton(person)
+	var animal := CreatureFactory.find_skeleton(dog)
+	var peer := CharacterFactory.find_skeleton(view.marker_for(4))
+	if view.count() != 3 or body == null or peer == null or animal == null or person.mesh != null or dog.mesh != null:
+		_fail("known kinds must draw only their kits at the first tick")
+		return false
+	if body.find_bone("thigh_l") < 0 or animal.find_bone("leg_fl_upper") < 0:
+		_fail("the server's kind, even at equal radii, must choose human legs or hound paws")
+		return false
+	for part in ["shirt_ragged", "pants_wool", "shoes_cloth"]:
+		var garment := body.get_node_or_null(CharacterFactory.EQUIP_PREFIX + part) as MeshInstance3D
+		var second := peer.get_node_or_null(CharacterFactory.EQUIP_PREFIX + part) as MeshInstance3D
+		if garment == null or not garment.is_visible_in_tree() or second == null or garment.mesh != second.mesh:
+			_fail("both people must wear shared starter geometry for %s" % part)
+			return false
+	if peer == body or CharacterFactory.find_skinned_mesh(body).mesh != CharacterFactory.find_skinned_mesh(peer).mesh:
+		_fail("people must share their mesh but own distinct skeletons")
+		return false
+	var thigh := body.find_bone("thigh_l")
+	var foreleg := animal.find_bone("leg_fl_upper")
+	var standing := body.get_bone_pose_rotation(thigh)
+	var paw := animal.get_bone_pose_rotation(foreleg)
+	var size := animal.global_basis.get_scale()
+	player.x = 200
+	hound.x = 200
+	hound.radius = 600
+	if not _apply(store, StreamFixtureSupport.delta_result(1, [], [player, hound], [])):
+		return false
+	view.sync(store)
+	var at := Vector3(0.2, 0, 0)
+	if view.marker_for(2) != person or view.marker_for(3) != dog or dog.global_position != at or person.global_position != at:
+		_fail("a move must keep both anchors at the exact replicated point")
+		return false
+	if not is_equal_approx(animal.global_position.y, 1.2) or not is_equal_approx(body.global_position.y, 1.2):
+		_fail("only the drawn models should follow the predicted ground height")
+		return false
+	if not animal.global_basis.get_scale().is_equal_approx(2.0 * size):
+		_fail("doubling a creature's radius must double its size on every axis")
+		return false
+	if not body.global_basis.z.is_equal_approx(Vector3.RIGHT) or not animal.global_basis.z.normalized().is_equal_approx(Vector3.LEFT):
+		_fail("both kits must face the replicated travel direction")
+		return false
+	var stride := body.get_bone_pose_rotation(thigh)
+	var trot := animal.get_bone_pose_rotation(foreleg)
+	if stride.is_equal_approx(standing) or trot.is_equal_approx(paw) or not peer.get_bone_pose_rotation(thigh).is_equal_approx(standing):
+		_fail("only moving replicas should step")
+		return false
+	view.sync(store)
+	if not body.get_bone_pose_rotation(thigh).is_equal_approx(stride) or not animal.get_bone_pose_rotation(foreleg).is_equal_approx(trot):
+		_fail("a render poll between packets must not advance or end the gait")
+		return false
+	hound.y = 750
+	if not _apply(store, StreamFixtureSupport.delta_result(2, [], [hound], [])):
+		return false
+	view.sync(store)
+	if not body.get_bone_pose_rotation(thigh).is_equal_approx(standing) or not animal.get_bone_pose_rotation(foreleg).is_equal_approx(paw):
+		_fail("a frame without horizontal travel must return both kits to standing")
+		return false
+	if not is_equal_approx(animal.global_position.y, 0.75):
+		_fail("a replicated nonzero height must override the flat trial ground")
+		return false
+	view.free()
+	return true
+
+
+func _check_kind_change() -> bool:
+	var view := _mounted_view()
+	var store := ReplicaStore.new()
+	var hound := _entity(2, WireCodec.ENTITY_CREATURE)
+	if not _apply(store, StreamFixtureSupport.snapshot_result(1, 1, [hound])):
+		return false
+	view.sync(store)
+	var previous := view.marker_for(2)
+	var future := _entity(2, 255, 750, 450)
+	if not _apply(store, StreamFixtureSupport.delta_result(2, [], [future], [])):
+		return false
+	view.sync(store)
+	var marker := view.marker_for(2)
+	if previous.is_inside_tree() or view.count() != 1 or marker == null or marker.mesh is not CapsuleMesh:
+		_fail("an unrecognised kind replacing a hound must show only a neutral marker")
+		return false
+	if not is_equal_approx(marker.mesh.radius, 0.45) or not is_equal_approx(marker.position.x, 0.75):
+		_fail("an unknown kind must retain its authoritative position and radius")
+		return false
+	if not _apply(store, StreamFixtureSupport.snapshot_result(3, 1, [hound])):
+		return false
+	view.sync(store)
+	if marker.is_inside_tree() or CreatureFactory.find_skeleton(view.marker_for(2)) == null:
+		_fail("a resync with a known kind must restore the correct body")
+		return false
+	var overflow := [future]
+	for id in range(3, ReplicaView.MAX_VISIBLE_ENTITIES + 3):
+		overflow.append(_entity(id, 255))
+	if not _apply(store, StreamFixtureSupport.snapshot_result(4, 1, overflow)):
+		return false
+	view.sync(store)
+	if view.marker_for(2).is_visible_in_tree():
+		_fail("an oversized update must never leave the old hound visible for an unknown kind")
+		return false
+	if not _apply(store, StreamFixtureSupport.snapshot_result(5, 1, [hound])):
+		return false
+	view.sync(store)
+	if not view.marker_for(2).is_visible_in_tree():
+		_fail("a bounded resync must restore the retained body")
+		return false
+	view.sync(null)
+	if view.get_child_count() != 0:
+		_fail("losing the store must detach the body immediately")
+		return false
+	view.free()
+	return true

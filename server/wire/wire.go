@@ -36,15 +36,18 @@ import (
 )
 
 // LegacyVersion is the retained entity-only protocol. Version is the default
-// replication protocol. Decode also accepts experimental MovementVersion so the zone
-// can expand before it contracts; outbound connections select one version at
+// replication protocol. Decode also accepts experimental movement versions
+// so the zone can expand before it contracts. Connections select one version at
 // handshake and keep it for their lifetime.
 const LegacyVersion uint16 = 1
 const Version uint16 = 2
 
-// MovementVersion is additive and experimental. Ordinary encoders retain v2;
-// only explicitly negotiated movement connections speak v3.
+// MovementVersion introduced intent and acknowledgement messages.
 const MovementVersion uint16 = 3
+
+// EntityKindVersion adds one kind byte after each entity radius. It uses
+// the same movement payloads as v3, with the negotiated v4 header.
+const EntityKindVersion uint16 = 4
 
 // Message kinds. Values are part of the wire contract — never renumber one.
 const (
@@ -125,13 +128,13 @@ func EncodeSnapshot(s sim.Snapshot) ([]byte, error) {
 }
 
 // EncodeSnapshotVersion encodes s for a negotiated protocol version. Version
-// 1 deliberately omits casts and remains byte-identical to the retained
-// entity-only contract; version 2 carries the authoritative active-cast set.
+// 1 omits casts. Versions 2 and later carry the active-cast set. Only v4
+// carries the server's entity kinds.
 func EncodeSnapshotVersion(s sim.Snapshot, version uint16) ([]byte, error) {
 	if err := validateSnapshotVersion(s, version); err != nil {
 		return nil, err
 	}
-	capacity := headerSize + tickSize + observerSize + countSize + len(s.Entities)*entityStateSize
+	capacity := headerSize + tickSize + observerSize + countSize + len(s.Entities)*stateWidth(version)
 	if version >= 2 {
 		capacity += countSize + len(s.Casts)*activeCastSize
 	}
@@ -139,7 +142,7 @@ func EncodeSnapshotVersion(s sim.Snapshot, version uint16) ([]byte, error) {
 	b = appendHeader(b, version, KindSnapshot)
 	b = binary.LittleEndian.AppendUint64(b, s.Tick)
 	b = binary.LittleEndian.AppendUint64(b, uint64(s.Observer))
-	b = appendStates(b, s.Entities)
+	b = appendStates(b, s.Entities, version)
 	if version >= 2 {
 		b = appendCasts(b, s.Casts)
 	}
@@ -161,8 +164,8 @@ func EncodeSnapshotDeltaVersion(d sim.SnapshotDelta, version uint16) ([]byte, er
 		return nil, err
 	}
 	capacity := headerSize + tickSize +
-		countSize + len(d.Entered)*entityStateSize +
-		countSize + len(d.Moved)*entityStateSize +
+		countSize + len(d.Entered)*stateWidth(version) +
+		countSize + len(d.Moved)*stateWidth(version) +
 		countSize + len(d.Left)*idSize
 	if version >= 2 {
 		capacity += countSize + len(d.StartedCasts)*activeCastSize + countSize + len(d.EndedCasts)*idSize
@@ -170,8 +173,8 @@ func EncodeSnapshotDeltaVersion(d sim.SnapshotDelta, version uint16) ([]byte, er
 	b := make([]byte, 0, capacity)
 	b = appendHeader(b, version, KindSnapshotDelta)
 	b = binary.LittleEndian.AppendUint64(b, d.Tick)
-	b = appendStates(b, d.Entered)
-	b = appendStates(b, d.Moved)
+	b = appendStates(b, d.Entered, version)
+	b = appendStates(b, d.Moved, version)
 	b = appendCount(b, len(d.Left))
 	for _, id := range d.Left {
 		b = binary.LittleEndian.AppendUint64(b, uint64(id))
@@ -194,8 +197,8 @@ func Decode(b []byte) (Message, error) {
 	if err != nil {
 		return Message{}, err
 	}
-	if version < LegacyVersion || version > MovementVersion {
-		return Message{}, fmt.Errorf("%w: message speaks %d, this build speaks %d-%d", ErrVersion, version, LegacyVersion, MovementVersion)
+	if err := validateVersion(version); err != nil {
+		return Message{}, err
 	}
 	kind, err := r.u8()
 	if err != nil {
@@ -308,8 +311,8 @@ func validateDeltaVersion(d sim.SnapshotDelta, version uint16) error {
 }
 
 func validateVersion(version uint16) error {
-	if version < LegacyVersion || version > MovementVersion {
-		return fmt.Errorf("%w: %d", ErrVersion, version)
+	if version < LegacyVersion || version > EntityKindVersion {
+		return fmt.Errorf("%w: message speaks %d, this build speaks %d-%d", ErrVersion, version, LegacyVersion, EntityKindVersion)
 	}
 	return nil
 }
@@ -412,9 +415,16 @@ func appendHeader(b []byte, version uint16, kind uint8) []byte {
 	return append(b, kind)
 }
 
+func stateWidth(version uint16) int {
+	if version >= EntityKindVersion {
+		return entityStateSize + 1
+	}
+	return entityStateSize
+}
+
 // appendStates appends a uint32 count followed by each state's fixed-width
 // fields. Callers validate the list first, so the count always fits uint32.
-func appendStates(b []byte, es []sim.EntityState) []byte {
+func appendStates(b []byte, es []sim.EntityState, version uint16) []byte {
 	b = appendCount(b, len(es))
 	for _, s := range es {
 		b = binary.LittleEndian.AppendUint64(b, uint64(s.ID))
@@ -422,6 +432,9 @@ func appendStates(b []byte, es []sim.EntityState) []byte {
 		b = appendSigned64(b, s.Pos.Y)
 		b = appendSigned64(b, s.Pos.Z)
 		b = appendSigned64(b, s.Radius)
+		if version >= EntityKindVersion {
+			b = append(b, byte(s.Kind))
+		}
 	}
 	return b
 }
@@ -539,7 +552,7 @@ func (r *reader) snapshot(version uint16) (sim.Snapshot, error) {
 	}
 	s.Tick = tick
 	s.Observer = sim.EntityID(observer)
-	if s.Entities, err = r.states("entities"); err != nil {
+	if s.Entities, err = r.states("entities", version); err != nil {
 		return sim.Snapshot{}, err
 	}
 	if version >= 2 {
@@ -557,10 +570,10 @@ func (r *reader) delta(version uint16) (sim.SnapshotDelta, error) {
 		return d, err
 	}
 	d.Tick = tick
-	if d.Entered, err = r.states("entered"); err != nil {
+	if d.Entered, err = r.states("entered", version); err != nil {
 		return sim.SnapshotDelta{}, err
 	}
-	if d.Moved, err = r.states("moved"); err != nil {
+	if d.Moved, err = r.states("moved", version); err != nil {
 		return sim.SnapshotDelta{}, err
 	}
 	if d.Left, err = r.ids("left"); err != nil {
@@ -620,8 +633,8 @@ func (r *reader) vec3Unchecked() sim.Vec3 {
 // states reads a count-prefixed EntityState list. The cap check runs BEFORE
 // the length check and BEFORE any allocation, so a hostile count is reported
 // as ErrCount and can never size a buffer.
-func (r *reader) states(list string) ([]sim.EntityState, error) {
-	n, err := r.listCount(list, MaxEntities, entityStateSize)
+func (r *reader) states(list string, version uint16) ([]sim.EntityState, error) {
+	n, err := r.listCount(list, MaxEntities, stateWidth(version))
 	if err != nil {
 		return nil, err
 	}
@@ -639,6 +652,12 @@ func (r *reader) states(list string) ([]sim.EntityState, error) {
 			ID:     sim.EntityID(id),
 			Pos:    sim.Vec3{X: signed64(x), Y: signed64(y), Z: signed64(z)},
 			Radius: signed64(radius),
+		}
+		if version >= EntityKindVersion {
+			// A future body type has the same record width. Preserve the byte
+			// so an older reader can use a neutral marker without losing state.
+			kind, _ := r.u8()
+			es[i].Kind = sim.EntityKind(kind)
 		}
 	}
 	return es, nil
