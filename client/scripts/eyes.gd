@@ -3,19 +3,19 @@ extends RefCounted
 ## Eyeballs for the body, whose sockets are baked empty (#2024).
 ##
 ## They are a second surface of the shared body mesh. The first surface, which
-## is a character's identity, stays untouched, and the eyes follow the head and
-## every face shape by themselves.
+## is a character's identity, gains a detail chart without moving any points.
+## The eyes follow the head and every face shape by themselves.
 
 ## The left socket on the unmorphed body, in metres. The right one mirrors it.
 const CENTER := Vector3(0.029, 1.551, 0.1172)
 const RADIUS := 0.0146
 const TEXTURE_SIZE := 128
 ## Sizes as a share of the eyeball's radius.
-const IRIS := 0.42
-const PUPIL := 0.17
-const WHITE := Color(0.62, 0.58, 0.53)
+const IRIS := 0.47
+const PUPIL := 0.205
+const WHITE := Color(0.50, 0.47, 0.44)
 const IRIS_OUTER := Color(0.13, 0.08, 0.05)
-const IRIS_INNER := Color(0.38, 0.25, 0.13)
+const IRIS_INNER := Color(0.45, 0.31, 0.18)
 
 static var _material: StandardMaterial3D = null
 
@@ -55,7 +55,9 @@ static func add(body: ArrayMesh) -> void:
 		var per_point := (skin[Mesh.ARRAY_BONES] as PackedInt32Array).size() / points.size()
 		for direction in directions:
 			vertices.append(center + direction * RADIUS)
-			normals.append(direction)
+			# The cornea is rounder over the iris. Bend the shading normal
+			# toward the rim without enlarging the eye inside its lids.
+			normals.append((direction * Vector3(1.48, 1.48, 1.0)).normalized())
 			# Seen from the front, so the iris sits in the middle of the picture.
 			uvs.append(Vector2(0.5 + direction.x * 0.5, 0.5 - direction.y * 0.5))
 			for k in per_point:
@@ -90,6 +92,15 @@ static func add(body: ArrayMesh) -> void:
 		shape[Mesh.ARRAY_NORMAL] = normals if normalized else still
 		shapes.append(shape)
 	var flags := body.surface_get_format(0) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
+	# The shared, fitted kit has one surface before we add the eyes.
+	# Reuse the arrays we read for the sockets, including the waist fit.
+	var label := body.surface_get_name(0)
+	var material := body.surface_get_material(0)
+	skin[Mesh.ARRAY_TEX_UV2] = FaceFinish.coordinates(skin)
+	body.clear_surfaces()
+	body.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, skin, skin_shapes, FaceFinish.distant(skin), flags)
+	body.surface_set_name(0, label)
+	body.surface_set_material(0, material)
 	body.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, shapes, {}, flags)
 	body.surface_set_name(body.get_surface_count() - 1, "eyes")
 	body.surface_set_material(body.get_surface_count() - 1, _eye_material())
@@ -127,17 +138,26 @@ static func _eye_material() -> StandardMaterial3D:
 	image.generate_mipmaps()
 	_material = StandardMaterial3D.new()
 	_material.albedo_texture = ImageTexture.create_from_image(image)
-	_material.roughness = 0.2
+	# Share the skin material program. On eyes the detail layer is
+	# neutral. The narrower reflection comes from the lower roughness.
+	_material.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
+	_material.detail_enabled = true
+	_material.detail_uv_layer = BaseMaterial3D.DETAIL_UV_2
+	_material.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
+	_material.roughness = 0.28
+	_material.metallic_specular = 0.72
 	return _material
 
 
 ## The colour of the eye at `at`, where 1 is the edge of the ball. Y points down.
 static func _colour(at: Vector2) -> Color:
-	var distance := at.length()
+	var distance := (at + Vector2(0, 0.035)).length()
 	# Fine rays, so the iris is not a flat disc.
 	var rays := 0.5 + 0.5 * sin(atan2(at.y, at.x) * 23.0) * sin(atan2(at.y, at.x) * 7.0 + 1.0)
 	var iris := IRIS_INNER.lerp(IRIS_OUTER, smoothstep(PUPIL, IRIS, distance)).lerp(IRIS_OUTER, rays * 0.35)
+	iris *= 1.0 - 0.43 * smoothstep(IRIS - 0.11, IRIS - 0.04, distance)
 	var colour := iris.lerp(WHITE, smoothstep(IRIS - 0.03, IRIS + 0.03, distance))
 	colour = Color(0.01, 0.01, 0.01).lerp(colour, smoothstep(PUPIL - 0.03, PUPIL + 0.02, distance))
 	# The upper lid casts a soft shadow.
-	return colour.darkened(0.45 * smoothstep(0.0, -0.6, at.y))
+	var shade := 0.52 * smoothstep(0.11, -0.39, at.y) + 0.28 * smoothstep(0.38, 0.85, absf(at.x))
+	return colour.darkened(shade)

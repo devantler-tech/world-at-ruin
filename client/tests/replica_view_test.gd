@@ -568,6 +568,7 @@ func _check_known_bodies() -> bool:
 	var thigh := body.find_bone("thigh_l")
 	var foreleg := animal.find_bone("leg_fl_upper")
 	var standing := body.get_bone_pose_rotation(thigh)
+	var peer_standing := peer.get_bone_pose_rotation(thigh)
 	var paw := animal.get_bone_pose_rotation(foreleg)
 	var size := animal.global_basis.get_scale()
 	player.x = 200
@@ -591,7 +592,7 @@ func _check_known_bodies() -> bool:
 		return false
 	var stride := body.get_bone_pose_rotation(thigh)
 	var trot := animal.get_bone_pose_rotation(foreleg)
-	if stride.is_equal_approx(standing) or trot.is_equal_approx(paw) or not peer.get_bone_pose_rotation(thigh).is_equal_approx(standing):
+	if stride.is_equal_approx(standing) or trot.is_equal_approx(paw) or not peer.get_bone_pose_rotation(thigh).is_equal_approx(peer_standing):
 		_fail("only moving replicas should step")
 		return false
 	view.sync(store)
@@ -602,8 +603,22 @@ func _check_known_bodies() -> bool:
 	if not _apply(store, StreamFixtureSupport.delta_result(2, [], [hound], [])):
 		return false
 	view.sync(store)
-	if not body.get_bone_pose_rotation(thigh).is_equal_approx(standing) or not animal.get_bone_pose_rotation(foreleg).is_equal_approx(paw):
-		_fail("a frame without horizontal travel must return both kits to standing")
+	if not animal.get_bone_pose_rotation(foreleg).is_equal_approx(paw):
+		_fail("a frame without horizontal travel must stop the hound")
+		return false
+	# A human can settle over several packets. Compare the gait phase and
+	# actual joints, since even two standing bodies have distinct idle clocks.
+	for tick in range(3, 24):
+		if not _apply(store, StreamFixtureSupport.delta_result(tick, [], [], [])):
+			return false
+		view.sync(store)
+	var walk: WalkLocomotion
+	for child in person.get_children():
+		if child is WalkLocomotion:
+			walk = child
+	if walk == null or not is_zero_approx(float(walk.get("_phase"))) \
+			or body.get_bone_pose_rotation(thigh).is_equal_approx(stride):
+		_fail("the replica held its last step through a stationary packet sequence")
 		return false
 	if not is_equal_approx(animal.global_position.y, 0.75):
 		_fail("a replicated nonzero height must override the flat trial ground")

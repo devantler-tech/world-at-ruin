@@ -3,7 +3,7 @@ extends Node
 ## a headless run test clipping and keyboard navigation at actual UI scales.
 
 const SIZES := [Vector2i(800, 450), Vector2i(960, 540), Vector2i(1024, 576), Vector2i(1280, 720),
-	Vector2i(1600, 900), Vector2i(1920, 1080)]
+	Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(3840, 2160)]
 const ORDER := ["head", "neck", "torso", "hands", "waist", "pelvis", "legs",
 	"feet", "ring_l", "ring_r", "trinket_1", "trinket_2"]
 
@@ -32,12 +32,18 @@ func _ready() -> void:
 		OS.set_environment("WAR_WARDROBE", "1")
 		_creator.open(_player, CharacterFactory.load_recipe("res://recipes/wanderer.json"), false)
 		await get_tree().process_frame
+		_check(_creator._garment_pictures.is_empty(), "photographed a closed outfit")
 		for size: Vector2i in SIZES:
+			await _body_controls(size)
 			await _keyboard(size)
+			await _pointer_and_pad()
 			print("Wardrobe keyboard ", size)
 			if not _problem.is_empty():
 				break
 		if _problem.is_empty():
+			# Resizing down can strand an old minimum width, even though
+			# opening a new screen directly at this size succeeds.
+			await _body_controls(SIZES[0])
 			await _other_inputs()
 		if _problem.is_empty():
 			await _first_run()
@@ -46,7 +52,7 @@ func _ready() -> void:
 		print("TEST FAIL — %s" % _problem)
 		get_tree().quit(1)
 		return
-	print("TEST PASS — wardrobe keyboard at six sizes, pointer, controller, layers, Wake and cancel")
+	print("TEST PASS — creator and wardrobe at seven sizes, pointer, controller, layers, Wake and cancel")
 	get_tree().quit(0)
 
 
@@ -65,6 +71,71 @@ func _switched_off() -> void:
 		await get_tree().process_frame
 
 
+func _body_controls(size: Vector2i) -> void:
+	_screen.size = size
+	for tick in 3:
+		await get_tree().process_frame
+	var frame := Rect2(Vector2.ZERO, Vector2(size))
+	var panel := _creator.get_node("Creator") as Control
+	var column := panel.get_node("Column") as VBoxContainer
+	var scroll := column.get_child(3) as ScrollContainer
+	var stage := _creator._stage
+	_check(frame.encloses(panel.get_rect()), "body panel outside %s" % size)
+	_check(frame.encloses(stage.turns.get_global_rect()), "turns outside %s at %s" % [size, stage.turns.get_global_rect()])
+	_check(frame.encloses(stage.portrait.get_rect()), "portrait outside %s" % size)
+	_check(not stage.portrait.get_rect().intersects(panel.get_rect()), "panel covers body")
+	_check(not stage.portrait.get_rect().intersects(stage.turns.get_rect()), "buttons cover body")
+	_check(frame.encloses(column.get_child(-1).get_global_rect()), "exit row outside %s" % size)
+	var original := _creator._recipe.duplicate(true)
+	var entry := column.get_node("Wardrobe") as Button
+	_check(_screen.gui_get_focus_owner() == entry, "missing entry focus")
+	for preset in ["wanderer", "villager", "elder", "brute"]:
+		_key(KEY_DOWN if preset == "wanderer" else KEY_RIGHT)
+		var current := _screen.gui_get_focus_owner()
+		_check(current.name == preset and scroll.get_global_rect().encloses(current.get_global_rect()), "unreachable portrait " + preset)
+	for fold in _creator._sections:
+		_key(KEY_DOWN)
+		_check(_screen.gui_get_focus_owner() == fold, "lost " + fold.text)
+		_check(scroll.get_global_rect().encloses(fold.get_global_rect()), "fold out of view " + fold.text)
+	_key(KEY_DOWN)
+	_check(_screen.gui_get_focus_owner() == column.get_child(-1).get_child(0), "unreachable Apply")
+	_check(_creator._recipe == original, "focus changed a recipe")
+	entry.grab_focus()
+
+
+## A click must hit the same button the D-pad reaches at each scale.
+## Cover every disclosure and the return from a bare region.
+func _pointer_and_pad() -> void:
+	var entry := _creator.get_node("Creator/Column/Wardrobe") as Button
+	for fold in _creator._sections:
+		_click(fold)
+		await get_tree().process_frame
+		_check(fold.button_pressed, "pointer missed " + fold.text)
+		if fold == _creator._sections[0]:
+			_check_outfit_icons()
+		_pad(JOY_BUTTON_DPAD_DOWN)
+		var first := _screen.gui_get_focus_owner()
+		_check(first is OptionButton or first is HSlider, "could not enter " + fold.text)
+		_pad(JOY_BUTTON_DPAD_UP)
+		_check(_screen.gui_get_focus_owner() == fold, "could not leave " + fold.text)
+		_pad(JOY_BUTTON_A)
+		await get_tree().process_frame
+		_check(not fold.button_pressed, "pad could not fold " + fold.text)
+	_click(entry)
+	await get_tree().process_frame
+	if _creator._wardrobe == null:
+		_check(false, "pointer could not enter wardrobe")
+		return
+	var view := _creator._wardrobe
+	_pad(JOY_BUTTON_DPAD_UP)
+	_check(view._slot == "neck" and view._inspect.disabled, "empty slot offered Inspect")
+	_click(view._groups.get_node("legs"))
+	_check(view._slot == "legs" and not view._inspect.disabled, "pointer missed Legs")
+	_pad(JOY_BUTTON_B)
+	await get_tree().process_frame
+	_check(_creator._wardrobe == null and _screen.gui_get_focus_owner() == entry, "pad lost body focus")
+
+
 func _keyboard(size: Vector2i) -> void:
 	_screen.size = size
 	await get_tree().process_frame
@@ -75,12 +146,14 @@ func _keyboard(size: Vector2i) -> void:
 		_check(false, "Enter did not open the wardrobe")
 		return
 	_check(view.size == Vector2(size), "wardrobe does not fit %s" % size)
+	_check(view._portrait == _creator._stage.portrait, "created a second turntable")
 	await _shoot("torso")
 	_key(KEY_UP)
 	_key(KEY_UP)
 	for slot: String in ORDER:
 		await get_tree().process_frame
 		_check(view._slot == slot, "cannot focus %s" % slot)
+		_check(view._portrait._slot == slot, "camera left behind at " + slot)
 		_check(view._cards.get_child_count() >= 3, "missing cards in %s" % slot)
 		_check(view._portrait.position.x >= view._cards.get_rect().end.x, "portrait covers cards")
 		for item: Control in view.find_children("*", "Control", true, false):
@@ -121,12 +194,25 @@ func _keyboard(size: Vector2i) -> void:
 	for step in 3:
 		_key(KEY_DOWN)
 	_check(_screen.gui_get_focus_owner() == view._actions.get_child(-1), "cannot reach Apply")
+	if size == SIZES[-1]:
+		_screen.size = SIZES[0]
+		for tick in 4:
+			await get_tree().process_frame
+		for item: Control in view.find_children("*", "Control", true, false):
+			_check(view.get_global_rect().encloses(item.get_global_rect()), "4K to compact cropped " + String(item.name))
 	_key(KEY_ESCAPE)
 	_check(_creator._wardrobe == null, "Esc did not return to the creator")
 	await get_tree().process_frame
 
 
 func _other_inputs() -> void:
+	_pad(JOY_BUTTON_DPAD_DOWN)
+	_pad(JOY_BUTTON_DPAD_RIGHT)
+	_pad(JOY_BUTTON_A)
+	_check(_creator._recipe.skin == "skin_male_deep", "controller did not select villager")
+	_click(_creator._portraits[0].get_parent())
+	_check(_creator._recipe.skin == "skin_male_light", "pointer did not select wanderer")
+	_pad(JOY_BUTTON_DPAD_UP)
 	_pad(JOY_BUTTON_A)
 	await get_tree().process_frame
 	var view := _creator._wardrobe
@@ -155,6 +241,7 @@ func _other_inputs() -> void:
 	_click(view._actions.get_child(1))
 	_check(_player.wardrobe.is_empty(), "cancel left session pieces on")
 	await get_tree().process_frame
+	_check(not _screen.disable_3d, "cancel left the game dark")
 
 
 func _first_run() -> void:
@@ -217,7 +304,7 @@ func _shoot(label: String) -> void:
 	while _creator._garment_pictures.any(func(picture: GarmentPicture) -> bool: return not picture.is_taken):
 		await get_tree().process_frame
 	_screen.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	for frame in 4:
+	for frame in 15:
 		await RenderingServer.frame_post_draw
 	var image := _screen.get_texture().get_image()
 	var file := "%s-%dx%d.png" % [label, _screen.size.x, _screen.size.y]
@@ -255,3 +342,17 @@ func _press(event: InputEvent) -> void:
 func _check(ok: bool, message: String) -> void:
 	if not ok and _problem.is_empty():
 		_problem = message
+
+
+func _check_outfit_icons() -> void:
+	var photos := {}
+	for picture in _creator._garment_pictures:
+		_check(not photos.has(picture.piece_name), "duplicate picture " + picture.piece_name)
+		photos[picture.piece_name] = picture.get_texture()
+	for choices: Dictionary in _creator._outfit_pickers.values():
+		for menu: OptionButton in choices.values():
+			_check(menu.get_item_icon(0) == null, "unexpected icon for Nothing")
+			for i in range(1, menu.item_count):
+				var piece := CreatorNames.saved_name_at(menu, i)
+				_check(photos.has(piece) and menu.get_item_icon(i) == photos.get(piece),
+					"missing or unshared picture " + piece)

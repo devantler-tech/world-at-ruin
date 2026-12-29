@@ -37,10 +37,12 @@ const PIECES := {
 }
 const JEWELLERY := ["neck", "ring_l", "ring_r", "trinket_1", "trinket_2"]
 const FINISH := preload("res://shaders/salvage.gdshader")
+const WORK_CLOTH := preload("res://scripts/work_cloth.gd")
 
 static var _patterns := {}
 static var _finished_meshes := {}
-static var _cloth_maps: Array[Texture2D] = []
+static var _boots: WeakRef
+static var _leather: StandardMaterial3D
 
 
 static func visible_pieces(equipment: Dictionary, wardrobe: Dictionary) -> PackedStringArray:
@@ -117,52 +119,27 @@ static func surface_coordinates(arrays: Array) -> void:
 	arrays[Mesh.ARRAY_TEX_UV2] = depth
 
 
-## Retain the original four undyed pieces and their imported colours.
+## Use the imported dyes as the base of each starter finish.
 ## Share the finished derivatives across temporary unparented
 ## dress forms as well as worn and pictured instances.
 ## The kit itself (including all existing hide shapes) is immutable.
 static func finish_kit(id: String, garment_mesh: MeshInstance3D) -> void:
-	if id not in ["shirt_ragged", "pants_wool", "shoes_cloth", "boots_worn"]:
+	if id not in WORK_CLOTH.CUTS:
+		return
+	# The full boots have a large set of body shapes. Trousers keep
+	# their own cropped pair, so let the full shafts go with the last
+	# wearer. Retain the leather to avoid repainting it.
+	if id == "boots_worn":
+		var boots := _boots.get_ref() as ArrayMesh if _boots != null else null
+		if boots == null:
+			boots = WORK_CLOTH.cut(id, garment_mesh.mesh, _leather)
+			_leather = boots.surface_get_material(0)
+			_boots = weakref(boots)
+		garment_mesh.mesh = boots
 		return
 	if id in _finished_meshes:
 		garment_mesh.mesh = _finished_meshes[id]
 		return
-	if _cloth_maps.is_empty():
-		_cloth_maps = _wear_maps()
-	var surface := garment_mesh.get_active_material(0).duplicate() as StandardMaterial3D
-	surface.albedo_texture = _cloth_maps[0]
-	surface.normal_texture = _cloth_maps[1]
-	surface.normal_enabled = true
-	surface.normal_scale = 0.62 if id == "boots_worn" else 0.95
-	surface.roughness_texture = _cloth_maps[2]
-	surface.roughness = 0.75 if id == "boots_worn" else 1.0
-	surface.texture_repeat = false
-	var dressed := garment_mesh.mesh.duplicate() as ArrayMesh
-	dressed.surface_set_material(0, surface)
+	var dressed := WORK_CLOTH.cut(id, garment_mesh.mesh)
 	_finished_meshes[id] = dressed
 	garment_mesh.mesh = dressed
-
-
-static func _wear_maps() -> Array[Texture2D]:
-	const SIZE := 256
-	var albedo := Image.create_empty(SIZE, SIZE, false, Image.FORMAT_RGB8)
-	var relief := Image.create_empty(SIZE, SIZE, false, Image.FORMAT_R8)
-	var rough := Image.create_empty(SIZE, SIZE, false, Image.FORMAT_R8)
-	var noise := FastNoiseLite.new()
-	noise.seed = 1985
-	noise.frequency = 0.032
-	for y in SIZE:
-		for x in SIZE:
-			var stain := noise.get_noise_2d(x, y)
-			var fibre := noise.get_noise_2d(x * 13, y * 13)
-			var crease := pow(0.5 + 0.5 * sin(y * 0.21 + sin(x * 0.058) + stain), 6.0)
-			var shade := 0.90 + stain * 0.21 + fibre * 0.14 - crease * 0.09
-			albedo.set_pixel(x, y, Color(shade, shade, shade))
-			relief.set_pixel(x, y, Color(0.58 - crease * 0.22 + 0.17 * fibre, 0, 0))
-			rough.set_pixel(x, y, Color(0.86 + fibre * 0.23 + stain * 0.12, 0, 0))
-	relief.bump_map_to_normal_map(1.7)
-	albedo.generate_mipmaps()
-	relief.generate_mipmaps(true)
-	rough.generate_mipmaps()
-	return [ImageTexture.create_from_image(albedo), ImageTexture.create_from_image(relief),
-		ImageTexture.create_from_image(rough)]
