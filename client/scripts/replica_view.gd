@@ -85,6 +85,7 @@ static func marker(entities: int) -> String:
 var _markers: Dictionary = {}
 var ground_height_provider: Callable
 var _player_scene: PackedScene
+var _detail := preload("res://scripts/replica_detail.gd").new()
 var _last_store: ReplicaStore
 var _last_tick := -1
 var _quiet_sec := 0.0
@@ -107,6 +108,8 @@ func sync(store: ReplicaStore) -> void:
 	# Polling can outpace the zone. Do not copy the table or end a stride
 	# between packets. A new store can start at exactly the previous tick.
 	if store == _last_store and store.tick() == _last_tick:
+		if _player_scene != null:
+			_detail.refresh(get_viewport(), _markers, false)
 		if _quiet_sec < STILL_AFTER_SEC:
 			_quiet_sec += get_process_delta_time()
 			if _quiet_sec >= STILL_AFTER_SEC:
@@ -172,6 +175,8 @@ func sync(store: ReplicaStore) -> void:
 	for id: Variant in _markers.keys():
 		if not live.has(id):
 			_free_marker(id as int)
+	if _player_scene != null:
+		_detail.refresh(get_viewport(), _markers, true)
 
 
 ## Number of markers currently drawn.

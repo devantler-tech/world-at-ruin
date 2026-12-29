@@ -34,10 +34,17 @@ func _run() -> void:
 		if not await _measure(count):
 			quit(1)
 			return
+	print("PERSPECTIVE")
+	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+	camera.look_at_from_position(Vector3(0, 3.8, 6.1), Vector3(0, 0.8, 0))
+	for count in [20, 100]:
+		if not await _measure(count, true):
+			quit(1)
+			return
 	quit(0)
 
 
-func _measure(count: int) -> bool:
+func _measure(count: int, perspective := false) -> bool:
 	var view := ReplicaView.new()
 	root.add_child(view)
 	var store := ReplicaStore.new()
@@ -45,6 +52,10 @@ func _measure(count: int) -> bool:
 	for i in count:
 		var x := 0 if count == 1 else (i % 10) * 2600 - 11700
 		var z := 0 if count == 1 else floori(i / 10.0) * 2400 - 10800
+		if perspective:
+			# Close group of 5 x 4, then 10 x 10 across the demo square.
+			x = (i % 5) * 1800 - 4225 if count == 20 else (i % 10) * 4000 - 18625
+			z = 1800 - floori(i / 5.0) * 1500 if count == 20 else floori(i / 10.0) * 4000 - 18000
 		var state := StreamFixtureSupport.entity(i + 2, x, 0, z, 300)
 		state.kind = 2 if i % 2 == 0 else 1
 		entities.append(state)
@@ -82,6 +93,8 @@ func _measure(count: int) -> bool:
 	print("REPLICAS %d frame_us=%d p95_us=%d sync_us=%d spawn_us=%d static_mib=%.2f draws=%d" % [
 		count, frame_times[middle], frame_times[p95], sync_times[middle], spawn,
 		OS.get_static_memory_usage() / MIB, draws])
+	print("WORK actors=", count, " tris=", Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),
+		" descendants=", view.find_children("*", "", true, false).size())
 	view.queue_free()
 	await process_frame
 	return draws > 0

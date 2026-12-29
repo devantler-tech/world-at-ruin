@@ -7,6 +7,7 @@ const HOUND_STRIDE_M := 1.28
 const HOUND_DROP_M := 0.04
 
 var kind: int
+var detail_level := 0
 var _model: Node3D
 var _walk: WalkLocomotion
 var _hound: Skeleton3D
@@ -51,6 +52,10 @@ func dress(player: PackedScene, id: int) -> void:
 		for leg in ["fl", "fr", "bl", "br"]:
 			_legs.append(HoundLeg.new(_hound, leg))
 	add_child(_model)
+
+
+func chest() -> Vector3:
+	return _model.global_position + Vector3.UP
 
 
 func place(at: Vector3, radius_m: float, ground: Callable, entering: bool) -> void:

@@ -466,6 +466,70 @@ func _entity(id: int, kind: int, x: int = 0, radius: int = 300) -> Dictionary:
 	return item
 
 
+## Count submissions in one colour pass. Headless rendering has no GPU
+## counters. Each surface draws once, with no overlays or chained passes.
+func _within_budget(body: MeshInstance3D, meshes: int, draws: int, peer: MeshInstance3D = null) -> bool:
+	var parts := body.find_children("*", "MeshInstance3D", true, false)
+	if body.mesh != null or parts.is_empty() or parts.size() > meshes:
+		_fail("%s exceeds its %d mesh budget" % [body.name, meshes])
+		return false
+	var surfaces := 0
+	for part: MeshInstance3D in parts:
+		var twin := peer.get_node_or_null(body.get_path_to(part)) as MeshInstance3D if peer != null else null
+		for i in part.mesh.get_surface_count():
+			var material := part.get_active_material(i)
+			if material == null or material.next_pass != null or part.material_overlay != null:
+				_fail("%s must use one material pass per surface" % part.name)
+				return false
+			if peer != null and (twin == null or twin.get_active_material(i) != material):
+				_fail("%s created a material per visitor" % part.name)
+				return false
+			surfaces += 1
+	if surfaces > draws:
+		_fail("%s exceeds its %d draw or material budget" % [body.name, draws])
+		return false
+	return true
+
+
+## Move only the camera. The same two players should change detail together
+## without waiting for another movement packet or swapping their rigs.
+func _check_distance(view: ReplicaView, store: ReplicaStore, rig: Skeleton3D, peer: Skeleton3D) -> bool:
+	var camera := Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	add_child(camera)
+	camera.make_current()
+	var height := camera.get_viewport().get_visible_rect().size.y
+	var skin := CharacterFactory.find_skinned_mesh(rig)
+	var other := CharacterFactory.find_skinned_mesh(peer)
+	var full := skin.mesh
+	var hide := skin.find_blend_shape_by_name("equip_hide_shirt_ragged")
+	var weight := skin.get_blend_shape_value(hide)
+	var previous := (full as ArrayMesh).surface_get_array_len(0)
+	for pixels: float in [60.0, 40.0, 25.0, 15.0]:
+		camera.size = height / pixels
+		view.sync(store)
+		var vertices := (skin.mesh as ArrayMesh).surface_get_array_len(0)
+		if skin.mesh != other.mesh or vertices <= 0 or vertices >= previous:
+			_fail("visitors must share progressively smaller vertex buffers")
+			return false
+		previous = vertices
+		if not _within_budget(view.marker_for(2), 4, 5, view.marker_for(4)):
+			return false
+	var far := skin.mesh
+	camera.size = height / 17.4
+	view.sync(store)
+	if skin.mesh != far:
+		_fail("small camera changes at the boundary must not flicker between levels")
+		return false
+	camera.size = height / 120.0
+	view.sync(store)
+	camera.free()
+	if skin.mesh != full or skin.get_blend_shape_value(hide) != weight:
+		_fail("approaching the camera must restore the original fitted skin")
+		return false
+	return true
+
+
 func _check_known_bodies() -> bool:
 	var view := _mounted_view()
 	view.ground_height_provider = func(x: float, z: float) -> float: return x + z + 1.0
@@ -487,6 +551,10 @@ func _check_known_bodies() -> bool:
 		return false
 	if body.find_bone("thigh_l") < 0 or animal.find_bone("leg_fl_upper") < 0:
 		_fail("the server's kind, even at equal radii, must choose human legs or hound paws")
+		return false
+	if not _within_budget(person, 4, 5, view.marker_for(4)) or not _within_budget(dog, 1, 2):
+		return false
+	if not _check_distance(view, store, body, peer):
 		return false
 	for part in ["shirt_ragged", "pants_wool", "shoes_cloth"]:
 		var garment := body.get_node_or_null(CharacterFactory.EQUIP_PREFIX + part) as MeshInstance3D
