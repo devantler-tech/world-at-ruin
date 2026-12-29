@@ -1256,7 +1256,7 @@ jobs:
         id: capture-exported
         if: needs.detect-visual-changes.outputs.export_affecting == 'true'
         timeout-minutes: 15
-        uses: devantler-tech/world-at-ruin/.github/actions/capture-exported-head@0c22e50bec2234e23eaf0e7ac4cdc2f92b2d821c
+        uses: devantler-tech/world-at-ruin/.github/actions/capture-exported-head@7ac17171ae9030760f7fc0def9b6f24fffce1271
         with:
           archive-sha256: ${{ steps.export-client.outputs.archive-sha256 }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -2825,13 +2825,13 @@ jobs:
     steps:
       - name: Capture the baked cloth comparison
         timeout-minutes: 15
-        uses: devantler-tech/world-at-ruin/.github/actions/capture-cloth-comparison@0c22e50bec2234e23eaf0e7ac4cdc2f92b2d821c
+        uses: devantler-tech/world-at-ruin/.github/actions/capture-cloth-comparison@7ac17171ae9030760f7fc0def9b6f24fffce1271
         with:
           mode: "off"
       - name: Capture the woven cloth default
         if: always() && !cancelled()
         timeout-minutes: 15
-        uses: devantler-tech/world-at-ruin/.github/actions/capture-cloth-comparison@0c22e50bec2234e23eaf0e7ac4cdc2f92b2d821c
+        uses: devantler-tech/world-at-ruin/.github/actions/capture-cloth-comparison@7ac17171ae9030760f7fc0def9b6f24fffce1271
         with:
           mode: "on"
 
