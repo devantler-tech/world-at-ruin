@@ -57,6 +57,8 @@ const COL_IRON := Color(0.16, 0.15, 0.15) ## Bracket, collar.
 const COL_WOOD := Color(0.2, 0.13, 0.08) ## Shaft.
 const COL_PITCH := Color(0.09, 0.07, 0.06) ## Soaked head wrapping.
 
+## Rendering layer 19 is reserved for the outdoor stone preview.
+const OUTDOOR_GROUND := 1 << 18
 const TORCH_SPACING := 5.0 ## Target metres between torches along the spine.
 const TORCH_MOUNT_H := 1.7 ## Bracket height above the local floor.
 const TORCH_LEAN := 0.55 ## Shaft lean out of the wall, radians (~31°).
@@ -150,6 +152,7 @@ func _apply_flicker() -> void:
 ## first frame.
 func set_plates_enabled(on: bool) -> void:
 	_plates_enabled = on
+	_update_torch_layers()
 	if _contact_material != null:
 		_contact_material.set_shader_parameter("plates_enabled", on)
 
@@ -1047,6 +1050,7 @@ func rebuild(terrain_h: Callable = func(_x: float, _z: float) -> float: return 0
 	_built.append(body)
 
 	_place_torches(lay)
+	_update_torch_layers()
 	_place_boulders(lay, terrain_h, terrain_material)
 
 
@@ -1118,6 +1122,21 @@ func _place_torches(lay: Dictionary) -> void:
 			add_child(torch)
 			_built.append(torch)
 			_torch_phases.append(rng.randf_range(0.0, TAU))
+
+
+## Compatibility shades the whole ground again for each overlapping
+## shadowed local light. Rock encloses the torches behind the mouth.
+## Keep any light that could reach the bore, plus a full wall and the
+## tunnel blend for clearance. The interior still receives every light.
+func _update_torch_layers() -> void:
+	for light in _torch_lights:
+		var mount := light.get_parent() as Node3D
+		var tip := mount.transform * light.position
+		var mouth: Vector3 = last_layout[&"mouth"]
+		if _plates_enabled and tip.x + light.omni_range + HULL_ROCK + SMIN_K < mouth.x:
+			light.light_cull_mask &= ~OUTDOOR_GROUND
+		else:
+			light.light_cull_mask |= OUTDOOR_GROUND
 
 
 ## One wall torch, built at [param mount] on the rock with [param into] facing

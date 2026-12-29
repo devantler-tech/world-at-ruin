@@ -485,9 +485,37 @@ static func foliage_for(region_sites: Array[Site], x: float, z: float) -> Dictio
 ## Density controls the ash-sheet noise threshold, not a promised area percentage.
 ## Scour controls how steep a face must be before ash stops covering it.
 static func stone_for(region_sites: Array[Site], x: float, z: float) -> Vector2:
+	var interior := _stone_interior(region_sites, x, z)
+	if interior >= 0:
+		return _stone_profile(REGIONS[interior])
 	var at := region_for(region_sites, x, z)
 	return Vector2(1.0 - _scalar_profile(at, &"stone_density"),
 		1.0 - _scalar_profile(at, &"stone_scour"))
+
+
+## Most slab probes have only one site in range. Avoid allocating the
+## blend arrays there. Near the band edge allow 1 mm for region_for's
+## binary32 distances across this 220 m world. All ties and possible
+## blends still use every competing region.
+static func _stone_interior(region_sites: Array[Site], x: float, z: float) -> int:
+	var nearest := INF
+	var second := INF
+	var owner := -1
+	for site in region_sites:
+		var dx := x - site.x
+		var dz := z - site.z
+		var squared := dx * dx + dz * dz
+		if squared < nearest:
+			second = nearest
+			nearest = squared
+			owner = site.region
+		elif squared < second:
+			second = squared
+	return owner if sqrt(second) - sqrt(nearest) > BLEND_BAND + 0.001 else -1
+
+
+static func _stone_profile(region: Dictionary) -> Vector2:
+	return Vector2(1.0 - float(region[&"stone_density"]), 1.0 - float(region[&"stone_scour"]))
 
 
 ## Both ground shaders consume the same data and all-region weighting.
@@ -498,8 +526,7 @@ static func configure_stone(material: ShaderMaterial, region_sites: Array[Site],
 		positions.append(Vector3(site.x, site.z, site.region))
 	var profiles := PackedVector2Array()
 	for region: Dictionary in REGIONS:
-		profiles.append(Vector2(1.0 - float(region[&"stone_density"]),
-			1.0 - float(region[&"stone_scour"])))
+		profiles.append(_stone_profile(region))
 	material.set_shader_parameter("stone_region_sites", positions)
 	material.set_shader_parameter("stone_region_profiles", profiles)
 	material.set_shader_parameter("stone_region_blend_band", BLEND_BAND)

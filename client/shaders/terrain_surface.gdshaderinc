@@ -97,6 +97,35 @@ float terrain_ground_noise(vec2 xz, float scale) {
 	return sum;
 }
 
+// Keep strict comparisons in one place. On a tie the earlier cell wins.
+void terrain_rank_cell(vec2 uv, vec2 cell,
+		inout float f1, inout float f2, inout float f3, inout float f4,
+		inout vec2 c1, inout vec2 c2, inout vec2 c3) {
+	vec2 jitter = vec2(
+		terrain_cell_hash(cell, 0u),
+		terrain_cell_hash(cell, 7u));
+	vec2 centre = cell + 0.15 + 0.7 * jitter;
+	float d = length(uv - centre);
+	// Insert back to front. In each slot d can displace the current
+	// centre, or push its predecessor into the slot. The distance is
+	// d clamped between the two old distances.
+	c3 = d < f3 ? (d < f2 ? c2 : centre) : c3;
+	c2 = d < f2 ? (d < f1 ? c1 : centre) : c2;
+	c1 = d < f1 ? centre : c1;
+	f4 = min(f4, max(d, f3));
+	f3 = min(f3, max(d, f2));
+	f2 = min(f2, max(d, f1));
+	f1 = min(f1, d);
+}
+
+void terrain_rank_row(vec2 uv, vec2 cell,
+		inout float f1, inout float f2, inout float f3, inout float f4,
+		inout vec2 c1, inout vec2 c2, inout vec2 c3) {
+	terrain_rank_cell(uv, cell, f1, f2, f3, f4, c1, c2, c3);
+	terrain_rank_cell(uv, cell + vec2(1.0, 0.0), f1, f2, f3, f4, c1, c2, c3);
+	terrain_rank_cell(uv, cell - vec2(1.0, 0.0), f1, f2, f3, f4, c1, c2, c3);
+}
+
 // The jittered-grid partition. `id` is the owning cell, `f1`/`f2` the two
 // nearest centre distances, and `c1`/`c2` the centres those are measured to.
 //
@@ -148,8 +177,30 @@ void terrain_plates(
 	// inset as the per-cell check. Once the nearer of the two cannot reach
 	// the fourth place, neither can the farther one. Keep ties in visit order.
 	vec2 outer = min(base + 2.0 + 0.15 - uv, uv - (base - 2.0) - 0.85);
-	// Nearest rows and columns first (0, 1, -1, 2, -2), so most of the outer
-	// ring is ruled out before it is hashed.
+	// Fixed neighbour offsets can reassociate with the 0.15 inset on
+	// software GL. Keep the original arithmetic where an inner row or
+	// column touches zero, so even sub-micrometre centre values agree.
+	if (min(abs(base.x), abs(base.y)) > 1.0) {
+		// Resolve the inner square with fixed offsets. The nearest point in
+		// either outer strip is at least min(outer.x, outer.y) away. Only
+		// accept a complete four-way answer strictly inside both strips.
+		terrain_rank_row(uv, base, f1, f2, f3, f4, c1, c2, c3);
+		terrain_rank_row(uv, base + vec2(0.0, 1.0), f1, f2, f3, f4, c1, c2, c3);
+		terrain_rank_row(uv, base - vec2(0.0, 1.0), f1, f2, f3, f4, c1, c2, c3);
+		if (f4 < min(outer.x, outer.y)) {
+			id = floor(c1);
+			id2 = floor(c2);
+			id3 = floor(c3);
+			return;
+		}
+
+		// The strips can matter here. Restart in the original order because
+		// the fourth and fifth columns precede the next row on an exact tie.
+		f1 = 1000.0;
+		f2 = 1000.0;
+		f3 = 1000.0;
+		f4 = 1000.0;
+	}
 	for (int j = 0; j < 5; j++) {
 		if (j >= 3 && outer.y * outer.y > f4 * f4) {
 			break;
@@ -166,21 +217,7 @@ void terrain_plates(
 			if (dot(gap, gap) > f4 * f4) {
 				continue;
 			}
-			vec2 jitter = vec2(
-				terrain_cell_hash(cell, 0u),
-				terrain_cell_hash(cell, 7u));
-			vec2 centre = cell + 0.15 + 0.7 * jitter;
-			float d = length(uv - centre);
-			// Insert back to front. In each slot d can displace the current
-			// centre, or push its predecessor into the slot. The distance is
-			// d clamped between the two old distances.
-			c3 = d < f3 ? (d < f2 ? c2 : centre) : c3;
-			c2 = d < f2 ? (d < f1 ? c1 : centre) : c2;
-			c1 = d < f1 ? centre : c1;
-			f4 = min(f4, max(d, f3));
-			f3 = min(f3, max(d, f2));
-			f2 = min(f2, max(d, f1));
-			f1 = min(f1, d);
+			terrain_rank_cell(uv, cell, f1, f2, f3, f4, c1, c2, c3);
 		}
 	}
 	// Every centre is at least 0.15 inside its cell. Recover its identity
