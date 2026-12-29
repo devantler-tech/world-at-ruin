@@ -199,7 +199,7 @@ static func _event_label(event: InputEvent, device: int) -> String:
 		return "" if code == KEY_NONE else OS.get_keycode_string(code)
 	var button := event as InputEventJoypadButton
 	if button != null:
-		return String(PAD_BUTTON_NAMES.get(button.button_index, ""))
+		return GameBindings.pad_name(button.button_index)
 	var motion := event as InputEventJoypadMotion
 	if motion != null:
 		return String(PAD_AXIS_NAMES.get(motion.axis, ""))
