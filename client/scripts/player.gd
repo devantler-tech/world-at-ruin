@@ -407,7 +407,7 @@ func _physics_process(delta: float) -> void:
 		if step_height > 0.0 and _sole_support.is_valid():
 			_walk_locomotion.sole_support = _support_for_shoes()
 		_walk_locomotion.advance_motion(
-			Vector2(velocity.x, velocity.z).length(),
+			Vector2(global_position.x - slide_from.origin.x, global_position.z - slide_from.origin.z).length() / delta,
 			is_grounded(),
 			sprinting,
 			delta,
