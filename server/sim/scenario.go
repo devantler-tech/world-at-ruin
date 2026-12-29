@@ -32,7 +32,7 @@ var demoActors = []demoActor{
 func NewDemoWorld() *World {
 	w := NewWorld(DemoBounds)
 	for _, a := range demoActors {
-		w.Add(Entity{ID: a.id, Pos: a.pos, MaxSpeed: a.maxSpeed, Radius: a.radius})
+		w.Add(Entity{ID: a.id, Pos: a.pos, MaxSpeed: a.maxSpeed, Radius: a.radius, Kind: EntityCreature})
 	}
 	return w
 }

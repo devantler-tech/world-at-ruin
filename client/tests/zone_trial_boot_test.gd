@@ -5,7 +5,8 @@ extends Node
 
 const ConnectionTests := preload("res://tests/zone_connection_test.gd")
 const FIXTURE := "res://tests/data/wire_goldens.json"
-const ENV_NAMES := ["WAR_ZONE_URL", "WAR_ZONE_TOKEN", "WAR_ZONE_TLS_SERVER_NAME"]
+const ENV_NAMES := ["WAR_ZONE_URL", "WAR_ZONE_TOKEN", "WAR_ZONE_TLS_SERVER_NAME",
+	"WAR_ZONE_MOVEMENT", "WAR_PREDICTED_MOVEMENT"]
 
 var _boot: IsolatedBoot
 var _main: Node
@@ -17,13 +18,23 @@ func _ready() -> void:
 	for name: String in ENV_NAMES:
 		_environment[name] = OS.get_environment(name)
 		OS.set_environment(name, "")
+	# Neither movement switch supplies a zone. Even with both set a local
+	# launch must leave the wanderer under local control and draw no replicas.
+	OS.set_environment("WAR_ZONE_MOVEMENT", "1")
+	OS.set_environment("WAR_PREDICTED_MOVEMENT", "1")
 	_boot = IsolatedBoot.new("user://zone_trial_boot_probe.json")
 	_main = _boot.boot()
 	if _main == null:
 		_fail("save isolation did not take")
 		return
 	add_child(_main)
-	await get_tree().process_frame
+	for frame in 3:
+		await get_tree().process_frame
+	if _main.get("_replicas") != null or _main.has_node("Replicas") or _main.get("_predicted") != null:
+		_fail("a boot without a zone created replica bodies or enabled prediction")
+		return
+	OS.unset_environment("WAR_ZONE_MOVEMENT")
+	OS.unset_environment("WAR_PREDICTED_MOVEMENT")
 	var hud := _main.get("_hud") as Hud
 	if hud == null or hud.get_node_or_null("ZoneTrialStatus") != null or _main.get("_zone") != null:
 		_fail("ordinary boot must have no trial connection or status label")

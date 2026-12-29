@@ -1,31 +1,20 @@
 class_name ReplicaView
 extends Node3D
 
-## Puts the replicated entity table on screen (issue #248, epic #4).
+## Puts the replicated entity table on screen (#248, #1620).
 ##
-## `ZoneConnection` opens the socket and folds every frame into a
-## `ReplicaStore`, but until now nothing drew the result: a player with a zone
-## configured saw an ordinary single-player Reach while every other client in
-## the world sat in memory, invisible. This node is that last link — it holds
-## one marker per replicated entity and reconciles them against the store the
-## existing poll already fills.
-##
-## ## Deliberately plain
-##
-## A marker is a flat-shaded capsule, not a character. How a remote player
-## LOOKS belongs to the character work under #123; drawing anything richer
-## here would fork a second, unowned appearance for the same thing. The
-## capsule mirrors the server's own actor shape (`server/sim/separation.go`
-## resolves vertical capsules), so the stand-in at least occupies the volume
-## the simulation reserves for it.
+## The zone supplies the kind. Scripted creatures wear the ash hound kit.
+## A remote player's real appearance is not on the wire yet (#123), so every
+## remote player wears one neutral body with starter clothes. Unknown kinds
+## and older frames without a kind keep the neutral capsule. Never guess a
+## body from an id, a radius or a local character save.
 ##
 ## ## Units
 ##
 ## The wire speaks integer millimetres on both tiers, and both agree Y is up
 ## (`server/sim/vec.go`), so the mapping into Godot metres is a scalar divide
 ## with no axis swap. Height is NOT replicated — the wire carries a radius
-## only — so markers use one nominal height, which is why it is a constant
-## here rather than a value pretending to come from the server.
+## only. Hounds grow with that radius. People retain the kit's height.
 ##
 ## ## Where this may be parented
 ##
@@ -34,24 +23,26 @@ extends Node3D
 ## would move the world golden every time somebody connected; worse, a
 ## scriptless `Node3D` container under `WorldGen` is misread as a ruin site by
 ## `_ruin_sites()` / `_foliage_keep_outs()`. Both traps are recorded from
-## #211. This class carries a script, but its markers do not — hence the rule
-## rather than a reliance on the filter.
+## #211.
 ##
-## Pure scene-tree work with no I/O, no socket and no GPU read-back, so the
-## whole contract is testable headlessly (`tests/replica_view_test.tscn`).
+## The view needs neither a socket nor GPU read-back to test headlessly.
+
+const ReplicaBody := preload("res://scripts/replica_body.gd")
 
 ## Millimetres per metre — the wire's unit against Godot's.
 const MM_PER_M := 1000.0
 
-## Nominal marker height in metres, caps included. The wire replicates no
-## height, so this is a stand-in for the character work under #123 and not a
-## replicated quantity.
+## Nominal fallback height in metres, caps included.
 const MARKER_HEIGHT_M := 1.8
 
 ## A protocol-valid table may contain far more entities than the renderer can
 ## safely expand into scene nodes. Keep that serialization ceiling separate
 ## from this deliberately conservative scene-tree budget.
 const MAX_VISIBLE_ENTITIES := 512
+
+## A quiet zone can skip empty deltas. Allow inter-packet gaps before
+## standing down any legs left mid-stride by the last moving frame.
+const STILL_AFTER_SEC := 0.2
 
 ## Flat stand-in colour. Deliberately readable against the Reach's ash palette
 ## without reading as authored art.
@@ -92,6 +83,12 @@ static func marker(entities: int) -> String:
 ## duplicate `add_child` names uniquify by native CLASS (`@Node3D@N`), so a
 ## name-based lookup silently finds one marker out of many (recorded on #282).
 var _markers: Dictionary = {}
+var ground_height_provider: Callable
+var _player_scene: PackedScene
+var _detail := preload("res://scripts/replica_detail.gd").new()
+var _last_store: ReplicaStore
+var _last_tick := -1
+var _quiet_sec := 0.0
 
 ## Shared by every marker — see [method _shared_material].
 static var _marker_material: StandardMaterial3D = null
@@ -99,21 +96,40 @@ static var _marker_material: StandardMaterial3D = null
 
 ## Reconcile the drawn markers against `store`, which is the table
 ## `ZoneConnection` folds frames into. Safe and cheap to call every frame:
-## an unchanged table moves existing markers and creates nothing.
+## an unchanged table needs no new nodes or copies of entity state.
 ##
 ## A null store — no zone configured — clears the view rather than leaving
 ## whatever was last drawn on screen, so a dropped link cannot leave ghosts
 ## standing in the world.
 func sync(store: ReplicaStore) -> void:
-	if store == null:
+	if store == null or not store.has_base():
 		_clear()
 		return
+	# Polling can outpace the zone. Do not copy the table or end a stride
+	# between packets. A new store can start at exactly the previous tick.
+	if store == _last_store and store.tick() == _last_tick:
+		if _player_scene != null:
+			_detail.refresh(get_viewport(), _markers, false)
+		if _quiet_sec < STILL_AFTER_SEC:
+			_quiet_sec += get_process_delta_time()
+			if _quiet_sec >= STILL_AFTER_SEC:
+				for marker: ReplicaBody in _markers.values():
+					marker.stand()
+		return
+	_quiet_sec = 0.0
+	_last_store = store
+	_last_tick = store.tick()
 	# Check the O(1) table count before ids() copies and sorts the keys, and
 	# before a single MeshInstance3D or CapsuleMesh can be allocated. Retain the
 	# last valid bounded population while the authoritative table is oversized:
 	# selecting a partial set would misrepresent that table, while clearing here
 	# would turn a 512/513 oscillation into a 512-node free/rebuild loop.
 	if store.count() > MAX_VISIBLE_ENTITIES:
+		# A retained body could now be a different or unknown kind. Keep
+		# its resources, but never show an obsolete person or creature.
+		for marker: ReplicaBody in _markers.values():
+			if marker.kind != WireCodec.ENTITY_UNKNOWN:
+				marker.hide()
 		return
 	var live: Dictionary = {}
 	for id: int in store.ids():
@@ -125,27 +141,42 @@ func sync(store: ReplicaStore) -> void:
 			# fire now — skipping beats drawing a marker at a default position.
 			continue
 		live[id] = true
-		var radius_m: float = float(e["radius"]) / MM_PER_M
-		var marker: MeshInstance3D = _markers.get(id)
+		var radius_m := float(e["radius"]) / MM_PER_M
+		# A point capsule still needs a visible body and a nonsingular scale.
+		if radius_m <= 0.0:
+			radius_m = ReplicaBody.HOUND_RADIUS_M
+		var kind := int(e.get("kind", WireCodec.ENTITY_UNKNOWN))
+		if kind not in [WireCodec.ENTITY_CREATURE, WireCodec.ENTITY_PLAYER]:
+			kind = WireCodec.ENTITY_UNKNOWN
+		var marker: ReplicaBody = _markers.get(id)
+		if marker != null and marker.kind != kind:
+			_free_marker(id)
+			marker = null
+		var entering := marker == null
 		if marker == null:
-			marker = _make_marker(id, radius_m)
+			marker = _make_marker(id, radius_m, kind)
 			add_child(marker)
 			_markers[id] = marker
-		else:
+		elif marker.mesh != null:
 			_apply_radius(marker, radius_m)
+		else:
+			marker.show()
 		# GLOBAL, not local: the wire carries absolute world coordinates, so
 		# placing them as a local offset is correct only while every ancestor
 		# sits at identity. It does today — the view hangs off Main at the
 		# origin — which is exactly what makes the bug latent rather than
 		# visible, so pin the intent here instead of relying on that.
-		marker.global_position = Vector3(
+		var at := Vector3(
 			float(e["x"]) / MM_PER_M,
 			float(e["y"]) / MM_PER_M,
 			float(e["z"]) / MM_PER_M,
 		)
+		marker.place(at, radius_m, ground_height_provider, entering)
 	for id: Variant in _markers.keys():
 		if not live.has(id):
 			_free_marker(id as int)
+	if _player_scene != null:
+		_detail.refresh(get_viewport(), _markers, true)
 
 
 ## Number of markers currently drawn.
@@ -161,19 +192,23 @@ func marker_for(id: int) -> MeshInstance3D:
 	return _markers.get(id)
 
 
-func _make_marker(id: int, radius_m: float) -> MeshInstance3D:
-	var marker := MeshInstance3D.new()
+func _make_marker(id: int, radius_m: float, kind: int) -> ReplicaBody:
+	var marker := ReplicaBody.new()
 	# Names uniquify on collision, so this is a debugging aid only — every
 	# lookup goes through `_markers`.
 	marker.name = "Replica%d" % id
+	marker.kind = kind
+	if kind != WireCodec.ENTITY_UNKNOWN:
+		if kind == WireCodec.ENTITY_PLAYER and _player_scene == null:
+			_player_scene = ReplicaBody.dressed_player()
+		marker.dress(_player_scene, id)
+		return marker
 	var mesh := CapsuleMesh.new()
 	mesh.radius = radius_m
 	# Sets the height too, so assigning MARKER_HEIGHT_M here as well would be
 	# immediately overwritten — and would invite changing one and missing the other.
 	_fit_capsule(mesh, radius_m)
-	# Every marker is the same flat colour, so they share one material rather
-	# than allocating an identical resource per replicated entity. They stop
-	# sharing the day a remote player gets a real appearance (#123).
+	# Unknown and untyped entities share the same fallback material.
 	mesh.material = _shared_material()
 	marker.mesh = mesh
 	return marker
@@ -208,6 +243,7 @@ func _fit_capsule(mesh: CapsuleMesh, radius_m: float) -> void:
 
 
 func _clear() -> void:
+	_last_store = null
 	for id: Variant in _markers.keys():
 		_free_marker(id as int)
 

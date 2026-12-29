@@ -2,14 +2,14 @@ class_name WireCodec
 extends RefCounted
 ## The client half of the versioned replication wire protocol (issue #178) —
 ## the decoder for the snapshot/delta byte stream the server's wire codec
-## (`server/wire`, #166) pins with committed hex goldens. Decode-only by
-## design: the client RECEIVES replication frames, it never produces them, so
-## this library carries no encoder to drift out of step with the server's.
+## (`server/wire`, #166) pins with committed hex goldens. The client
+## receives replication frames and can send movement intents. Only the
+## server writes an entity's kind.
 ##
 ## Contract parity with the Go decoder, mirrored WHOLE rather than sampled:
 ##   * Born versioned. Every frame opens with an explicit protocol version and
-##     this decoder accepts the retained `LEGACY_VERSION` through `VERSION`;
-##     a bump is a deliberate, reviewed expansion on both tiers.
+##     ordinary replication accepts `LEGACY_VERSION` through `VERSION`.
+##     Movement links require their exact negotiated version.
 ##   * Canonical bytes only. Fixed-width little-endian integers, fixed field
 ##     order, list lengths up front, strictly ascending EntityID lists, and
 ##     pairwise-disjoint delta lists — violations are refused, never repaired,
@@ -39,18 +39,23 @@ extends RefCounted
 ##            "ended_casts": [caster_id, ...]}
 ## Entity:   {"id": int, "x": int, "y": int, "z": int, "radius": int}
 ## (positions/radius are integer millimetres, exactly as the server speaks).
+## Wire v4 appends "kind" to each entity. Its width is fixed even for
+## unknown kinds, so preserve the byte and let the view use a neutral marker.
 ##
 ## Both tiers assert the SAME committed fixture,
 ## `client/tests/data/wire_goldens.json` — see `server/wire/crosstier_wire_test.go`
 ## and `client/tests/wire_codec_test.gd` — so the byte layout cannot drift
 ## between them without both test suites moving together.
 
-## The inclusive wire-protocol range this build decodes. Outbound negotiation
-## requests VERSION; LEGACY_VERSION remains readable during expansion.
+## Ordinary replication requests VERSION and retains LEGACY_VERSION.
 const LEGACY_VERSION := 1
 const VERSION := 2
 ## Explicit movement capability; ordinary decode/negotiation remains v1/v2.
 const MOVEMENT_VERSION := 3
+const ENTITY_KIND_VERSION := 4
+const ENTITY_UNKNOWN := 0
+const ENTITY_CREATURE := 1
+const ENTITY_PLAYER := 2
 const KIND_MOVEMENT_INTENT := 3
 const KIND_MOVEMENT_ACK := 4
 const INTENT_FRAME_SIZE := 17
@@ -69,9 +74,9 @@ const KIND_SNAPSHOT_DELTA := 2
 const MAX_ENTITIES := 65536
 const MAX_CASTS := MAX_ENTITIES
 
-## Fixed byte width of one encoded entity state: id + x + y + z + radius,
-## each 8 bytes. Mirrors the server's `entityStateSize`.
-const ENTITY_STATE_SIZE := 40
+## Five 8-byte fields through v3. V4 appends one unsigned kind byte.
+const LEGACY_ENTITY_STATE_SIZE := 40
+const ENTITY_STATE_SIZE := LEGACY_ENTITY_STATE_SIZE + 1
 const ACTIVE_CAST_SIZE := 105
 
 const SHAPE_CIRCLE := 0
@@ -129,15 +134,18 @@ static func decode(bytes: PackedByteArray) -> Dictionary:
 	return {"ok": false, "error": ERR_KIND, "detail": "unknown message kind %d" % kind}
 
 
-## Only the explicitly negotiated movement link calls this entrypoint. V3
-## replication retains the v2 payload layout; own ACKs are a separate stream.
-static func decode_movement_frame(bytes: PackedByteArray) -> Dictionary:
+## A movement link accepts only its negotiated version, even on ACKs where
+## the payload is identical. Never reinterpret a v3 state as a v4 body.
+static func decode_movement_frame(bytes: PackedByteArray, expected_version: int = MOVEMENT_VERSION) -> Dictionary:
 	var r := _Reader.new(bytes)
 	var version := r.u16()
 	if not r.error.is_empty():
 		return _reader_fail(r)
-	if version != MOVEMENT_VERSION:
-		return {"ok": false, "error": ERR_VERSION, "detail": "movement requires wire v3"}
+	if version != expected_version:
+		return {"ok": false, "error": ERR_VERSION,
+			"detail": "movement requires wire v%d, zone sent v%d" % [expected_version, version]}
+	if version not in [MOVEMENT_VERSION, ENTITY_KIND_VERSION]:
+		return {"ok": false, "error": ERR_VERSION, "detail": "unsupported movement wire v%d" % version}
 	var kind := r.u8()
 	if not r.error.is_empty():
 		return _reader_fail(r)
@@ -146,10 +154,10 @@ static func decode_movement_frame(bytes: PackedByteArray) -> Dictionary:
 		return _complete_message(r, payload, version, kind)
 	if kind != KIND_MOVEMENT_ACK:
 		return {"ok": false, "error": ERR_KIND, "detail": "unexpected movement server message"}
-	return _read_movement_ack(r)
+	return _read_movement_ack(r, version)
 
 
-static func _read_movement_ack(r: _Reader) -> Dictionary:
+static func _read_movement_ack(r: _Reader, version: int) -> Dictionary:
 	var sequence := r.u64()
 	var tick := r.u64()
 	var x := r.s64()
@@ -163,19 +171,21 @@ static func _read_movement_ack(r: _Reader) -> Dictionary:
 	var trailing := _check_no_trailing(r)
 	if not trailing.is_empty():
 		return trailing
-	return {"ok": true, "version": MOVEMENT_VERSION, "kind": KIND_MOVEMENT_ACK,
+	return {"ok": true, "version": version, "kind": KIND_MOVEMENT_ACK,
 		"ack": {"applied_sequence": sequence, "tick": tick, "x": x, "y": y, "z": z}}
 
 
 ## Ground direction in integer thousandths. The server owns speed and position.
-static func encode_intent(sequence: int, x: int, z: int, sprint: bool, mode: int = 0) -> Dictionary:
+static func encode_intent(sequence: int, x: int, z: int, sprint: bool, mode: int = 0, version: int = MOVEMENT_VERSION) -> Dictionary:
+	if version not in [MOVEMENT_VERSION, ENTITY_KIND_VERSION]:
+		return {"ok": false, "error": ERR_VERSION, "detail": "unsupported movement wire v%d" % version}
 	if sequence <= 0 or mode != 0 or x < -1000 or x > 1000 or z < -1000 or z > 1000:
 		return {"ok": false, "error": ERR_INTENT, "detail": "invalid ground intent"}
 	if x * x + z * z > 1000000:
 		return {"ok": false, "error": ERR_INTENT, "detail": "direction exceeds unit circle"}
 	var bytes := PackedByteArray()
 	bytes.resize(INTENT_FRAME_SIZE)
-	bytes.encode_u16(0, MOVEMENT_VERSION)
+	bytes.encode_u16(0, version)
 	bytes[2] = KIND_MOVEMENT_INTENT
 	bytes.encode_u64(3, sequence)
 	bytes.encode_s16(11, x)
@@ -459,14 +469,14 @@ class _Reader:
 	func read_snapshot(version: int) -> Dictionary:
 		var tick := u64()
 		var observer := u64()
-		var entities := read_states("entities")
+		var entities := read_states("entities", version)
 		var casts: Array = read_casts("casts") if version >= 2 else []
 		return {"tick": tick, "observer": observer, "entities": entities, "casts": casts}
 
 	func read_delta(version: int) -> Dictionary:
 		var tick := u64()
-		var entered := read_states("entered")
-		var moved := read_states("moved")
+		var entered := read_states("entered", version)
+		var moved := read_states("moved", version)
 		var left := read_ids("left")
 		var started_casts: Array = read_casts("started casts") if version >= 2 else []
 		var ended_casts: Array = read_ids("ended casts") if version >= 2 else []
@@ -522,8 +532,10 @@ class _Reader:
 	## byte-availability check and BEFORE any allocation, so a hostile count is
 	## reported as ERR_COUNT and can never size a buffer — the same order the
 	## server enforces.
-	func read_states(list_name: String) -> Array:
-		var n := read_count(list_name, WireCodec.MAX_ENTITIES, WireCodec.ENTITY_STATE_SIZE)
+	func read_states(list_name: String, version: int) -> Array:
+		var has_kind := version == WireCodec.ENTITY_KIND_VERSION
+		var width := WireCodec.ENTITY_STATE_SIZE if has_kind else WireCodec.LEGACY_ENTITY_STATE_SIZE
+		var n := read_count(list_name, WireCodec.MAX_ENTITIES, width)
 		if n < 0:
 			return []
 		var out: Array = []
@@ -533,7 +545,10 @@ class _Reader:
 			var y := s64()
 			var z := s64()
 			var radius := s64()
-			out.append({"id": id, "x": x, "y": y, "z": z, "radius": radius})
+			var state := {"id": id, "x": x, "y": y, "z": z, "radius": radius}
+			if has_kind:
+				state["kind"] = u8()
+			out.append(state)
 		if not error.is_empty():
 			return []
 		return out

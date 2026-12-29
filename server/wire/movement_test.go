@@ -60,7 +60,7 @@ func TestMovementValuesRoundTripAndRefuseMalformedFrames(t *testing.T) {
 		if _, err := Decode(append(bytes.Clone(b), 0)); err == nil {
 			t.Fatal("trailing movement accepted")
 		}
-		for _, version := range []uint16{1, 2, 4} {
+		for _, version := range []uint16{1, 2, EntityKindVersion + 1} {
 			bad := bytes.Clone(b)
 			binary.LittleEndian.PutUint16(bad, version)
 			if _, err := Decode(bad); err == nil {
