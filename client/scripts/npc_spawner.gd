@@ -75,6 +75,11 @@ func _scatter(world: Node, count: int, inner: float, outer: float,
 		else:
 			root.rotation.y = yaw_rng.randf_range(-PI, PI)
 		root.add_child(body)
+		var feet := WalkLocomotion.new()
+		root.add_child(feet)
+		feet.bind(body)
+		feet.ground_height = world.walkable_height_at
+		feet.stationary = true
 		root.add_child(_nameplate(npc_name))
 		# The people can finally answer: walk up and face someone and "Speak"
 		# offers their one seeded line. Chest-height handle, small reach, must
