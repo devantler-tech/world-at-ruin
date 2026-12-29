@@ -1,0 +1,9 @@
+{
+  "version": "next",
+  "date": "2026-12-29",
+  "title": "See your character beside the menu",
+  "notes": [
+    "In a small window, your character now stands clear of the menu. The view adjusts as you resize the window.",
+    "At very small sizes, details like the eyes are still hard to see."
+  ]
+}

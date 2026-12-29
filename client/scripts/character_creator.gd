@@ -87,6 +87,7 @@ var _garment_pictures: Array[GarmentPicture] = []
 var _camera: Camera3D
 var _light: DirectionalLight3D
 var _syncing := false
+var _dragging_frame := false
 static var _writer_vocabulary: Dictionary = {}
 
 
@@ -163,6 +164,31 @@ func realize_next_portrait() -> ArchetypePortrait:
 	return portrait
 
 
+func _update_prompts(device: int, blurb: Label, cancel: Button) -> void:
+	var binding := InputDevice.binding_label("character_editor", device, true)
+	blurb.text = "You can reshape your body later." if binding == "" \
+		else "You can reshape your body later with %s." % binding
+	if cancel != null:
+		cancel.text = InputDevice.action_prompt("ui_cancel", device, "Cancel")
+
+
+func _frame_preview(panel: Control) -> void:
+	var window := get_viewport().get_visible_rect().size
+	if window.y <= 0.0:
+		return
+	# Keep the normal perspective if the centre has room for half the
+	# silhouette, including outstretched hands.
+	if window.x * 0.5 - panel.size.x >= window.y * 0.2:
+		_camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+		return
+	# Centre the figure in the remaining space without moving the camera
+	# into a cave wall. Keep the vertical field of view and shift the
+	# projection by half the panel width, expressed on the near plane.
+	var height := 2.0 * _camera.near * tan(deg_to_rad(_camera.fov) * 0.5)
+	var offset := Vector2(-0.5 * panel.size.x * height / window.y, 0)
+	_camera.set_frustum(height, offset, _camera.near, _camera.far)
+
+
 func _build_portrait_rig() -> void:
 	var eye := _player.global_position + Vector3(0, 1.25, 0)
 	# The third-person camera sits behind the body looking the way it faces,
@@ -199,6 +225,9 @@ func _build_panel() -> void:
 	# scattered through the builders (#270).
 	panel.theme = UiTheme.creator_theme()
 	add_child(panel)
+	get_viewport().size_changed.connect(_frame_preview.bind(panel))
+	panel.resized.connect(_frame_preview.bind(panel))
+	_frame_preview(panel)
 
 	var column := VBoxContainer.new()
 	column.name = "Column"
@@ -212,7 +241,6 @@ func _build_panel() -> void:
 	column.add_child(title)
 
 	var blurb := Label.new()
-	blurb.text = "This body is yours to keep — it can always be reshaped here (C)."
 	blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	blurb.add_theme_font_size_override("font_size", UiTheme.FONT_BODY)
 	blurb.add_theme_color_override("font_color", COL_DIM)
@@ -338,11 +366,20 @@ func _build_panel() -> void:
 	UiTheme.style_primary_button(apply)
 	apply.pressed.connect(func() -> void: _close(true))
 	buttons.add_child(apply)
+	var cancel: Button
 	if not first_run:
-		var cancel := Button.new()
-		cancel.text = "Cancel (Esc)"
+		cancel = Button.new()
 		cancel.pressed.connect(func() -> void: _close(false))
 		buttons.add_child(cancel)
+
+	# The HUD already saw the input that opened this panel. Standalone
+	# previews have no HUD, so let them track their own input.
+	var device := get_node_or_null("../Hud/InputDevice") as InputDevice
+	if device == null:
+		device = InputDevice.new()
+		add_child(device)
+	device.device_changed.connect(_update_prompts.bind(blurb, cancel))
+	_update_prompts(device.active(), blurb, cancel)
 
 	# A pad has no pointer: without an initial focus owner the D-pad and
 	# ui_accept have nothing to act on, so a first-run controller player could
@@ -746,10 +783,18 @@ func _add_skin_picker(into: Container) -> void:
 
 func _add_bone_slider(into: Container, spec: Array) -> void:
 	var slider := _labeled_slider(into, spec[0], spec[3], spec[4])
+	# Arrow keys and the D-pad change the value without ending a drag.
+	# Keep the expensive body rebuild at mouse release when dragging.
+	var apply_value := func(value: float) -> void:
+		if not _syncing and not _dragging_frame:
+			_set_recipe_bone(spec[1], spec[2], value)
+			_player.set_character(_recipe)
+	slider.value_changed.connect(apply_value)
+	slider.drag_started.connect(func() -> void: _dragging_frame = true)
 	slider.drag_ended.connect(func(changed: bool) -> void:
-		if changed and not _syncing:
-			_set_recipe_bone(spec[1], spec[2], slider.value)
-			_player.set_character(_recipe))
+		_dragging_frame = false
+		if changed:
+			apply_value.call(slider.value))
 	_bone_sliders[spec[0]] = slider
 
 

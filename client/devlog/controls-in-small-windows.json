@@ -1,0 +1,9 @@
+{
+  "version": "next",
+  "date": "2026-12-29",
+  "title": "The controls fit narrow windows",
+  "notes": [
+    "The controls wrap onto another line when they need more room. The prompt to talk or use the shrine stays above them.",
+    "The extra line covers a little more of the view when you keep the controls on screen."
+  ]
+}

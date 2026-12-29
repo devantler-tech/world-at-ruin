@@ -1,0 +1,9 @@
+{
+  "version": "next",
+  "date": "2026-12-29",
+  "title": "Walking controls appear when you wake",
+  "notes": [
+    "Take your time choosing a body. The walking controls wait until you can move.",
+    "The controls still fade after a few seconds. Use the controls key to keep them in view."
+  ]
+}
