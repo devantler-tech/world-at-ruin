@@ -236,12 +236,13 @@
   interest on the simulation owner before lifecycle shutdown, with bounded waits and visible
   errors; no durable lease release or process-death proof, per ADR 0007),
   its **default-off authoritative movement** (`zone -movement-intents` plus explicit
-  wire-v3 negotiation; retained v1/v2 replication unchanged; bounded newest-input
+  wire-v3 or v4 negotiation, retained v1/v2 replication unchanged, bounded newest-input
   mailbox applied only before the simulation step, server-owned ground speed,
   silence expiry and a separate coalesced own-position/applied-sequence acknowledgement;
   no player prediction composition or production activation, per ADR 0024),
   its **default-off client movement networking** (`WAR_ZONE_MOVEMENT=1` selects
-  v3 at connect time; `ZoneConnection.queue_movement` submits newest finite planar
+  v3 alone. With prediction also enabled, Main requests v4 for server-assigned
+  entity kinds. `ZoneConnection.queue_movement` submits newest finite planar
   samples at most 30 Hz, with bounded writes, cumulative ACKs and fresh reconnect
   state; ordinary v2 and player controls remain unchanged, per ADR 0025;
   required client CI runs `WAR_GODOT_ZONE_PROOF=1 go -C server test -count=1

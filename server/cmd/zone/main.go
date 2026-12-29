@@ -75,7 +75,7 @@ func main() {
 	admissionPublicKey := flag.String("agones-admission-public-key", "", "PEM RSA public-key file for sealed per-GameServer admission; requires -agones (empty keeps the local environment-secret path)")
 	var claims claimOptions
 	var movement movementOptions
-	flag.BoolVar(&movement.enabled, "movement-intents", false, "accept authenticated v3 movement intents (experimental; default off)")
+	flag.BoolVar(&movement.enabled, "movement-intents", false, "accept authenticated v3 and v4 movement intents (experimental; default off)")
 	flag.Uint64Var(&movement.holdTicks, "movement-hold-ticks", 3, "maximum fixed ticks to hold movement input (1..300; experimental)")
 	flag.BoolVar(&claims.enabled, "private-claims", false, "require a private durable claim before socket admission (experimental; default off)")
 	flag.StringVar(&claims.endpoint, "claim-url", "", "private HTTPS claim endpoint ending in /v1/claim")

@@ -76,7 +76,8 @@ func _run() -> void:
 	if fixture["mode"] == "wrong_identity":
 		transport.identity = "other.test"
 	var connection := ZoneConnection.new(transport)
-	if not _check(connection.connect_to(fixture["url"]), "native movement connection start"):
+	var entity_kinds: bool = fixture["mode"] == "entity_kinds"
+	if not _check(connection.connect_to(fixture["url"], entity_kinds), "native movement connection start"):
 		return
 	await _wait_join(connection)
 	if fixture["mode"] in ["wrong_identity", "wrong_trust", "server_off"]:
@@ -87,7 +88,7 @@ func _run() -> void:
 		if fixture["mode"] in ["prediction", "prediction_delayed"]:
 			await _prediction(connection, fixture["url"], transport, fixture["mode"] == "prediction_delayed")
 		else:
-			await _movement(connection, fixture["url"])
+			await _movement(connection, fixture["url"], entity_kinds)
 	connection.close()
 	await _wait_closed(connection)
 	if not _failed:
@@ -149,9 +150,16 @@ func _prediction(connection: ZoneConnection, url: String, transport: VerifiedTra
 	_check(predictor.state()["x"] == connection.movement_state()["x"] and predictor.pending_count() == 0, "native reconnect inherited old input")
 
 
-func _movement(connection: ZoneConnection, url: String) -> void:
+func _movement(connection: ZoneConnection, url: String, entity_kinds: bool) -> void:
 	if not _check(connection.is_live() and connection.frames_applied() > 0, "native movement join"):
 		return
+	if entity_kinds:
+		# This case covers the full demo zone. The token controls actor 1.
+		var store := connection.store()
+		if not _check(store.observer() == 1 and store.ids() == [2, 3], "native typed observer exclusion"):
+			return
+		for id in store.ids():
+			_check(store.entity(id).get("kind") == WireCodec.ENTITY_CREATURE, "native scripted actor lost its kind")
 	await _wait_ack(connection, 0, -1)
 	var before := connection.movement_state()
 	if not _check(not before.is_empty() and connection.queue_movement(Vector2.RIGHT, true), "native movement producer"):
@@ -168,7 +176,7 @@ func _movement(connection: ZoneConnection, url: String) -> void:
 	_check(later["x"] == stopped["x"] and later["y"] == stopped["y"] and later["z"] == stopped["z"], "native movement producer silence stop")
 	connection.close()
 	await _wait_closed(connection)
-	if not _check(connection.movement_state().is_empty() and connection.pending_movement_count() == 0 and connection.connect_to(url), "native movement reconnect reset"):
+	if not _check(connection.movement_state().is_empty() and connection.pending_movement_count() == 0 and connection.connect_to(url, entity_kinds), "native movement reconnect reset"):
 		return
 	await _wait_join(connection)
 	await _wait_ack(connection, 0, -1)

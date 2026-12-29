@@ -674,9 +674,10 @@ func _connect_zone() -> void:
 	# received a frame is empty, so an unreachable zone shows nothing rather
 	# than needing a second code path to stay blank.
 	_replicas = ReplicaView.new()
+	_replicas.ground_height_provider = _player.ground_height_provider
 	_replicas.name = "Replicas"
 	add_child(_replicas)
-	var opened := _zone.connect_to(ZoneConnection.zone_url())
+	var opened := _zone.connect_to(ZoneConnection.zone_url(), _predicted != null)
 	_update_zone_trial_status()
 	if not opened:
 		# error_detail() names a misconfigured variable, never its value.
@@ -697,7 +698,7 @@ func _update_zone_trial_status() -> void:
 	var store := _zone.store()
 	var has_data := _zone.is_live() and _zone.frames_applied() > 0 and store.has_base()
 	_hud.update_zone_trial_status(_zone.state(), store.tick() if has_data else -1,
-		store.count() if has_data else 0)
+		store.count() if has_data else 0, _zone.error())
 	if has_data and not _zone_trial_live_reported:
 		_zone_trial_live_reported = true
 		_zone_trial_first_tick = store.tick()

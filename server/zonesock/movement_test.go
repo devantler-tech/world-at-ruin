@@ -2,6 +2,9 @@ package zonesock
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -16,32 +19,135 @@ import (
 // before socket creation, while an enabled peer receives a real join snapshot.
 func TestMovementNegotiationBothStates(t *testing.T) {
 	for _, enabled := range []bool{false, true} {
-		t.Run(map[bool]string{false: "off", true: "on"}[enabled], func(t *testing.T) {
-			h, s, key := newMovementTLSServer(t, Config{MovementEnabled: enabled})
-			drive := startSim(t, h)
-			defer drive.stop()
-			c, response, err := dialVersion(t, s, key, 1, wire.MovementVersion)
-			if response != nil && response.Body != nil {
-				defer func() { _ = response.Body.Close() }()
-			}
-			if !enabled {
-				if c != nil {
-					closeConnection(t, c)
+		for _, v := range []uint16{wire.MovementVersion, wire.EntityKindVersion} {
+			t.Run(fmt.Sprintf("v%d/enabled=%t", v, enabled), func(t *testing.T) {
+				h, s, key := newMovementTLSServer(t, Config{MovementEnabled: enabled})
+				drive := startSim(t, h)
+				defer drive.stop()
+				c, response, err := dialVersion(t, s, key, 1, v)
+				if response != nil && response.Body != nil {
+					defer func() { _ = response.Body.Close() }()
 				}
-				if err == nil || response == nil || response.StatusCode != http.StatusUpgradeRequired {
-					t.Fatal("movement enabled without opt-in")
+				if !enabled {
+					if c != nil {
+						closeConnection(t, c)
+					}
+					if err == nil || response == nil || response.StatusCode != http.StatusUpgradeRequired {
+						t.Fatal("movement enabled without opt-in")
+					}
+					reason, err := io.ReadAll(response.Body)
+					if err != nil || string(reason) != fmt.Sprintf("unsupported wire version %d: zone accepts 1-2\n", v) {
+						t.Fatalf("missing upgrade refusal reason: %q, %v", reason, err)
+					}
+					return
 				}
-				return
-			}
-			if err != nil {
-				t.Fatalf("enabled movement negotiation refused: %v", err)
-			}
-			defer closeConnection(t, c)
-			m := readMessage(t, c)
-			if m.Kind != wire.KindSnapshot || m.Version != wire.MovementVersion {
-				t.Fatal("join was not the first v3 frame")
-			}
-		})
+				if err != nil {
+					t.Fatalf("enabled movement negotiation refused: %v", err)
+				}
+				defer closeConnection(t, c)
+				m := readMessage(t, c)
+				if m.Kind != wire.KindSnapshot || m.Version != v {
+					t.Fatalf("join was not the first v%d frame", v)
+				}
+			})
+		}
+	}
+}
+
+func TestMovementControllerOwnsBodyUntilDetach(t *testing.T) {
+	const v = wire.EntityKindVersion
+	h, s, key := newMovementTLSServer(t, Config{MovementEnabled: true, InterestMM: 60000})
+	w := sim.NewDemoWorld()
+	first := dialPeer(t, s, key, 1, v)
+	second := dialPeer(t, s, key, 2, v)
+	spectator := dialPeer(t, s, key, 3, wire.Version)
+	waitMovementSockets(t, h, 3)
+	h.BeforeStep(w)
+	for id, peer := range map[sim.EntityID]*websocket.Conn{1: first, 2: second} {
+		join := readMessage(t, peer).Snapshot
+		if join.Observer != id || len(join.Entities) != 2 || join.Entities[0].ID != 3-id || join.Entities[0].Kind != sim.EntityPlayer ||
+			join.Entities[1].ID != 3 || join.Entities[1].Kind != sim.EntityCreature {
+			t.Fatalf("join for observer %d: %+v", id, join)
+		}
+	}
+	for _, e := range readMessage(t, spectator).Snapshot.Entities {
+		if e.Kind != 0 {
+			t.Fatal("the v2 spectator received a body kind")
+		}
+	}
+	closeConnection(t, second)
+	waitMovementSockets(t, h, 2)
+	b, err := wire.EncodeIntentVersion(wire.MovementIntent{Sequence: 1, X: 1000}, v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := first.Write(t.Context(), websocket.MessageBinary, b); err != nil {
+		t.Fatal(err)
+	}
+	waitMovement(t, func() bool { return movementReceived(h, 1) })
+	h.BeforeStep(w)
+	w.Step()
+	h.Tick(w)
+	delta, ack := readMessage(t, first), readMessage(t, first)
+	if delta.Kind == wire.KindMovementAck {
+		delta, ack = ack, delta
+	}
+	if ack.Version != v || ack.Ack.AppliedSequence != 1 || ack.Ack.Tick != 1 {
+		t.Fatalf("movement not acknowledged on negotiated wire: %+v", ack)
+	}
+	changed := delta.Delta.Moved
+	if delta.Version != v || delta.Delta.Tick != 1 || len(changed) != 1 || changed[0].ID != 2 ||
+		changed[0].Kind != sim.EntityCreature || changed[0].Pos != w.Get(2).Pos {
+		t.Fatalf("detached player did not revert in place: %+v", delta)
+	}
+
+	// A retained controller is still a player to a v4 observer. No
+	// movement or kind field from the reconnecting client is needed.
+	legacy := dialPeer(t, s, key, 2, wire.MovementVersion)
+	waitMovementSockets(t, h, 3)
+	h.BeforeStep(w)
+	if join := readMessage(t, legacy); join.Kind != wire.KindSnapshot || join.Version != wire.MovementVersion {
+		t.Fatal("v3 reconnect lost its negotiated version")
+	}
+	w.Step()
+	h.Tick(w)
+	next := readMessage(t, first)
+	if next.Kind == wire.KindMovementAck {
+		next = readMessage(t, first)
+	}
+	moved := next.Delta.Moved
+	if len(moved) != 1 || moved[0].ID != 2 || moved[0].Kind != sim.EntityPlayer || moved[0].Pos != changed[0].Pos {
+		t.Fatalf("controller did not take over a stationary actor: %+v", next)
+	}
+}
+
+func TestMovementSocketRefusesOtherVersion(t *testing.T) {
+	for _, v := range []uint16{wire.MovementVersion, wire.EntityKindVersion} {
+		h, s, key := newMovementTLSServer(t, Config{MovementEnabled: true})
+		peer := dialPeer(t, s, key, 1, v)
+		waitMovementSockets(t, h, 1)
+		h.BeforeStep(sim.NewDemoWorld())
+		_ = readMessage(t, peer)
+		other := wire.MovementVersion
+		if other == v {
+			other = wire.EntityKindVersion
+		}
+		b, err := wire.EncodeIntentVersion(wire.MovementIntent{Sequence: 1}, other)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+		if err := peer.Write(ctx, websocket.MessageBinary, b); err != nil {
+			cancel()
+			t.Fatal(err)
+		}
+		_, _, err = peer.Read(ctx)
+		cancel()
+		var refusal websocket.CloseError
+		want := fmt.Sprintf("wire version %d differs from negotiated %d", other, v)
+		if !errors.As(err, &refusal) || refusal.Code != websocket.StatusProtocolError || refusal.Reason != want {
+			t.Fatalf("expected refusal %q, got %v", want, err)
+		}
 	}
 }
 
@@ -281,6 +387,7 @@ func controlledFixture(t *testing.T, hold uint64) (*Hub, *sim.World, *conn) {
 	w.Add(sim.Entity{ID: 2, Pos: sim.Vec3{X: 10000}, MaxSpeed: 6000})
 	c := &conn{hub: h, observer: 1, version: wire.MovementVersion, out: make(chan []byte, 1), ackReady: make(chan struct{}, 1)}
 	h.attach(w, c)
+	h.join(w, c)
 	<-c.out
 	return h, w, c
 }
@@ -440,14 +547,19 @@ func (h *Hub) movementDroppedForTest() uint64 {
 // if it cannot, and closes it when the test ends.
 func dialMovement(t *testing.T, ts *httptest.Server, secret []byte) *websocket.Conn {
 	t.Helper()
-	conn, resp, err := dialVersion(t, ts, secret, 1, wire.MovementVersion)
+	return dialPeer(t, ts, secret, 1, wire.MovementVersion)
+}
+
+func dialPeer(t *testing.T, ts *httptest.Server, secret []byte, observer sim.EntityID, version uint16) *websocket.Conn {
+	t.Helper()
+	conn, resp, err := dialVersion(t, ts, secret, observer, version)
 	if resp != nil && resp.Body != nil {
 		if closeErr := resp.Body.Close(); closeErr != nil {
 			t.Errorf("close dial response body: %v", closeErr)
 		}
 	}
 	if err != nil {
-		t.Fatalf("dial movement peer: %v", err)
+		t.Fatalf("dial v%d peer: %v", version, err)
 	}
 	t.Cleanup(func() { closeConnection(t, conn) })
 	return conn

@@ -109,9 +109,9 @@ func speaking() -> bool:
 
 
 ## A socket opening is provisional until Main supplies an applied snapshot's
-## tick. The status receives only lifecycle and counters, never connection
+## tick. The status receives only lifecycle, counters and an error class, never connection
 ## details or credentials. Ordinary boots never call this or allocate a label.
-func update_zone_trial_status(state: ZoneConnection.State, tick: int = -1, entities: int = 0) -> void:
+func update_zone_trial_status(state: ZoneConnection.State, tick: int = -1, entities: int = 0, error_class := "") -> void:
 	if _zone_trial == null:
 		_zone_trial = Label.new()
 		_zone_trial.name = "ZoneTrialStatus"
@@ -126,7 +126,13 @@ func update_zone_trial_status(state: ZoneConnection.State, tick: int = -1, entit
 			_zone_trial.text = ("Private server trial · live · tick %d · %d entities" % [tick, entities]
 				if tick >= 0 else "Private server trial · waiting for world data")
 		_:
-			_zone_trial.text = "Private server trial · disconnected · relaunch to connect"
+			match error_class:
+				WireCodec.ERR_VERSION:
+					_zone_trial.text = "Private server trial · disconnected · client and zone versions differ"
+				ZoneConnection.ERR_HANDSHAKE:
+					_zone_trial.text = "Private server trial · disconnected · check connection, access and zone version"
+				_:
+					_zone_trial.text = "Private server trial · disconnected · relaunch to connect"
 
 func _build_title() -> void:
 	var title := Label.new()

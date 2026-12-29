@@ -48,10 +48,18 @@ func validAck(a MovementAck) error {
 
 // EncodeIntent emits one canonical movement frame for an explicitly v3 peer.
 func EncodeIntent(i MovementIntent) ([]byte, error) {
+	return EncodeIntentVersion(i, MovementVersion)
+}
+
+// EncodeIntentVersion keeps the intent free of identity and entity kind.
+func EncodeIntentVersion(i MovementIntent, version uint16) ([]byte, error) {
+	if !SupportsMovement(version) {
+		return nil, ErrVersion
+	}
 	if err := validIntent(i); err != nil {
 		return nil, err
 	}
-	b := appendHeader(nil, MovementVersion, KindIntent)
+	b := appendHeader(nil, version, KindIntent)
 	b = binary.LittleEndian.AppendUint64(b, i.Sequence)
 	// Equal-width conversions preserve the signed direction's two's-complement bits.
 	b = binary.LittleEndian.AppendUint16(b, directionBits(i.X))
@@ -64,17 +72,29 @@ func EncodeIntent(i MovementIntent) ([]byte, error) {
 }
 
 func EncodeMovementAck(a MovementAck) ([]byte, error) {
+	return EncodeMovementAckVersion(a, MovementVersion)
+}
+
+func EncodeMovementAckVersion(a MovementAck, version uint16) ([]byte, error) {
+	if !SupportsMovement(version) {
+		return nil, ErrVersion
+	}
 	if err := validAck(a); err != nil {
 		return nil, err
 	}
-	b := appendHeader(nil, MovementVersion, KindMovementAck)
+	b := appendHeader(nil, version, KindMovementAck)
 	b = binary.LittleEndian.AppendUint64(b, a.AppliedSequence)
 	b = binary.LittleEndian.AppendUint64(b, a.Tick)
 	return appendVec3(b, a.Pos), nil
 }
 
+// SupportsMovement reports whether this wire version carries intents and ACKs.
+func SupportsMovement(version uint16) bool {
+	return version == MovementVersion || version == EntityKindVersion
+}
+
 func decodeMovement(r *reader, m *Message) error {
-	if m.Version != MovementVersion {
+	if !SupportsMovement(m.Version) {
 		return ErrVersion
 	}
 	if m.Kind == KindIntent {

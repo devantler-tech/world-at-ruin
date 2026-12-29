@@ -20,7 +20,7 @@ func (h *Hub) BeforeStep(w *sim.World) {
 		w.SetIntent(id, sim.Vec3{})
 	}
 	for id, c := range h.conns {
-		if c.wireVersion() != wire.MovementVersion || !c.inputActive.Load() {
+		if !wire.SupportsMovement(c.wireVersion()) || !c.inputActive.Load() {
 			continue
 		}
 		c.inputMu.Lock()
@@ -89,7 +89,7 @@ func (c *conn) offerIntent(i wire.MovementIntent) {
 // Own-state acknowledgements have their own single coalesced slot. Replication
 // resync may discard deltas, but cannot discard the latest own position.
 func (h *Hub) ackMovement(w *sim.World, c *conn) {
-	if c.wireVersion() != wire.MovementVersion || !c.inputActive.Load() {
+	if !wire.SupportsMovement(c.wireVersion()) || !c.inputActive.Load() {
 		return
 	}
 	if c.applyTick != 0 && w.Tick >= c.applyTick {
@@ -99,7 +99,7 @@ func (h *Hub) ackMovement(w *sim.World, c *conn) {
 	if e == nil {
 		return
 	}
-	b, err := wire.EncodeMovementAck(wire.MovementAck{AppliedSequence: c.appliedSequence, Tick: w.Tick, Pos: e.Pos})
+	b, err := wire.EncodeMovementAckVersion(wire.MovementAck{AppliedSequence: c.appliedSequence, Tick: w.Tick, Pos: e.Pos}, c.wireVersion())
 	if err != nil {
 		c.teardown()
 		return
@@ -142,12 +142,12 @@ func (c *intentCounters) snapshot() MovementCounters {
 	return MovementCounters{Applied: c.applied.Load(), Held: c.held.Load(), Dropped: c.dropped.Load()}
 }
 
-// MovementCounters reports an attached v3 observer's intent tally. It must be
+// MovementCounters reports an attached movement observer's intent tally. It must be
 // called from the simulation goroutine, like Tick; the same tally is logged
 // when the observer detaches.
 func (h *Hub) MovementCounters(observer sim.EntityID) (MovementCounters, bool) {
 	c, ok := h.conns[observer]
-	if !ok || c.wireVersion() != wire.MovementVersion {
+	if !ok || !wire.SupportsMovement(c.wireVersion()) {
 		return MovementCounters{}, false
 	}
 	return c.intents.snapshot(), true

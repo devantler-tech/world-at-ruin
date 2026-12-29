@@ -188,6 +188,7 @@ func (w *World) AddMob(id EntityID, p MobParams) {
 		w.mobs = make(map[EntityID]*mobState)
 	}
 	w.mobs[id] = &mobState{params: p}
+	w.ents[id].Kind = EntityCreature
 	w.mobOrder = append(w.mobOrder, id)
 	sort.Slice(w.mobOrder, func(i, j int) bool { return w.mobOrder[i] < w.mobOrder[j] })
 }

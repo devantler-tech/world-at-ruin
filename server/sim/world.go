@@ -88,6 +88,12 @@ type Entity struct {
 	ID  EntityID
 	Pos Vec3 // world position, mm
 
+	// Kind is set by the zone when it spawns an actor or assigns control.
+	// ReplicateKinds selects the observer's view, like InterestRadius below.
+	// Neither field feeds movement, combat or the step hash.
+	Kind           EntityKind
+	ReplicateKinds bool
+
 	// Intent is the desired velocity for the next step, in mm/s, as set from
 	// player input or server-side AI. It is clamped to MaxSpeed before it is
 	// applied, so an actor can never move faster than its cap however large an
