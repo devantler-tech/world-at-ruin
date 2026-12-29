@@ -1,0 +1,9 @@
+{
+  "version": "next",
+  "date": "2026-12-29",
+  "title": "The dev log shows the right button to close it",
+  "notes": [
+    "Open the log with a controller and it names Back. Switch to the keyboard and it names F1.",
+    "The hint still scrolls out of sight as you read older entries."
+  ]
+}

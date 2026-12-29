@@ -74,6 +74,11 @@ func _on_device_changed(device: int) -> void:
 		_hints.text = InputDevice.hint_line(device)
 	if _hint_affordance != null:
 		_hint_affordance.text = _affordance_text(device)
+	if _devlog_label != null and not _devlog_label.text.is_empty():
+		var scroll := _devlog_label.get_v_scroll_bar()
+		var previous := scroll.value
+		_devlog_label.text = _render_devlog()
+		scroll.set_deferred("value", previous)
 	# Every binding on screen just changed under the player's hands, which is
 	# precisely when the set is worth showing again (#194 through the fade).
 	reveal_hints()
@@ -306,7 +311,9 @@ func _render_devlog() -> String:
 	var bone := UiTheme.BONE.to_html(false)
 	var dim := UiTheme.BONE_DIM.to_html(false)
 	var out := "[color=#%s][b]DEV LOG — watch the world grow[/b][/color]\n" % ember
-	out += "[color=#%s]Every player-visible change lands here, newest first. F1 closes.[/color]\n\n" % dim
+	var close := InputDevice.binding_label("toggle_devlog", active_device(), true)
+	var hint := "" if close.is_empty() else " %s closes." % close
+	out += "[color=#%s]Every player-visible change lands here, newest first.%s[/color]\n\n" % [dim, hint]
 	for entry: Dictionary in DevLog.ENTRIES:
 		# An entry whose version was never cut drops the `v` and says where its
 		# change actually landed. The `v` is what makes a number read as a build
