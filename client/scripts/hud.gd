@@ -200,6 +200,18 @@ func _affordance_text(device: int) -> String:
 	return "" if label == "" else "[%s] controls" % label
 
 
+func set_creating(creating: bool) -> void:
+	# The walking controls sit behind the panel and cannot be used there.
+	# Leave the toast alone so a save refusal can still be read.
+	_hints.get_parent().visible = not creating
+	_hint_affordance.visible = not creating
+	set_process_unhandled_input(not creating)
+	if creating:
+		_devlog_panel.hide()
+	else:
+		reveal_hints()
+
+
 ## Show the full set. A pinned bar stays visible until the player hides it.
 func reveal_hints() -> void:
 	if _hints == null:
@@ -234,7 +246,7 @@ func hint_text() -> String:
 ## than hidden — a `visible`-only check would report a fully transparent bar as
 ## on screen.
 func hints_visible() -> bool:
-	return _hints != null and _hints.modulate.a > 0.01
+	return _hints != null and _hints.is_visible_in_tree() and _hints.modulate.a > 0.01
 
 func _build_toast() -> void:
 	_toast = Label.new()

@@ -1127,7 +1127,10 @@ func _open_creator(first_run: bool) -> void:
 		_player.set_character(recipe)
 		_hud.toast("The body remembers its new shape." if not first_run
 			else "You wake in the dark. Embers, and a mouth of light ahead."))
-	_creator.closed.connect(func() -> void: _creator = null)
+	_hud.set_creating(true)
+	_creator.closed.connect(func() -> void:
+		_creator = null
+		_hud.set_creating(false))
 	_creator.open(_player, initial, first_run)
 
 func _build_environment() -> void:
