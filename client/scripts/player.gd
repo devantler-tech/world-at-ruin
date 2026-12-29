@@ -119,6 +119,8 @@ var _cam_yaw: Node3D
 var _spring: SpringArm3D
 var _camera: Camera3D
 var _visual: Node3D
+## Temporary fittings belong to this player and survive creator rebuilds.
+var wardrobe := {}
 var _character_body: Node3D
 var _walk_locomotion: WalkLocomotion
 var _placeholder: Array[Node] = []
@@ -242,7 +244,7 @@ func set_character(recipe: Dictionary) -> void:
 		if previous_idle != null:
 			previous_idle_time = previous_idle.current_time()
 			has_previous_idle_time = true
-	var body := CharacterFactory.build(recipe)
+	var body := CharacterFactory.build(recipe, wardrobe)
 	if body == null:
 		return
 	# Detach before freeing. `queue_free` alone defers removal to the end of the
