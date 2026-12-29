@@ -164,6 +164,14 @@ func realize_next_portrait() -> ArchetypePortrait:
 	return portrait
 
 
+func _update_prompts(device: int, blurb: Label, cancel: Button) -> void:
+	var binding := InputDevice.binding_label("character_editor", device, true)
+	blurb.text = "You can reshape your body later." if binding == "" \
+		else "You can reshape your body later with %s." % binding
+	if cancel != null:
+		cancel.text = InputDevice.action_prompt("ui_cancel", device, "Cancel")
+
+
 func _build_portrait_rig() -> void:
 	var eye := _player.global_position + Vector3(0, 1.25, 0)
 	# The third-person camera sits behind the body looking the way it faces,
@@ -213,7 +221,6 @@ func _build_panel() -> void:
 	column.add_child(title)
 
 	var blurb := Label.new()
-	blurb.text = "This body is yours to keep — it can always be reshaped here (C)."
 	blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	blurb.add_theme_font_size_override("font_size", UiTheme.FONT_BODY)
 	blurb.add_theme_color_override("font_color", COL_DIM)
@@ -339,11 +346,20 @@ func _build_panel() -> void:
 	UiTheme.style_primary_button(apply)
 	apply.pressed.connect(func() -> void: _close(true))
 	buttons.add_child(apply)
+	var cancel: Button
 	if not first_run:
-		var cancel := Button.new()
-		cancel.text = "Cancel (Esc)"
+		cancel = Button.new()
 		cancel.pressed.connect(func() -> void: _close(false))
 		buttons.add_child(cancel)
+
+	# The HUD already saw the input that opened this panel. Standalone
+	# previews have no HUD, so let them track their own input.
+	var device := get_node_or_null("../Hud/InputDevice") as InputDevice
+	if device == null:
+		device = InputDevice.new()
+		add_child(device)
+	device.device_changed.connect(_update_prompts.bind(blurb, cancel))
+	_update_prompts(device.active(), blurb, cancel)
 
 	# A pad has no pointer: without an initial focus owner the D-pad and
 	# ui_accept have nothing to act on, so a first-run controller player could
