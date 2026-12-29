@@ -1,6 +1,6 @@
 class_name GroundStep
 extends RefCounted
-## Exact isolated flat-zone arithmetic. No collision or player runtime caller.
+## Integer prediction for an isolated actor, with optional static ruins.
 
 const TICK_HZ := 30
 const MAX_EXTENT := 1000000
@@ -10,10 +10,17 @@ const SPEC_KEYS := ["max_speed_mm_s", "min_x", "min_y", "min_z", "max_x", "max_y
 
 
 static func validate_spec(spec: Dictionary) -> Dictionary:
-	if spec.size() != SPEC_KEYS.size() or not spec.has_all(SPEC_KEYS):
+	if not spec.has_all(SPEC_KEYS):
 		return _refuse("prediction_spec")
-	if spec["collision_mode"] != "isolated_flat":
+	if spec["collision_mode"] == "ruins_v1":
+		if spec.size() != SPEC_KEYS.size() + 2 or not spec.get("ruins") is RuinCollision:
+			return _refuse("prediction_spec")
+		if not spec.get("radius_mm") is int or spec.radius_mm <= 0 or spec.radius_mm > RuinCollision.MAX_RADIUS:
+			return _refuse("prediction_spec")
+	elif spec["collision_mode"] != "isolated_flat":
 		return _refuse("prediction_collision")
+	elif spec.size() != SPEC_KEYS.size():
+		return _refuse("prediction_spec")
 	for key: String in SPEC_KEYS:
 		if key != "collision_mode" and typeof(spec[key]) != TYPE_INT:
 			return _refuse("prediction_spec")
@@ -73,10 +80,14 @@ static func step(position: Dictionary, velocity: Dictionary, spec: Dictionary) -
 	var dx := x / TICK_HZ
 	@warning_ignore("integer_division")
 	var dz := z / TICK_HZ
-	return {"ok": true, "position": {
+	var target := {
 		"x": clampi(position["x"] + dx, spec["min_x"], spec["max_x"]),
 		"y": position["y"],
-		"z": clampi(position["z"] + dz, spec["min_z"], spec["max_z"])}}
+		"z": clampi(position["z"] + dz, spec["min_z"], spec["max_z"])}
+	if spec["collision_mode"] == "ruins_v1":
+		var ruins: RuinCollision = spec["ruins"]
+		target = ruins.constrain(position, target, spec["radius_mm"], spec)
+	return {"ok": true, "position": target}
 
 
 static func direction_velocity(sample: Dictionary, spec: Dictionary) -> Dictionary:

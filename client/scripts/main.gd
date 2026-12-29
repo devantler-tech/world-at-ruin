@@ -666,11 +666,6 @@ func _connect_zone() -> void:
 	_zone = ZoneConnection.new()
 	if PredictedBody.is_enabled():
 		_predicted = PredictedBody.new()
-		if _predicted.configure():
-			_player.predicted = _predicted
-		else:
-			push_warning("predicted movement refused its configuration (%s)" % _predicted.fault())
-			_predicted = null
 	_zone_trial_live_reported = false
 	_zone_trial_visible_reported = false
 	_zone_trial_first_tick = -1
@@ -794,9 +789,19 @@ func _advance_predicted(delta: float) -> void:
 	if _predicted == null:
 		return
 	if not _zone.is_live():
-		if _predicted.is_active():
-			_predicted.reset()
+		if _player.predicted != null:
+			_player.predicted = null
+			_predicted = PredictedBody.new()
 		return
+	# Wait for the join to identify which demo capsule we own.
+	if not _zone.store().has_base():
+		return
+	if _player.predicted == null:
+		if not _predicted.configure_demo(_zone.store().observer()):
+			push_warning("predicted movement refused its configuration (%s)" % _predicted.fault())
+			_predicted = null
+			return
+		_player.predicted = _predicted
 	_predicted.advance(_zone.movement_state(), _zone.take_sent_movement(), delta)
 	if _predicted.is_active() and not _predicted_active_reported:
 		_predicted_active_reported = true
