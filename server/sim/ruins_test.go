@@ -156,6 +156,36 @@ func TestRuinSeparationBlockedPush(t *testing.T) {
 	}
 }
 
+// TestZoneContainerRuinPillar ties the image smoke's deterministic result to
+// actor 3's first eastward leg across a shrine pillar's capsule boundary.
+func TestZoneContainerRuinPillar(t *testing.T) {
+	layout, err := os.ReadFile("../../client/registries/ruin_footprints.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	points, err := ReadFootprints(bytes.NewReader(layout))
+	if err != nil {
+		t.Fatal(err)
+	}
+	open, blocked := NewDemoWorld(), NewDemoWorld()
+	blocked.Ruins = testRuins(t, points...)
+	for tick := 1; tick <= 90; tick++ {
+		for _, world := range []*World{open, blocked} {
+			DriveDemoTick(world)
+			world.Step()
+		}
+		if tick == 45 && open.Get(3).Pos != blocked.Get(3).Pos {
+			t.Fatal("demo actor must start the eastward leg at the same position in both worlds")
+		}
+	}
+	if pos, hash := open.Get(3).Pos, open.Hash(); pos != (Vec3{X: 3735, Z: 4265}) || hash != 0xc98a609cc047d5fe {
+		t.Fatalf("without footprints the demo must move past the contact point: position %v, hash %016x", pos, hash)
+	}
+	if pos, hash := blocked.Get(3).Pos, blocked.Hash(); pos != (Vec3{X: 3272, Z: 4265}) || hash != 0x348a253ca86d97e6 {
+		t.Fatalf("with footprints the demo must stop at the pillar: position %v, hash %016x", pos, hash)
+	}
+}
+
 // BenchmarkRuinTick measures a complete World.Step at the upper end of
 // BenchmarkSeparation (4096 actors), including the same position restore
 // each tick to repeat the contact workload instead of drifting out of town.
