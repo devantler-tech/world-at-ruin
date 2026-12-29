@@ -111,6 +111,10 @@ var _ground_plates_stats := {}
 ## the cell index over them. Empty when the overlay was never built.
 var _ground_plate_tops: Array[Dictionary] = []
 var _ground_plate_index := {}
+## Only offer the extra contact pass when the character can climb slabs.
+var sole_support: Callable:
+	get:
+		return _shoe_offset if _ground_plates_enabled else Callable()
 var _ground_plate_rubble: Array[Dictionary] = []
 var _ground_plate_aprons: Array[Dictionary] = []
 ## Original cosmetic placements and slab-edge provenance, returned as owned copies.
@@ -282,19 +286,26 @@ func _raw_height(x: float, z: float) -> float:
 ## the ground must use it (mid-triangle the two can differ by tens of cm).
 ## Returns NO_GROUND outside the terrain bounds.
 func surface_height_at(x: float, z: float) -> float:
-	var cell := _terrain_cell(x, z)
-	if cell.is_empty():
+	# A shoe can ask hundreds of times per tick. Read just the three
+	# corners of its supporting triangle without allocating a cell record.
+	const STEP := SIZE / QUADS
+	const HALF := SIZE / 2.0
+	var gx := (x + HALF) / STEP
+	var gz := (z + HALF) / STEP
+	if gx < 0.0 or gz < 0.0 or gx > QUADS or gz > QUADS or _heights.is_empty():
 		return NO_GROUND
-	var fx: float = cell[&"fx"]
-	var fz: float = cell[&"fz"]
-	var h00: float = cell[&"h00"]
-	var h10: float = cell[&"h10"]
-	var h01: float = cell[&"h01"]
-	var h11: float = cell[&"h11"]
-	# Quads split along the v00→v11 diagonal (see _build_terrain): the
-	# (v00, v11, v10) triangle covers fx >= fz, (v00, v01, v11) the rest.
+	var ix := mini(int(gx), QUADS - 1)
+	var iz := mini(int(gz), QUADS - 1)
+	var at := iz * (QUADS + 1) + ix
+	var fx := gx - ix
+	var fz := gz - iz
+	var h00 := _heights[at]
+	var h11 := _heights[at + QUADS + 2]
+	# Same v00 to v11 split and operation order as _build_terrain.
 	if fx >= fz:
+		var h10 := _heights[at + 1]
 		return h00 + (h10 - h00) * fx + (h11 - h10) * fz
+	var h01 := _heights[at + QUADS + 1]
 	return h00 + (h11 - h01) * fx + (h01 - h00) * fz
 
 
@@ -702,6 +713,46 @@ func walkable_height_at(x: float, z: float) -> float:
 	if not _ground_plates_enabled or _ground_plate_tops.is_empty() or ground <= NO_GROUND:
 		return ground
 	return ground + ground_plate_thickness_at(x, z)
+
+
+## Vertical shift to put the lowest supported point of a posed shoe on
+## the ground. Equivalent to max(walkable_height_at(x, z) - y). Most of a
+## shoe shares one index cell. Visit its slabs once, skipping any too low
+## to improve the answer even at the best bare-ground point.
+func _shoe_offset(points: PackedVector3Array) -> float:
+	if points.is_empty():
+		return NAN
+	var lo := points[0]
+	var hi := lo
+	var base := PackedFloat64Array()
+	base.resize(points.size())
+	var best := -INF
+	for i in points.size():
+		var v := points[i]
+		lo = lo.min(v)
+		hi = hi.max(v)
+		base[i] = surface_height_at(v.x, v.z)
+		best = maxf(best, base[i] - v.y)
+	if not _ground_plates_enabled:
+		return best
+	var bare := best
+	for x in range(floori(lo.x / GROUND_PLATE_INDEX_CELL), floori(hi.x / GROUND_PLATE_INDEX_CELL) + 1):
+		for z in range(floori(lo.z / GROUND_PLATE_INDEX_CELL), floori(hi.z / GROUND_PLATE_INDEX_CELL) + 1):
+			for index: int in _ground_plate_index.get(Vector2i(x, z), PackedInt32Array()):
+				var top := _ground_plate_tops[index]
+				var lift: float = top[&"thickness"]
+				if bare + lift <= best:
+					continue
+				var polygon: PackedVector2Array = top[&"polygon"]
+				var bounds := ExposedSlabGeometry.polygon_bounds(polygon)
+				if bounds[0].x > hi.x or bounds[0].y > hi.z or bounds[1].x < lo.x or bounds[1].y < lo.z:
+					continue
+				for i in points.size():
+					var v := points[i]
+					var candidate := base[i] + lift - v.y
+					if candidate > best and _covers_plate_point(polygon, Vector2(v.x, v.z)):
+						best = candidate
+	return best
 
 
 ## Lift of the raised slab over world (x, z), metres, or 0.0 where none is built

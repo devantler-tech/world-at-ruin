@@ -123,6 +123,7 @@ var _visual: Node3D
 var wardrobe := {}
 var _character_body: Node3D
 var _walk_locomotion: WalkLocomotion
+var _sole_support: Callable
 var _placeholder: Array[Node] = []
 var _embedded_ticks := 0
 
@@ -277,6 +278,7 @@ func set_character(recipe: Dictionary) -> void:
 		_walk_locomotion.body_ground_tolerance = body_ground_tolerance_for(Vector3.ZERO)
 		add_child(_walk_locomotion)
 	_walk_locomotion.fit_steps = step_height > 0.0
+	_walk_locomotion.sole_support = _sole_support
 	_walk_locomotion.bind(body)
 
 ## The current body's skinned mesh — the character creator drives blend-shape
@@ -402,6 +404,8 @@ func _physics_process(delta: float) -> void:
 		# ground a body standing well up on a rock or ruin is not on the terrain.
 		_walk_locomotion.body_ground_tolerance = body_ground_tolerance_for(
 			get_floor_normal() if is_on_floor() else Vector3.ZERO)
+		if step_height > 0.0 and _sole_support.is_valid():
+			_walk_locomotion.sole_support = _support_for_shoes()
 		_walk_locomotion.advance_motion(
 			Vector2(velocity.x, velocity.z).length(),
 			is_grounded(),
@@ -485,6 +489,9 @@ func apply_predicted() -> void:
 	if ground_height_provider.is_valid():
 		ground = float(ground_height_provider.call(at.x, at.z))
 	global_position = Vector3(at.x, ground + _hop_height, at.z)
+	if _walk_locomotion != null and step_height > 0.0:
+		_walk_locomotion.sole_support = _sole_support
+		_walk_locomotion.place_shoes(_hop_height <= 0.0)
 
 
 ## The predicted-mode tick: no slide, no gravity on the body, only the hop and
@@ -503,15 +510,18 @@ func _predicted_physics(delta: float) -> void:
 	if travel.length() > 0.5:
 		_visual.rotation.y = lerp_angle(_visual.rotation.y, atan2(-travel.x, -travel.y), 10.0 * delta)
 	if _walk_locomotion != null:
-		_walk_locomotion.advance_motion(travel.length(), _hop_height <= 0.0, sprinting, delta, _hop_velocity)
+		# Place the shoes once the interpolated position is known.
+		_walk_locomotion.advance_motion(travel.length(), _hop_height <= 0.0, sprinting, delta, _hop_velocity, false)
 	_camera.fov = lerpf(_camera.fov, 78.0 if sprinting else 70.0, 6.0 * delta)
 
 
 ## Climb ledges up to `height` metres in stride; 0 turns stepping off.
-func enable_step(height: float) -> void:
+func enable_step(height: float, support := Callable()) -> void:
 	step_height = maxf(height, 0.0)
+	_sole_support = support
 	if _walk_locomotion != null:
 		_walk_locomotion.fit_steps = step_height > 0.0
+		_walk_locomotion.sole_support = support
 
 
 ## Try this tick's travel a second way — lifted by [member step_height], moved
@@ -702,6 +712,39 @@ func body_ground_tolerance_for(floor_normal: Vector3) -> float:
 	var steepest := cos(floor_max_angle)
 	var upright := floor_normal.y if floor_normal.y >= steepest else steepest
 	return CaveSystemGen.BODY_RADIUS * (1.0 / upright - 1.0) + BODY_GROUND_MARGIN_M
+
+
+## A capsule riding a lip can stand above the height under its centre.
+## A low block can do the same, but its own floor must win over the ash.
+func _support_for_shoes() -> Callable:
+	if not is_on_floor():
+		return _sole_support
+	var hit := KinematicCollision3D.new()
+	if not test_move(global_transform, Vector3.DOWN * BODY_GROUND_MARGIN_M, hit, safe_margin):
+		return _sole_support
+	var floor_body := hit.get_collider() as Node
+	if floor_body == null or _is_ground_surface(floor_body):
+		return _sole_support
+	return _floor_offset.bind(floor_body)
+
+
+## Only when supported by a prop. A small rock may be narrower than the
+## stance. Count its actual footprint, never extend its plane over the ash.
+func _floor_offset(points: PackedVector3Array, floor_body: Node) -> float:
+	var best: float = _sole_support.call(points)
+	var space := get_world_3d().direct_space_state
+	var ray := PhysicsRayQueryParameters3D.new()
+	ray.exclude = [get_rid()]
+	ray.collision_mask = collision_mask
+	for point in points:
+		ray.from = Vector3(point.x, global_position.y + step_height, point.z)
+		ray.to = Vector3(point.x, point.y + best, point.z)
+		if ray.from.y <= ray.to.y:
+			continue
+		var hit := space.intersect_ray(ray)
+		if not hit.is_empty() and hit.collider == floor_body:
+			best = maxf(best, hit.position.y - point.y)
+	return best
 
 
 ## The ground a foot stands on at world (x, z), for the gaits' planted feet

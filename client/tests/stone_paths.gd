@@ -34,8 +34,9 @@ func _pick_routes() -> bool:
 		if count < PER_KIND:
 			return false
 	# In addition to ash just beyond each lip, stand in a narrow gap
-	# bounded by two different raised tops on the neutral layout.
-	cracks.append(Vector2(1.57, 0.10))
+	# bounded by two different raised tops on each layout.
+	var regional := OS.get_environment("WAR_REGION_STONE") == "1"
+	cracks.append(Vector2(-0.50, 2.50) if regional else Vector2(1.57, 0.10))
 	return true
 
 
@@ -77,13 +78,14 @@ func _choose(kind: String, index: int, polygon: PackedVector2Array, centre: Vect
 		var grade := _height(v) - _height(u)
 		if absf(grade) < 0.015:
 			continue
+		if kind == "lip" and (not _open(point + axis * 3.05, u) or not _open(point + axis * 3.3, u)):
+			continue
 		for sprint in [false, true]:
 			_add(kind + "-up", u if grade > 0 else v, v if grade > 0 else u, sprint)
 			_add(kind + "-down", v if grade > 0 else u, u if grade > 0 else v, sprint)
 			if kind == "lip":
 				var start := point + axis * (3.3 if sprint else 3.05)
-				if _open(start, u):
-					_add("jump", start, u, sprint)
+				_add("jump", start, u, sprint)
 		if kind == "lip":
 			cracks.append(outside)
 		return true
