@@ -11,13 +11,15 @@ const CUTS := {
 	"shoes_cloth": {"size": Vector2i(192, 192), "grain": 0.125, "depth": 0.69, "relief": 1.14},
 	"boots_worn": {"size": Vector2i(192, 256), "grain": 0.125, "depth": 0.9, "relief": 0.91},
 }
-## How far the shirt's folded hem stands off the waistband, in metres.
-const HEM_LIFT := 0.007
 
 
 static func cut(id: String, source: ArrayMesh, leather: StandardMaterial3D = null) -> ArrayMesh:
 	var copy := source.duplicate() as ArrayMesh
 	var material := source.surface_get_material(0).duplicate() as StandardMaterial3D
+	# Share the same material program across cloth and folded edges. Only
+	# the hem below uses a positive offset. Zero keeps every other anchor.
+	material.grow = true
+	material.grow_amount = 0.0
 	material.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
 	var arrays := source.surface_get_arrays(0)
 	if id == "shirt_ragged":
@@ -43,19 +45,16 @@ static func cut(id: String, source: ArrayMesh, leather: StandardMaterial3D = nul
 		material = leather
 	else:
 		_dye(id, material, arrays)
-	if id == "shirt_ragged":
-		_fold_hem(copy, arrays)
 	copy.surface_set_material(0, material)
+	if id == "shirt_ragged":
+		_fold_hem(copy, material, arrays)
 	return copy
 
 
 ## Keep the shoulder seam seated. Turn just the bottom row out over
-## the waistband. It joins the shirt's own surface after the kit's points,
-## because a visitor in the world draws no more than five surfaces. Both
-## layers move with the very same morphs and bones.
-static func _fold_hem(copy: ArrayMesh, arrays: Array) -> void:
+## the waistband. Both layers move with the very same morphs and bones.
+static func _fold_hem(copy: ArrayMesh, material: StandardMaterial3D, arrays: Array) -> void:
 	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 	var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 	var hem := PackedInt32Array()
 	var anchors := PackedInt32Array()
@@ -66,59 +65,33 @@ static func _fold_hem(copy: ArrayMesh, arrays: Array) -> void:
 			for corner in 3:
 				var vertex := index[i + corner]
 				if not remap.has(vertex):
-					remap[vertex] = points.size() + anchors.size()
+					remap[vertex] = anchors.size()
 					anchors.append(vertex)
 				hem.append(remap[vertex])
-	var lift := PackedVector3Array()
-	for i in anchors:
-		lift.append(normals[i] * HEM_LIFT)
-	var none := PackedVector3Array()
-	none.resize(lift.size())
-	var normalized := copy.blend_shape_mode == Mesh.BLEND_SHAPE_MODE_NORMALIZED
 	var morphs := copy.surface_get_blend_shape_arrays(0)
-	_repeat(arrays, anchors, lift)
-	for morph: Array in morphs:
-		_repeat(morph, anchors, lift if normalized else none)
-	arrays[Mesh.ARRAY_INDEX] = index + hem
-	var coarser := _coarser(copy, hem)
-	var label := copy.surface_get_name(0)
-	var flags := copy.surface_get_format(0) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
-	copy.clear_surfaces()
-	copy.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, morphs, coarser, flags)
-	copy.surface_set_name(0, label)
+	for surface: Array in [arrays] + morphs:
+		_retain(surface, anchors)
+	arrays[Mesh.ARRAY_INDEX] = hem
+	var raised := material.duplicate() as StandardMaterial3D
+	raised.grow_amount = 0.007
+	copy.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, morphs)
+	copy.surface_set_material(1, raised)
 
 
-## The kit's coarser triangle lists for a distant shirt, each with the fold.
-static func _coarser(mesh: ArrayMesh, hem: PackedInt32Array) -> Dictionary:
-	var kit := RenderingServer.mesh_get_surface(mesh.get_rid(), 0)
-	var wide: bool = kit.index_data.size() == kit.index_count * 4
-	var levels := {}
-	for level: Dictionary in kit.get("lods", []):
-		var bytes: PackedByteArray = level.index_data
-		var list := bytes.to_int32_array() if wide else PackedInt32Array()
-		if not wide:
-			for at in range(0, bytes.size(), 2):
-				list.append(bytes.decode_u16(at))
-		levels[level.edge_length] = list + hem
-	return levels
-
-
-## Add the anchors once more to each channel, including four-component
-## tangents, moved by `lift`. The kit's own points keep their places.
-static func _repeat(surface: Array, anchors: PackedInt32Array, lift: PackedVector3Array) -> void:
+## A cropped index list still skins every vertex on every draw. Keep the
+## same anchors for each channel and morph, including four-component tangents.
+static func _retain(surface: Array, anchors: PackedInt32Array) -> void:
 	var total: int = surface[Mesh.ARRAY_VERTEX].size()
 	for slot in Mesh.ARRAY_INDEX:
-		var channel = surface[slot]
-		if channel == null:
+		var source = surface[slot]
+		if source == null:
 			continue
-		var stride := int(channel.size() / total)
+		var stride := int(source.size() / total)
+		var compact = source.slice(0, 0)
 		for i in anchors:
 			for k in stride:
-				channel.append(channel[i * stride + k])
-		if slot == Mesh.ARRAY_VERTEX:
-			for i in lift.size():
-				channel[total + i] += lift[i]
-		surface[slot] = channel
+				compact.append(source[i * stride + k])
+		surface[slot] = compact
 
 
 ## Distance in texels to the nearest sewn line, including openings.
