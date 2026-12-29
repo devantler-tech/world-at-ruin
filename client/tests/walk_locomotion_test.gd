@@ -250,8 +250,7 @@ func _check_stop_restores_and_air_selects_jump() -> bool:
 	var animator: WalkLocomotion = subject["animator"]
 	var rest := _snapshot(skeleton)
 
-	for _tick in SETTLE_STEPS:
-		animator.call("advance_motion", Player.WALK_SPEED, true, false, SETTLE_DELTA)
+	_settle(animator, Player.WALK_SPEED, false)
 	animator.call("advance_motion", Player.WALK_SPEED, true, false, 0.1)
 	if _same_pose(rest, _snapshot(skeleton), ""):
 		_free_subject(subject)
@@ -261,8 +260,7 @@ func _check_stop_restores_and_air_selects_jump() -> bool:
 	if _max_pose_delta_deg(walk_pose, _snapshot(skeleton)) > 16.0:
 		_free_subject(subject)
 		return _fail("stopping stepped straight from the walk pose toward rest")
-	for _tick in SETTLE_STEPS:
-		animator.call("advance_motion", 0.0, true, false, SETTLE_DELTA)
+	_settle(animator, 0.0, false)
 	if not _standing(skeleton):
 		_free_subject(subject)
 		return _fail("stopping left a gait pose on the body")
@@ -286,6 +284,12 @@ func _check_stop_restores_and_air_selects_jump() -> bool:
 	return true
 
 
+## Hold one speed until every blend toward its gait has ended.
+func _settle(animator: WalkLocomotion, speed: float, sprint: bool) -> void:
+	for _tick in SETTLE_STEPS:
+		animator.advance_motion(speed, true, sprint, SETTLE_DELTA)
+
+
 ## A resting body can now be shifting its weight. Test the actual support
 ## and arm carriage, not equality to the pose at some other idle time.
 func _standing(skeleton: Skeleton3D) -> bool:
@@ -303,10 +307,8 @@ func _check_sprint_runs() -> bool:
 	if subject.is_empty():
 		return false
 	var skeleton: Skeleton3D = subject["skeleton"]
-	var animator: WalkLocomotion = subject["animator"]
 	var rest := _snapshot(skeleton)
-	for _tick in SETTLE_STEPS:
-		animator.advance_motion(Player.SPRINT_SPEED, true, true, SETTLE_DELTA)
+	_settle(subject["animator"], Player.SPRINT_SPEED, true)
 	var moved := not _same_pose(rest, _snapshot(skeleton), "")
 	var elbows := _flexion(skeleton, "upperarm", "lowerarm", "hand")
 	_free_subject(subject)
@@ -328,8 +330,7 @@ func _check_gait_switch_blends() -> bool:
 	# Establish a real moving walk before the input edge. Starting from rest is
 	# deliberately not the contract: there is no prior gait to blend from.
 	animator.call("advance_motion", Player.WALK_SPEED, true, false, 0.1)
-	for _i in SETTLE_STEPS:
-		animator.advance_motion(Player.WALK_SPEED, true, false, SETTLE_DELTA)
+	_settle(animator, Player.WALK_SPEED, false)
 	var before_press := _snapshot(skeleton)
 	animator.call("advance_motion", Player.SPRINT_SPEED, true, true, 0.001)
 	var press_step := _max_pose_delta_deg(before_press, _snapshot(skeleton))
