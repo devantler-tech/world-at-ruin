@@ -1,6 +1,5 @@
 extends RefCounted
 const HISTORICAL_KIT := preload("res://tests/historical/kit_assembly_v4.gd")
-const HISTORICAL_IDLE := preload("res://tests/historical/breathing_idle_v4.gd")
 ## Runtime composition layer of the character system (issue #24, stages 2+3):
 ## builds a character from a RECIPE — a versioned, name-keyed parameter
 ## dictionary — on top of the baked humanoid kit, and dresses it from the
@@ -256,7 +255,7 @@ static func build(recipe: Dictionary) -> Node3D:
 	# different bodies are still out of step with each other. A crowd inhaling
 	# in unison reads as a machine, but changing gloves must not jump the body
 	# to a different point in its idle.
-	var idle := HISTORICAL_IDLE.new()
+	var idle := BreathingIdle.new()
 	idle.name = "BreathingIdle"
 	idle.phase_offset = _idle_phase_for(recipe)
 	instance.add_child(idle)
@@ -276,7 +275,7 @@ static func _idle_phase_for(recipe: Dictionary) -> float:
 	body_recipe.erase("equipment")
 	body_recipe.erase("version")
 	var key := JSON.stringify(body_recipe)
-	return float(key.hash() % 1000) / 1000.0 * HISTORICAL_IDLE.BREATH_PERIOD
+	return float(key.hash() % 1000) / 1000.0 * BreathingIdle.BREATH_PERIOD
 
 
 ## One shared material per skin: N villagers with the same skin are one
