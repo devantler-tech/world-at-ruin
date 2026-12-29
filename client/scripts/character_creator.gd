@@ -77,6 +77,8 @@ var _recipe: Dictionary
 var _initial_recipe: Dictionary
 var _initial_wardrobe: Dictionary
 var _wardrobe: WardrobeView
+var _stage: CreatorStage
+var _leaf: CreatorLeaf
 var _shape_sliders := {}
 var _bone_sliders := {}
 var _outfit_pickers := {}
@@ -104,7 +106,19 @@ func open(player: Player, initial: Dictionary, p_first_run: bool) -> void:
 	_bind_pad("ui_accept", JOY_BUTTON_A)
 	_bind_pad("ui_cancel", JOY_BUTTON_B)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	_build_portrait_rig()
+	if OS.get_environment("WAR_WARDROBE") == "1":
+		_stage = CreatorStage.new()
+		add_child(_stage)
+		_stage.setup()
+		_stage.portrait.dress(_recipe, _player.wardrobe)
+		# The studio is opaque. Keep the world ticking but don't paint the
+		# whole cave underneath it. Restore on every exit, even a scene swap.
+		var screen := get_viewport()
+		var was_disabled := screen.disable_3d
+		screen.disable_3d = true
+		tree_exiting.connect(func() -> void: screen.disable_3d = was_disabled, CONNECT_ONE_SHOT)
+	else:
+		_build_portrait_rig()
 	_build_panel()
 	_sync_sliders_from_recipe()
 
@@ -165,9 +179,11 @@ func realize_next_portrait() -> ArchetypePortrait:
 
 
 func _update_prompts(device: int, blurb: Label, cancel: Button) -> void:
-	var binding := InputDevice.binding_label("character_editor", device, true)
-	blurb.text = "You can reshape your body later." if binding == "" \
-		else "You can reshape your body later with %s." % binding
+	# The compact leaf writes its own line there. This one would not fit it.
+	if _leaf == null:
+		var binding := InputDevice.binding_label("character_editor", device, true)
+		blurb.text = "You can reshape your body later." if binding == "" \
+			else "You can reshape your body later with %s." % binding
 	if cancel != null:
 		cancel.text = InputDevice.action_prompt("ui_cancel", device, "Cancel")
 
@@ -223,11 +239,14 @@ func _build_panel() -> void:
 	# The authored look, applied at the panel root so every control below it
 	# inherits — this is the whole screen's styling, not per-control overrides
 	# scattered through the builders (#270).
-	panel.theme = UiTheme.creator_theme()
+	var wardrobe_enabled := _stage != null
+	panel.theme = UiTheme.creator_theme(wardrobe_enabled)
 	add_child(panel)
-	get_viewport().size_changed.connect(_frame_preview.bind(panel))
-	panel.resized.connect(_frame_preview.bind(panel))
-	_frame_preview(panel)
+	# The stage frames its own portrait and has no camera in the cave.
+	if not wardrobe_enabled:
+		get_viewport().size_changed.connect(_frame_preview.bind(panel))
+		panel.resized.connect(_frame_preview.bind(panel))
+		_frame_preview(panel)
 
 	var column := VBoxContainer.new()
 	column.name = "Column"
@@ -246,10 +265,8 @@ func _build_panel() -> void:
 	blurb.add_theme_color_override("font_color", COL_DIM)
 	column.add_child(blurb)
 
-	# The wardrobe stays an opt-in preview until its panels and lettering reach
-	# the art direction (docs/evidence/issue-1985-wardrobe/README.md).
+	# Use the same switch for both halves of the preview.
 	var first_control: Button = null
-	var wardrobe_enabled := OS.get_environment("WAR_WARDROBE") == "1"
 	if wardrobe_enabled:
 		first_control = Button.new()
 		first_control.name = "Wardrobe"
@@ -292,7 +309,8 @@ func _build_panel() -> void:
 	# roster asks the player to imagine each option and lets them inspect only
 	# the one body currently on screen; portraits make the four comparable at a
 	# glance, which is the actual function of a character-choice surface (#293).
-	for preset_name in PRESETS:
+	var list_presets := [] if wardrobe_enabled else PRESETS
+	for preset_name in list_presets:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
 		content.add_child(row)
@@ -331,7 +349,7 @@ func _build_panel() -> void:
 
 	# Outfit and skin stay on the primary surface: they ARE named choices, which
 	# is what the art direction asks the creator to lead with.
-	var outfit := _add_section(content, "SAVED OUTFIT" if wardrobe_enabled else "OUTFIT")
+	var outfit := _add_section(content, "SAVED OUTFIT" if wardrobe_enabled else "OUTFIT", not wardrobe_enabled)
 	# Only regions something can actually be put in. #251 declared the whole
 	# specified wardrobe (#222) up front so the vocabulary is settled before the
 	# garments arrive, which means most regions have no baked piece yet — and a
@@ -343,7 +361,11 @@ func _build_panel() -> void:
 	for slot: String in pickable_regions(equipment_registry):
 		for layer: String in pickable_layers(equipment_registry, slot):
 			_add_layer_outfit_picker(outfit, slot, layer)
-	var skin := _add_section(content, "SKIN")
+	# Keep saved choices and focus ready. Do not build seven studios
+	# for a closed fold. Reuse any pictures already taken in Wardrobe.
+	if wardrobe_enabled:
+		outfit.visibility_changed.connect(_show_outfit_icons, CONNECT_ONE_SHOT)
+	var skin := _add_section(content, "SKIN", not wardrobe_enabled)
 	_add_skin_picker(skin)
 
 	# Everything numeric, folded away by default. Grouped rather than dumped, so
@@ -363,7 +385,7 @@ func _build_panel() -> void:
 	var apply := Button.new()
 	apply.text = "Wake" if first_run else "Apply"
 	apply.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	UiTheme.style_primary_button(apply)
+	UiTheme.style_primary_button(apply, wardrobe_enabled)
 	apply.pressed.connect(func() -> void: _close(true))
 	buttons.add_child(apply)
 	var cancel: Button
@@ -387,11 +409,15 @@ func _build_panel() -> void:
 	# the container layout gives every slider and button automatic focus
 	# neighbours from there. (open() adds this node to the tree before calling
 	# _build_panel, so the control is focusable here.)
+	if wardrobe_enabled:
+		_leaf = CreatorLeaf.new()
+		_leaf.build(self, panel, scroll, content)
 	first_control.grab_focus()
 
 
 func _open_wardrobe() -> void:
 	$Creator.hide()
+	_stage.turns.hide()
 	_wardrobe = WardrobeView.new()
 	add_child(_wardrobe)
 	_wardrobe.open(self)
@@ -401,6 +427,8 @@ func _back_to_body() -> void:
 	_wardrobe.hide()
 	_wardrobe.queue_free()
 	_wardrobe = null
+	_stage.portrait.whole(true)
+	_stage.turns.show()
 	$Creator.show()
 	$Creator/Column/Wardrobe.grab_focus()
 
@@ -421,7 +449,14 @@ func choose_garment(slot: String, layer: String, piece: String) -> void:
 		elif not uncovered:
 			_set_recipe_equipment(slot, layer, "")
 	_sync_sliders_from_recipe()
+	_rebuild_preview()
+
+
+func _rebuild_preview() -> void:
 	_player.set_character(_recipe)
+	if _stage != null:
+		_stage.portrait.dress(_recipe, _player.wardrobe)
+		_leaf.refresh()
 
 
 func _uncover_layer(slot: String, layer: String) -> bool:
@@ -624,7 +659,10 @@ func _add_shape_slider(into: Container, shape_name: String) -> void:
 		# Through the factory, not the body mesh directly: equipped pieces
 		# carry the same shape names and must follow the slider live.
 		if _player._character_body != null:
-			CharacterFactory.set_shape_weight(_player._character_body, shape_name, v))
+			CharacterFactory.set_shape_weight(_player._character_body, shape_name, v)
+		if _stage != null:
+			_stage.portrait.shape(shape_name, v)
+			_leaf.refresh())
 	_shape_sliders[shape_name] = slider
 
 
@@ -653,7 +691,7 @@ func _add_layer_outfit_picker(into: Container, slot: String, layer: String) -> v
 		if choice != _worn_by_layer(slot).get(layer, ""):
 			_set_recipe_equipment(slot, layer, choice)
 		_sync_sliders_from_recipe()
-		_player.set_character(_recipe))
+		_rebuild_preview())
 	row.add_child(picker)
 	if not _outfit_pickers.has(slot):
 		_outfit_pickers[slot] = {}
@@ -681,9 +719,17 @@ func _say_what_is_hidden(slot: String, visible_pieces: PackedStringArray) -> voi
 func _add_garment_choice(picker: OptionButton, piece_name: String) -> void:
 	CreatorNames.add_choice(picker, piece_name)
 	var index := picker.item_count - 1
-	picker.set_item_icon(index, garment_picture(piece_name))
+	if _stage == null:
+		picker.set_item_icon(index, garment_picture(piece_name))
 	picker.get_popup().set_item_icon_max_width(index, GARMENT_IN_MENU)
 	picker.add_theme_constant_override("icon_max_width", GARMENT_ON_BUTTON)
+
+
+func _show_outfit_icons() -> void:
+	for choices: Dictionary in _outfit_pickers.values():
+		for picker: OptionButton in choices.values():
+			for index in range(1, picker.item_count):
+				picker.set_item_icon(index, garment_picture(CreatorNames.saved_name_at(picker, index)))
 
 
 ## Both surfaces share a single photograph. The wardrobe requests only the
@@ -777,7 +823,7 @@ func _add_skin_picker(into: Container) -> void:
 		else:
 			_recipe["skin"] = CreatorNames.saved_name_at(_skin_picker, index)
 		_restamp_version()
-		_player.set_character(_recipe))
+		_rebuild_preview())
 	row.add_child(_skin_picker)
 
 
@@ -788,7 +834,7 @@ func _add_bone_slider(into: Container, spec: Array) -> void:
 	var apply_value := func(value: float) -> void:
 		if not _syncing and not _dragging_frame:
 			_set_recipe_bone(spec[1], spec[2], value)
-			_player.set_character(_recipe)
+			_rebuild_preview()
 	slider.value_changed.connect(apply_value)
 	slider.drag_started.connect(func() -> void: _dragging_frame = true)
 	slider.drag_ended.connect(func(changed: bool) -> void:
@@ -940,7 +986,7 @@ func _on_preset(preset_name: String) -> void:
 	_recipe = recipe.duplicate(true)
 	_recipe.erase("comment")
 	_player.wardrobe.clear()
-	_player.set_character(_recipe)
+	_rebuild_preview()
 	_sync_sliders_from_recipe()
 
 
@@ -961,6 +1007,8 @@ func _sync_sliders_from_recipe() -> void:
 	if _skin_picker != null:
 		CreatorNames.select_saved_name(_skin_picker, String(_recipe.get("skin", "")))
 	_syncing = false
+	if _leaf != null:
+		_leaf.refresh()
 
 
 ## Why `candidate` cannot be emitted by this production writer, or "" when it
