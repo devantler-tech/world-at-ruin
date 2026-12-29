@@ -40,20 +40,33 @@ const FONT_LAND := 38
 ## creator's panels stay one material rather than two that drift.
 const PANEL_BG := Color(0.07, 0.06, 0.055, 0.93)
 
+## Warm brass picks a part. Verdigris marks something actually worn. Rose
+## oxide identifies a layer underneath. Pair both with words on the card.
+const WORN := Color("a3efda")
+const HIDDEN := Color("ffbca8")
+const MUTED := Color("d5c7b2")
+const PARCHMENT := Color("faeacf")
+const PLATE := preload("res://scripts/forged_plate.gd")
+const INSCRIPTION := preload("res://scripts/inscription.gd")
+static var _capitals: Dictionary[int, Font] = {}
+
 
 ## The creator's theme. Built fresh per call: a Theme is a Resource, and a
 ## shared mutable one would let any screen's later override leak into every
 ## other screen that had already applied it.
-static func creator_theme() -> Theme:
+static func creator_theme(forged := false) -> Theme:
 	var theme := Theme.new()
 	theme.default_font_size = FONT_BODY
 
-	_style_panel(theme)
-	_style_buttons(theme)
 	_style_popup(theme)
-	_style_sliders(theme)
+	size_sliders(theme)
 	_style_labels(theme)
 	_style_scrollbar(theme)
+	if forged:
+		_style_forged(theme)
+	else:
+		_style_panel(theme)
+		_style_buttons(theme)
 	return theme
 
 
@@ -100,7 +113,10 @@ static func _style_buttons(theme: Theme) -> void:
 
 ## The one action a screen exists for. Filled with ember, so the button that
 ## starts the game is the first thing the eye finds and not the last.
-static func style_primary_button(button: Button) -> void:
+static func style_primary_button(button: Button, forged := false) -> void:
+	if forged:
+		_style_forged_primary(button)
+		return
 	var states := {
 		"normal": _button_box(EMBER, EMBER, 1),
 		"hover": _button_box(EMBER.lightened(0.2), EMBER.lightened(0.2), 1),
@@ -152,28 +168,28 @@ static func _style_popup(theme: Theme) -> void:
 ## A slider's track is a groove cut into the panel; the filled part glows ember
 ## so the player can read every value in the column at a glance instead of
 ## hunting for grabber positions against identical grey bars.
-static func _style_sliders(theme: Theme) -> void:
+static func size_sliders(theme: Theme, units := 1.0) -> void:
 	var track := _flat(ASH_DEEP, Color(0, 0, 0, 0), 0, 2)
-	track.content_margin_top = 3
-	track.content_margin_bottom = 3
+	track.content_margin_top = roundf(3 * units)
+	track.content_margin_bottom = track.content_margin_top
 	theme.set_stylebox("slider", "HSlider", track)
 
 	var filled := _flat(EMBER_DIM, Color(0, 0, 0, 0), 0, 2)
-	filled.content_margin_top = 3
-	filled.content_margin_bottom = 3
+	filled.content_margin_top = track.content_margin_top
+	filled.content_margin_bottom = track.content_margin_top
 	theme.set_stylebox("grabber_area", "HSlider", filled)
 	theme.set_stylebox("grabber_area_highlight", "HSlider", _flat(EMBER, Color(0, 0, 0, 0), 0, 2))
 
-	theme.set_icon("grabber", "HSlider", _grabber_icon(EMBER))
-	theme.set_icon("grabber_highlight", "HSlider", _grabber_icon(Color(1.0, 0.82, 0.55)))
-	theme.set_icon("grabber_disabled", "HSlider", _grabber_icon(Color(0.4, 0.37, 0.33)))
+	var pixels := roundi(12 * units)
+	theme.set_icon("grabber", "HSlider", _grabber_icon(EMBER, pixels))
+	theme.set_icon("grabber_highlight", "HSlider", _grabber_icon(Color(1.0, 0.82, 0.55), pixels))
+	theme.set_icon("grabber_disabled", "HSlider", _grabber_icon(Color(0.4, 0.37, 0.33), pixels))
 
 
 ## The grabber is drawn rather than shipped as a PNG so the whole look stays in
 ## code with the rest of the client, and so it can never drift from the palette
 ## constants above.
-static func _grabber_icon(color: Color) -> ImageTexture:
-	var size := 12
+static func _grabber_icon(color: Color, size: int) -> ImageTexture:
 	var image := Image.create(size, size, false, Image.FORMAT_RGBA8)
 	image.fill(Color(0, 0, 0, 0))
 	var centre := (size - 1) * 0.5
@@ -201,3 +217,93 @@ static func _style_scrollbar(theme: Theme) -> void:
 	theme.set_stylebox("grabber", "VScrollBar", _flat(ASH_RAISED, Color(0, 0, 0, 0), 0, 3))
 	theme.set_stylebox("grabber_highlight", "VScrollBar", _flat(EMBER_DIM, Color(0, 0, 0, 0), 0, 3))
 	theme.set_stylebox("grabber_pressed", "VScrollBar", _flat(EMBER, Color(0, 0, 0, 0), 0, 3))
+
+
+## Three baked sizes keep the narrow cuts legible across window sizes.
+## Reuse the same page across both screens and bound the cache on resize.
+static func title_font(pixels: int) -> Font:
+	var scale := clampi(roundi(pixels / 36.0), 1, 3)
+	if not _capitals.has(scale):
+		var face := FontVariation.new()
+		face.base_font = INSCRIPTION.make(scale)
+		face.spacing_glyph = 2 * scale
+		_capitals[scale] = face
+	return _capitals[scale]
+
+
+static func heading_font(tracking := 1) -> Font:
+	var face := FontVariation.new()
+	face.base_font = ThemeDB.fallback_font
+	face.variation_embolden = 0.34
+	face.spacing_glyph = tracking
+	return face
+
+
+static func forged_panel(margin: int) -> StyleBoxTexture:
+	var box := PLATE.box(&"panel")
+	box.set_content_margin_all(margin)
+	return box
+
+
+static func style_choice(button: Button, mode: StringName) -> void:
+	button.add_theme_stylebox_override("normal", PLATE.box(mode))
+	button.add_theme_stylebox_override("hover", _lit(mode))
+
+
+## Reserve the same space for a stamped sign in every state, independently
+## of the font's advance or the number of characters in the region name.
+static func style_region(button: Button, active: bool, inset: int) -> void:
+	var normal: StyleBox = PLATE.box(&"chosen") if active else StyleBoxEmpty.new()
+	var faces := {
+		"normal": normal, "hover": _lit(&"chosen" if active else &"plain"),
+		"pressed": PLATE.box(&"chosen"),
+	}
+	for state: String in faces:
+		var box: StyleBox = faces[state]
+		box.content_margin_left = inset
+		button.add_theme_stylebox_override(state, box)
+	button.add_theme_color_override("font_color", EMBER if active else BONE)
+
+
+static func _lit(mode: StringName) -> StyleBoxTexture:
+	var box := PLATE.box(mode)
+	box.modulate_color = Color(1.23, 1.18, 1.09)
+	return box
+
+
+static func _style_forged_primary(button: Button) -> void:
+	for state in ["normal", "hover", "pressed"]:
+		var box := PLATE.box(&"primary", 9)
+		if state == "hover":
+			box.modulate_color = Color(1.14, 1.18, 1.21)
+		elif state == "pressed":
+			box.modulate_color = Color(0.9, 0.9, 0.9)
+		button.add_theme_stylebox_override(state, box)
+	for colour in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
+		button.add_theme_color_override(colour, ASH_DEEP)
+	button.add_theme_font_override("font", heading_font())
+	button.add_theme_font_size_override("font_size", FONT_PROMPT)
+
+
+static func _style_forged(theme: Theme) -> void:
+	theme.set_stylebox("focus", "HSlider", PLATE.box(&"focus"))
+	theme.set_stylebox("panel", "PanelContainer", forged_panel(14))
+	theme.set_stylebox("panel", "PopupMenu", forged_panel(9))
+	theme.set_stylebox("hover", "PopupMenu", PLATE.box(&"chosen"))
+	theme.set_color("font_color", "Label", PARCHMENT)
+	theme.set_color("font_shadow_color", "Label", Color("080502d0"))
+	theme.set_constant("shadow_offset_x", "Label", 0)
+	theme.set_constant("shadow_offset_y", "Label", 1)
+	for control in ["Button", "OptionButton"]:
+		theme.set_stylebox("normal", control, PLATE.box(&"plain"))
+		theme.set_stylebox("hover", control, _lit(&"plain"))
+		theme.set_stylebox("pressed", control, PLATE.box(&"chosen"))
+		theme.set_stylebox("focus", control, PLATE.box(&"focus"))
+		theme.set_stylebox("disabled", control, PLATE.box(&"disabled"))
+		theme.set_color("font_color", control, PARCHMENT)
+		theme.set_color("font_hover_color", control, Color.WHITE)
+		theme.set_color("font_pressed_color", control, Color("ffd889"))
+		theme.set_color("font_focus_color", control, PARCHMENT)
+		theme.set_color("font_disabled_color", control, Color("bab2a6"))
+		theme.set_font("font", control, heading_font(0))
+		theme.set_font_size("font_size", control, FONT_BODY)

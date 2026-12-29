@@ -1,0 +1,10 @@
+{
+  "version": "next",
+  "date": "2026-12-29",
+  "title": "A closer look at your wanderer",
+  "notes": [
+    "With WAR_WARDROBE=1, compare all four starting looks at once. Open Saved Outfit, Skin or Advanced to change the details. You can turn your wanderer on either screen.",
+    "Choose a body part in the wardrobe and the camera moves in. Inspect brings a worn piece closer. Full view steps back. A bright rim follows your controls, while Worn and Hidden tell you which layers you have on.",
+    "Your saved looks stay the same. Session pieces still last until you quit. This remains a preview while close views show the smooth faces and rough shadows on older clothing."
+  ]
+}
