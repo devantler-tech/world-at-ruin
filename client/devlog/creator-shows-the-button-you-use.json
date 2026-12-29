@@ -1,0 +1,9 @@
+{
+  "version": "next",
+  "date": "2026-12-29",
+  "title": "The creator shows the buttons you use",
+  "notes": [
+    "The hints for reshaping and cancelling follow you when you switch between a controller and the keyboard.",
+    "The small text below the title can still be hard to read."
+  ]
+}

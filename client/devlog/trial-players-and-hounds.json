@@ -1,0 +1,10 @@
+{
+  "version": "next",
+  "date": "2026-12-29",
+  "title": "People and hounds in the private trial",
+  "notes": [
+    "With both movement switches on, other players wear starter clothes and the creatures moving around you look like ash hounds. Their steps follow their movement.",
+    "Everyone else wears the same outfit for now. The zone does not send their chosen appearance yet.",
+    "The trial needs a zone that supports version 4. An unfamiliar creature or player type gets a plain marker."
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "version": "next",
+  "date": "2026-12-29",
+  "title": "Distant players in the private trial",
+  "notes": [
+    "The game draws less detail on other players as they move away. Up close you still see the same starter clothes.",
+    "You can still tell a player from a hound across the clearing. In the dark, the shoes can blend into the trousers."
+  ]
+}

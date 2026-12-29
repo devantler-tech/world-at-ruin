@@ -1,0 +1,9 @@
+{
+  "version": "next",
+  "date": "2026-12-29",
+  "title": "Less memory for the stone preview",
+  "notes": [
+    "Solid stone now takes less memory once the world loads. The preview still takes longer to load than bare ground.",
+    "Up close, some sides look like pale strips. In low light, ash can hide the edge you are about to step onto. The preview stays off by default."
+  ]
+}

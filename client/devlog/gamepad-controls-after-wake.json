@@ -1,0 +1,9 @@
+{
+  "version": "next",
+  "date": "2026-12-29",
+  "title": "The controls after Wake match your controller",
+  "notes": [
+    "After you leave the creator with a controller, the walking hints no longer say that B releases the mouse.",
+    "The hints still take up more than one line in a small window."
+  ]
+}

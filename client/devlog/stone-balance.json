@@ -1,0 +1,9 @@
+{
+  "version": "next",
+  "date": "2026-12-29",
+  "title": "Stop on a slope",
+  "notes": [
+    "In the stone preview, running off a slope and stopping can no longer pull your hips farther down with each passing moment.",
+    "The preview stays off by default. Your feet can still slide as you slow down."
+  ]
+}

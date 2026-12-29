@@ -51,6 +51,11 @@ func _ready() -> void:
 	var prompt := hud.get("_prompt") as Label
 	_check(not box.intersects(prompt.get_global_rect()), "trial status must not cover an interaction prompt")
 	_check(hud.get_node("ZoneTrialStatus") == label, "status updates must reuse one label")
+	hud.update_zone_trial_status(ZoneConnection.State.FAILED, -1, 0, WireCodec.ERR_VERSION)
+	_check(label.text.contains("client and zone versions differ"), "a wire mismatch needs a reason")
+	hud.update_zone_trial_status(ZoneConnection.State.FAILED, -1, 0, ZoneConnection.ERR_HANDSHAKE)
+	_check(label.text.contains("check connection, access and zone version"),
+		"an opaque handshake failure must mention versions without assuming a mismatch")
 	if _failed:
 		return
 	print("TEST PASS — trial status is absent by default, provisional before data, live after a snapshot, and readable without covering existing HUD prompts")

@@ -9,6 +9,7 @@ const DEADLINE_USEC := 2000000
 const MAX_SEQUENCE := 9223372036854775807
 
 var _sample: Dictionary = {}
+var _wire_version: int
 var _pending: Array[Dictionary] = []
 var _sequence := 0
 var _last_send := -INTERVAL_USEC
@@ -17,6 +18,10 @@ var _blocked_since := -1
 var _own: Dictionary = {}
 ## Successfully written samples, oldest first, until a predictor takes them.
 var _sent: Array[Dictionary] = []
+
+
+func _init(wire_version: int = WireCodec.MOVEMENT_VERSION) -> void:
+	_wire_version = wire_version
 
 
 func queue(direction: Vector2, sprint: bool) -> bool:
@@ -54,7 +59,7 @@ func pump(transport: Object, now_usec: int) -> Dictionary:
 	if _sequence == MAX_SEQUENCE:
 		return _refuse("movement_sequence", "movement sequence exhausted; reconnect required")
 	var next := _sequence + 1
-	var encoded := WireCodec.encode_intent(next, _sample["x"], _sample["z"], _sample["sprint"])
+	var encoded := WireCodec.encode_intent(next, _sample["x"], _sample["z"], _sample["sprint"], 0, _wire_version)
 	if not encoded["ok"]:
 		return encoded
 	var result: int = transport.call("put_packet", encoded["bytes"])

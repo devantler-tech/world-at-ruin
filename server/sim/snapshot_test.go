@@ -5,6 +5,24 @@ import (
 	"testing"
 )
 
+func TestOnlyTypedObserverReceivesKindChangeAtRest(t *testing.T) {
+	w := NewWorld(DemoBounds)
+	w.Add(Entity{ID: 40, InterestRadius: 1000, ReplicateKinds: true})
+	w.Add(Entity{ID: 50, InterestRadius: 1000})
+	w.Add(Entity{ID: 99, Radius: 300})
+	typed, retained := NewSnapshotTracker(40), NewSnapshotTracker(50)
+	typed.Update(w)
+	retained.Update(w)
+	w.AddMob(99, MobParams{})
+	want := []EntityState{{ID: 99, Radius: 300, Kind: EntityCreature}}
+	if got := typed.Update(w); !reflect.DeepEqual(got.Moved, want) {
+		t.Fatalf("missing kind-only update: %+v", got)
+	}
+	if !retained.Update(w).Empty() || !typed.Update(w).Empty() {
+		t.Fatal("sent a redundant update")
+	}
+}
+
 // TestSnapshotStateAndOrder pins the full snapshot's contents: the replicated
 // state (id, position, radius) of exactly the in-interest entities, in
 // ascending-ID order, self excluded and out-of-range excluded.

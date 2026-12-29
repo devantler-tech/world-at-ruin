@@ -24,7 +24,7 @@ func TestNativeGodotMovement(t *testing.T) {
 	if _, err := exec.LookPath("godot"); err != nil {
 		t.Fatal("native movement proof requires Godot")
 	}
-	for _, mode := range []string{"retained", "positive", "prediction", "prediction_delayed", "server_off", "wrong_identity", "wrong_trust"} {
+	for _, mode := range []string{"retained", "positive", "entity_kinds", "prediction", "prediction_delayed", "server_off", "wrong_identity", "wrong_trust"} {
 		t.Run(mode, func(t *testing.T) { nativeMovementCase(t, mode) })
 	}
 }
@@ -38,6 +38,9 @@ func nativeMovementCase(t *testing.T, mode string) {
 	args := []string{"-listen", "127.0.0.1:" + port, "-allocation-id", "native-client", "-tls-cert", cert, "-tls-key", key, "-duration", "20s"}
 	if mode != "server_off" {
 		args = append(args, "-movement-intents", "-movement-hold-ticks", "2")
+	}
+	if mode == "entity_kinds" {
+		args = append(args, "-interest", "60000")
 	}
 	zone := zoneCommand(t, args...)
 	zone.Env = append(os.Environ(), "WAR_ZONE_ADMISSION_SECRET="+strings.Repeat("ab", 32))

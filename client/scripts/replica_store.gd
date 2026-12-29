@@ -72,7 +72,7 @@ const ERR_CAST_CAPACITY := "cast_capacity"      # folded cast table exceeds MAX_
 var _has_base := false
 var _observer: int = 0
 var _tick: int = 0
-var _entities: Dictionary = {}  # id -> {"x": int, "y": int, "z": int, "radius": int}
+var _entities: Dictionary = {}  # id -> position, radius and (from v4) kind
 var _casts: Dictionary = {}  # caster id -> decoded authoritative cast
 
 
@@ -166,6 +166,15 @@ func cast_progress(caster: int, at_tick: int) -> float:
 	return clampf(float(at_tick - start_tick) / float(resolve_tick - start_tick), 0.0, 1.0)
 
 
+## Copy the server's fields on every entry, move and resync. A legacy state
+## never inherits the previous occupant's kind, even when the id is reused.
+static func _state(e: Dictionary) -> Dictionary:
+	var state := {"x": e["x"], "y": e["y"], "z": e["z"], "radius": e["radius"]}
+	if e.has("kind"):
+		state["kind"] = e["kind"]
+	return state
+
+
 func _apply_snapshot(snapshot: Dictionary) -> Dictionary:
 	var s_tick: int = snapshot["tick"]
 	var s_observer: int = snapshot["observer"]
@@ -181,7 +190,7 @@ func _apply_snapshot(snapshot: Dictionary) -> Dictionary:
 		var id: int = e["id"]
 		if id == s_observer:
 			return _refuse(ERR_SELF, "snapshot lists the observer %d" % id)
-		next[id] = {"x": e["x"], "y": e["y"], "z": e["z"], "radius": e["radius"]}
+		next[id] = _state(e)
 	var next_casts: Dictionary = {}
 	for cast_var: Variant in casts:
 		var active: Dictionary = cast_var
@@ -269,10 +278,10 @@ func _apply_delta(delta: Dictionary) -> Dictionary:
 	# Commit.
 	for e_var: Variant in entered:
 		var e: Dictionary = e_var
-		_entities[e["id"] as int] = {"x": e["x"], "y": e["y"], "z": e["z"], "radius": e["radius"]}
+		_entities[e["id"] as int] = _state(e)
 	for e_var: Variant in moved:
 		var e: Dictionary = e_var
-		_entities[e["id"] as int] = {"x": e["x"], "y": e["y"], "z": e["z"], "radius": e["radius"]}
+		_entities[e["id"] as int] = _state(e)
 	for id_var: Variant in left:
 		_entities.erase(id_var as int)
 	for id_var: Variant in ended_casts:

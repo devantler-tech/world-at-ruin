@@ -146,7 +146,7 @@ zone/dungeon server:
   It exists as a pinned contract *before* transport selection, so the socket
   child builds against a settled format instead of inventing one.
 - **Authoritative movement trial** — `zone -listen … -movement-intents` enables
-  explicit wire-v3 negotiation without changing retained v1/v2 peers. A fixed
+  explicit wire-v3 and v4 negotiation without changing retained v1/v2 peers. A fixed
   intent carries only increasing sequence, ground direction and sprint; the
   simulation owner applies server-owned speed before its normal deterministic
   step. `-movement-hold-ticks` bounds silence handling to 1–300 ticks (default
@@ -155,8 +155,14 @@ zone/dungeon server:
   sequence through a separate coalesced slot, surviving replication resync.
   Disconnect clears control and reconnect starts with fresh sequence state.
   The flag is off by default and swimming is reserved but refused. The Godot
-  client requests v2 ordinarily; explicit `WAR_ZONE_MOVEMENT=1` selects the
-  bounded v3 producer. See [ADR 0024](../docs/adr/0024-negotiate-authoritative-movement-on-opt-in-zone-sockets.md)
+  client requests v2 ordinarily. `WAR_ZONE_MOVEMENT=1` alone selects v3.
+  Adding `WAR_PREDICTED_MOVEMENT=1` selects v4. A v4 snapshot, entry or
+  move appends one byte after each radius. The zone marks a scripted creature
+  with 1 and a player with 2. A change of control also sends a move at rest.
+  An unrecognised value draws a neutral marker. Movement commands and
+  acknowledgements change only their version header. A mismatched version
+  ends the trial connection. There is no automatic downgrade.
+  See [ADR 0024](../docs/adr/0024-negotiate-authoritative-movement-on-opt-in-zone-sockets.md)
   and [ADR 0025](../docs/adr/0025-bound-opt-in-client-movement-networking.md).
 - **Isolated client prediction reference** — latent integer libraries match
   the actual one-actor server step and return corrections from bounded tick

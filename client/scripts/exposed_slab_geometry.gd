@@ -130,7 +130,7 @@ func build(field: ExposedSlabField, world_seed: int, world_size: float, quads: i
 		var site := field.site_for(identity)
 		if absf(site.x) > half - WORLD_INSET or absf(site.y) > half - WORLD_INSET:
 			continue
-		if not _exposed_at(field, world_seed, site, normal, stone_profile):
+		if not _exposed_at(field, site, normal, stone_profile):
 			continue
 		var polygon := field.polygon_for(identity)
 		if polygon.size() < 3:
@@ -147,7 +147,11 @@ func build(field: ExposedSlabField, world_seed: int, world_size: float, quads: i
 				break
 			var corner := polygon[index]
 			var probe := Vector2(clampf(corner.x, -half, half), clampf(corner.y, -half, half))
-			if _exposed_at(field, world_seed, probe, normal, stone_profile):
+			# A corner may belong to a neighbour. Reject bare cells before
+			# evaluating the three noise octaves, as we do for the site.
+			var owner := field.cell_at(probe)
+			if field.is_slab_identity(Vector3i(world_seed, owner.x, owner.y)) \
+					and _exposed_at(field, probe, normal, stone_profile):
 				exposed_corners += 1
 		if exposed_corners < needed:
 			stats[&"partial"] += 1
@@ -311,22 +315,18 @@ static func centroid(polygon: PackedVector2Array) -> Vector2:
 	return sum / float(maxi(polygon.size(), 1))
 
 
-## The field's exposure verdict at one point, with the region context the terrain
-## shader's fragment would have there: the slope of the flat-shaded ground
-## triangle and the broad drift, computed once and handed in so `sample()` does
-## not pay for the drift a second time.
-static func _exposed_at(field: ExposedSlabField, world_seed: int, at: Vector2,
+## One known stone cell. At and above the sheet's midpoint the slope's
+## nonnegative contribution cannot bury it, so no terrain normal is needed.
+static func _exposed_at(field: ExposedSlabField, at: Vector2,
 		normal: Callable, stone_profile: Callable) -> bool:
-	var n: Vector3 = normal.call(at.x, at.y)
-	var slope := clampf(1.0 - n.y, 0.0, 1.0)
 	var drift := field.ground_drift(at)
 	var profile := _stone_thresholds(at, stone_profile)
-	var verdict := field.sample(world_seed, at, {
-		&"rock_mix": field.rock_mix_for(slope, drift, ExposedSlabField.ASH_CONTACT, profile.y),
-		&"drift": drift,
-		&"exposed_threshold": profile.x,
-	})
-	return bool(verdict.get(&"exposed", false))
+	if drift >= profile.x:
+		return true
+	var n: Vector3 = normal.call(at.x, at.y)
+	var slope := clampf(1.0 - n.y, 0.0, 1.0)
+	var rock := field.rock_mix_for(slope, drift, ExposedSlabField.ASH_CONTACT, profile.y)
+	return field.is_exposed(drift, rock, profile.x)
 
 
 ## Ash immediately outside the ORIGINAL fracture edges, before triangle-grid
@@ -348,9 +348,11 @@ static func _edge_ash_cover(field: ExposedSlabField, polygon: PackedVector2Array
 		var ash := 0.0
 		for along: float in [0.25, 0.5, 0.75]:
 			var probe := a.lerp(b, along) + outward * 0.18
-			var n: Vector3 = normal.call(probe.x, probe.y)
 			var drift := field.ground_drift(probe)
 			var profile := _stone_thresholds(probe, stone_profile)
+			if drift - profile.x >= ExposedSlabField.ASH_CONTACT:
+				continue  # Fully exposed, so this sample contributes no ash.
+			var n: Vector3 = normal.call(probe.x, probe.y)
 			var rock := field.rock_mix_for(clampf(1.0 - n.y, 0.0, 1.0), drift,
 				ExposedSlabField.ASH_CONTACT, profile.y)
 			var sheet := clampf(smoothstep(-ExposedSlabField.ASH_CONTACT,

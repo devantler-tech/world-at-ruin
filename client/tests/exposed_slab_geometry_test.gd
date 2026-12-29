@@ -76,6 +76,21 @@ func _test_field_additions(field: ExposedSlabField) -> void:
 			% field.rock_mix_for(ExposedSlabField.ROCK_SLOPE, 0.5))
 	if field.rock_mix_for(0.5, 0.5) <= field.rock_mix_for(0.3, 0.5):
 		_fail("rock_mix does not rise with slope")
+	# A known stone site, on both sides of the exposure threshold and at
+	# its midpoint. Geometry can skip the palette and still match sample().
+	var site := Vector2(-96.0, -71.0)
+	drift = field.ground_drift(site)
+	for shift: float in [-0.05, 0.0, 0.05]:
+		var profile := Vector2(drift + shift, ExposedSlabField.ROCK_SLOPE)
+		var stone := func(_x: float, _z: float) -> Vector2: return profile
+		for up: Vector3 in [Vector3.UP, Vector3.RIGHT]:
+			var normal := func(_x: float, _z: float) -> Vector3: return up
+			var sample := field.sample(1409, site, {
+				&"rock_mix": field.rock_mix_for(1.0 - up.y, drift),
+				&"exposed_threshold": profile.x,
+			})
+			if ExposedSlabGeometry._exposed_at(field, site, normal, stone) != sample[&"exposed"]:
+				_fail("geometry disagrees with the full field at %s, normal %s" % [profile, up])
 
 
 ## Crossings of one segment with the 2 m grid: x = 0 at t = 0.5, z = 0 at
@@ -290,12 +305,30 @@ func _test_world() -> void:
 	var stats := a.ground_plates_stats()
 	_check_stats(stats, overlay.mesh)
 	var fingerprint_a := _mesh_hash(overlay.mesh)
+	_check_baked_colors(a, overlay.mesh)
 	_check_world_conformance(a, overlay.mesh)
 	_check_toggle(a, off, fingerprint_a, stats)
 	print("OVERLAY FINGERPRINT %s built=%d exposed=%d partial=%d kept_out=%d slabs=%d candidates=%d vertices=%d triangles=%d max_per_slab=%d"
 		% [fingerprint_a, stats[&"built"], stats[&"exposed"], stats[&"partial"],
 			stats[&"kept_out"], stats[&"slabs"], stats[&"candidates"], stats[&"vertices"],
 			stats[&"triangles"], stats[&"max_triangles_per_slab"]])
+
+
+## Compare the packed overlay, including alpha, against the independently
+## evaluated palette and scorch across both terrain triangles.
+func _check_baked_colors(world: WorldGen, mesh: ArrayMesh) -> void:
+	var arrays := mesh.surface_get_arrays(0)
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	if colors.size() != vertices.size():
+		_fail("missing slab colours")
+		return
+	for index in range(0, vertices.size(), 97):
+		var point := vertices[index]
+		var expected := world.rendered_ground_color_at(point.x, point.z)
+		if not colors[index].is_equal_approx(WorldGen._mesh_vertex_color(expected)):
+			_fail("slab colour differs from the ground at %s" % point)
+			return
 
 
 func _check_stats(stats: Dictionary, mesh: ArrayMesh) -> void:

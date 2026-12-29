@@ -66,6 +66,9 @@ func _ready() -> void:
 	var ordinary := ZoneConnection.new(off)
 	_check(ordinary.connect_to(URL) and "X-WAR-Wire-Version: 2" in off.headers, "default movement negotiation changed")
 	ordinary.close()
+	var disabled := Transport.new()
+	_check(not ZoneConnection.new(disabled).connect_to(URL, true) and disabled.headers.is_empty(),
+		"requesting entity kinds bypassed the movement switch")
 	OS.set_environment(FLAG, "1")
 	var retained := RetainedTests.FakeTransport.new()
 	var incompatible := ZoneConnection.new(retained)
@@ -85,6 +88,7 @@ func _ready() -> void:
 	_test_backpressure()
 	_test_lifetime(connection, transport)
 	_test_stream_refusals()
+	_test_typed_trial()
 	TestEnvironment.restore(env)
 	if not _failed:
 		print("TEST PASS: movement cadence, ACK, bounds and lifecycle")
@@ -233,6 +237,47 @@ func _test_stream_refusals() -> void:
 	transport.packets.append(_ack(1, 9))
 	connection.call("poll", 100002)
 	_check(connection.error() == "movement_ack_order", "sequence regression with increasing tick accepted")
+
+
+func _test_typed_trial() -> void:
+	var fixture: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/data/entity_kind_goldens.json"))
+	var join := str(fixture.snapshot).hex_decode()
+	var transport := Transport.new()
+	var connection := ZoneConnection.new(transport)
+	_check(connection.connect_to(URL, true) and "X-WAR-Wire-Version: 4" in transport.headers,
+		"typed trial did not negotiate v4")
+	transport.packets.append(join)
+	connection.poll(0)
+	_check(connection.store().entity(2).get("kind") == WireCodec.ENTITY_CREATURE, "kind lost in connection pump")
+	connection.queue_movement(Vector2.RIGHT)
+	connection.poll(0)
+	_check(transport.sent.size() == 1 and transport.sent[0].decode_u16(0) == 4, "typed trial wrote a v3 intent")
+	transport.packets.append(_ack(0, 601))
+	connection.poll(33334)
+	_check(connection.error() == WireCodec.ERR_VERSION and connection.error_detail().contains("v3")
+		and connection.error_detail().contains("v4") and connection.frames_applied() == 1,
+		"typed trial silently accepted a v3 ACK")
+	transport = Transport.new()
+	connection = ZoneConnection.new(transport)
+	connection.connect_to(URL)
+	transport.packets.append(join)
+	connection.poll(0)
+	_check(connection.error() == WireCodec.ERR_VERSION and connection.frames_applied() == 0,
+		"v3 accepted a v4 snapshot")
+	transport = Transport.new()
+	connection = ZoneConnection.new(transport)
+	connection.connect_to(URL, true)
+	transport.packets.append(_join())
+	connection.poll(0)
+	_check(connection.error() == WireCodec.ERR_VERSION and not connection.store().has_base(),
+		"typed trial silently downgraded to an untyped join")
+	transport = Transport.new()
+	connection = ZoneConnection.new(transport)
+	connection.connect_to(URL, true)
+	transport.ready = WebSocketPeer.STATE_CLOSED
+	connection.poll(0)
+	_check(connection.error() == ZoneConnection.ERR_HANDSHAKE and connection.error_detail().contains("wire v4")
+		and not connection.error_detail().contains("fixture-token"), "pre-upgrade refusal lost the requested version or exposed admission data")
 
 
 func _live(transport: Transport) -> ZoneConnection:

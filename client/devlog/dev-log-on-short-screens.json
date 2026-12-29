@@ -1,0 +1,9 @@
+{
+  "version": "next",
+  "date": "2026-12-29",
+  "title": "The dev log fits short windows",
+  "notes": [
+    "You can see both ends of the dev log frame in a small window. It stays centred when you resize the window.",
+    "A shorter window still shows fewer notes at once, so you need to scroll more."
+  ]
+}

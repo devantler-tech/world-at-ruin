@@ -1,0 +1,9 @@
+{
+  "version": "next",
+  "date": "2026-12-29",
+  "title": "The frame sliders keep your changes",
+  "notes": [
+    "Use the arrow keys or the D-pad to adjust your build. The preview changes with the slider. Wake and Apply keep the new proportions.",
+    "Small changes are still hard to see in the full-length view."
+  ]
+}

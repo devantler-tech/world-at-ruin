@@ -245,7 +245,7 @@ func _ready() -> void:
 	add_child(_player)
 	# With the raised exposed-stone preview on, its slab lips are ledges the
 	# wanderer has to be able to walk up (#548); 0 otherwise, which is no step.
-	_player.enable_step(world.ground_plates_step_height())
+	_player.enable_step(world.ground_plates_step_height(), world.sole_support)
 	# Look along the first tunnel on the way out. The shrine lies behind solid rock
 	# from here, so facing it showed a dark wall instead of the light. The spine runs
 	# mouth, entrance, bend, main chamber; the wanderer wakes in that chamber.
@@ -674,9 +674,10 @@ func _connect_zone() -> void:
 	# received a frame is empty, so an unreachable zone shows nothing rather
 	# than needing a second code path to stay blank.
 	_replicas = ReplicaView.new()
+	_replicas.ground_height_provider = _player.ground_height_provider
 	_replicas.name = "Replicas"
 	add_child(_replicas)
-	var opened := _zone.connect_to(ZoneConnection.zone_url())
+	var opened := _zone.connect_to(ZoneConnection.zone_url(), _predicted != null)
 	_update_zone_trial_status()
 	if not opened:
 		# error_detail() names a misconfigured variable, never its value.
@@ -697,7 +698,7 @@ func _update_zone_trial_status() -> void:
 	var store := _zone.store()
 	var has_data := _zone.is_live() and _zone.frames_applied() > 0 and store.has_base()
 	_hud.update_zone_trial_status(_zone.state(), store.tick() if has_data else -1,
-		store.count() if has_data else 0)
+		store.count() if has_data else 0, _zone.error())
 	if has_data and not _zone_trial_live_reported:
 		_zone_trial_live_reported = true
 		_zone_trial_first_tick = store.tick()
@@ -1127,7 +1128,10 @@ func _open_creator(first_run: bool) -> void:
 		_player.set_character(recipe)
 		_hud.toast("The body remembers its new shape." if not first_run
 			else "You wake in the dark. Embers, and a mouth of light ahead."))
+	_hud.set_creating(true)
 	_creator.closed.connect(func() -> void: _creator = null)
+	# Temporary menu bindings are removed during tree_exiting, after closed.
+	_creator.tree_exited.connect(_hud.set_creating.bind(false))
 	_creator.open(_player, initial, first_run)
 
 func _build_environment() -> void:

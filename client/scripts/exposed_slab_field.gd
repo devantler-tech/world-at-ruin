@@ -51,8 +51,7 @@ var _centres := {}
 ## Static geometry uses the 0.035 default so its topology is camera-independent;
 ## a rendered parity probe supplies the measured footprint explicitly.
 ## `region_context.drift`, when present, is the caller's own `ground_drift()` of
-## this point — the geometry builder needs it to form `rock_mix` and would
-## otherwise pay its 12 hashes twice; absent, it is computed here as before.
+## this point, so a caller forming `rock_mix` need not pay its 12 hashes twice.
 func sample(world_seed: int, world_xz: Vector2, region_context: Dictionary) -> Dictionary:
 	var id := _plate_id(world_xz * PLATE_SCALE)
 	var drift := float(region_context[&"drift"]) if region_context.has(&"drift") \
@@ -63,11 +62,7 @@ func sample(world_seed: int, world_xz: Vector2, region_context: Dictionary) -> D
 		float(region_context.get(&"exposure_width", ASH_CONTACT)),
 		ASH_CONTACT,
 		EXPOSURE_WIDTH_MAX))
-	var sheet := _f32(clampf(_f32(
-		_smoothstep_f32(
-			-exposure_width, exposure_width, _f32(drift
-				- _f32(float(region_context.get(&"exposed_threshold", EXPOSED_THRESHOLD)))))
-		+ rock_mix), 0.0, 1.0))
+	var threshold := float(region_context.get(&"exposed_threshold", EXPOSED_THRESHOLD))
 	var is_slab := is_slab_identity(Vector3i(world_seed, id.x, id.y))
 	return {
 		&"world_seed": world_seed,
@@ -76,8 +71,16 @@ func sample(world_seed: int, world_xz: Vector2, region_context: Dictionary) -> D
 		&"substance": _substance(id),
 		&"drift": drift,
 		&"exposure_width": exposure_width,
-		&"exposed": is_slab and sheet >= 0.5,
+		&"exposed": is_slab and is_exposed(drift, rock_mix, threshold, exposure_width),
 	}
+
+
+## Exposure only, for geometry that already knows whether the cell is stone.
+## Keep the same binary32 transition as the shader and the full sample.
+func is_exposed(drift: float, rock_mix: float, threshold: float, width := ASH_CONTACT) -> bool:
+	var w := _f32(width)
+	var sheet := _smoothstep_f32(-w, w, _f32(drift - _f32(threshold)))
+	return _f32(sheet + rock_mix) >= 0.5
 
 
 ## The bounded, row-major identities whose cells can meet a square world

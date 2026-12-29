@@ -11,7 +11,7 @@ const HINT_DWELL_SECONDS := 6.0
 const HINT_FADE_SECONDS := 0.8
 
 ## The affordance's box, as offsets from the bottom-right of the window. It sits
-## a row BELOW the hint bar's 46px so a pinned bar and it never overlap.
+## below the controls even when a narrow window needs another line.
 const AFFORDANCE_SIDE_MARGIN := 18.0
 const AFFORDANCE_BASELINE := 26.0
 const AFFORDANCE_HEIGHT := 20.0
@@ -57,7 +57,6 @@ func _ready() -> void:
 	_build_hints()
 	_build_toast()
 	add_child(land_title)
-	_build_prompt()
 	_build_devlog()
 
 
@@ -74,6 +73,11 @@ func _on_device_changed(device: int) -> void:
 		_hints.text = InputDevice.hint_line(device)
 	if _hint_affordance != null:
 		_hint_affordance.text = _affordance_text(device)
+	if _devlog_label != null and not _devlog_label.text.is_empty():
+		var scroll := _devlog_label.get_v_scroll_bar()
+		var previous := scroll.value
+		_devlog_label.text = _render_devlog()
+		scroll.set_deferred("value", previous)
 	# Every binding on screen just changed under the player's hands, which is
 	# precisely when the set is worth showing again (#194 through the fade).
 	reveal_hints()
@@ -105,9 +109,9 @@ func speaking() -> bool:
 
 
 ## A socket opening is provisional until Main supplies an applied snapshot's
-## tick. The status receives only lifecycle and counters, never connection
+## tick. The status receives only lifecycle, counters and an error class, never connection
 ## details or credentials. Ordinary boots never call this or allocate a label.
-func update_zone_trial_status(state: ZoneConnection.State, tick: int = -1, entities: int = 0) -> void:
+func update_zone_trial_status(state: ZoneConnection.State, tick: int = -1, entities: int = 0, error_class := "") -> void:
 	if _zone_trial == null:
 		_zone_trial = Label.new()
 		_zone_trial.name = "ZoneTrialStatus"
@@ -122,7 +126,13 @@ func update_zone_trial_status(state: ZoneConnection.State, tick: int = -1, entit
 			_zone_trial.text = ("Private server trial · live · tick %d · %d entities" % [tick, entities]
 				if tick >= 0 else "Private server trial · waiting for world data")
 		_:
-			_zone_trial.text = "Private server trial · disconnected · relaunch to connect"
+			match error_class:
+				WireCodec.ERR_VERSION:
+					_zone_trial.text = "Private server trial · disconnected · client and zone versions differ"
+				ZoneConnection.ERR_HANDSHAKE:
+					_zone_trial.text = "Private server trial · disconnected · check connection, access and zone version"
+				_:
+					_zone_trial.text = "Private server trial · disconnected · relaunch to connect"
 
 func _build_title() -> void:
 	var title := Label.new()
@@ -140,14 +150,25 @@ func _build_title() -> void:
 	add_child(build)
 
 func _build_hints() -> void:
+	# Let the prompt move up with the hints when a narrow window wraps them.
+	var rows := VBoxContainer.new()
+	rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rows.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	rows.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	rows.offset_left = AFFORDANCE_SIDE_MARGIN
+	rows.offset_right = -AFFORDANCE_SIDE_MARGIN
+	rows.offset_top = -AFFORDANCE_BASELINE - 3.0
+	rows.offset_bottom = rows.offset_top
+	add_child(rows)
+	_build_prompt(rows)
+
 	_hints = Label.new()
 	_hints.text = InputDevice.hint_line(active_device())
 	_hints.add_theme_font_size_override("font_size", UiTheme.FONT_BODY)
 	_hints.add_theme_color_override("font_color", UiTheme.BONE_DIM)
-	_hints.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_hints.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_hints.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hints.position.y -= 46
-	add_child(_hints)
+	rows.add_child(_hints)
 
 	_build_hint_affordance()
 	reveal_hints()
@@ -185,6 +206,19 @@ func _affordance_text(device: int) -> String:
 	return "" if label == "" else "[%s] controls" % label
 
 
+func set_creating(creating: bool) -> void:
+	# The walking controls sit behind the panel and cannot be used there.
+	# Leave the toast alone so a save refusal can still be read.
+	_hints.get_parent().visible = not creating
+	_hint_affordance.visible = not creating
+	set_process_unhandled_input(not creating)
+	if creating:
+		_devlog_panel.hide()
+	else:
+		_hints.text = InputDevice.hint_line(active_device())
+		reveal_hints()
+
+
 ## Show the full set. A pinned bar stays visible until the player hides it.
 func reveal_hints() -> void:
 	if _hints == null:
@@ -219,7 +253,7 @@ func hint_text() -> String:
 ## than hidden — a `visible`-only check would report a fully transparent bar as
 ## on screen.
 func hints_visible() -> bool:
-	return _hints != null and _hints.modulate.a > 0.01
+	return _hints != null and _hints.is_visible_in_tree() and _hints.modulate.a > 0.01
 
 func _build_toast() -> void:
 	_toast = Label.new()
@@ -250,16 +284,15 @@ func _build_toast() -> void:
 ## The interaction prompt: what pressing E would do right now, shown just above
 ## the control hints while something is in reach. The InteractionController
 ## drives it via show_prompt/hide_prompt.
-func _build_prompt() -> void:
+func _build_prompt(rows: VBoxContainer) -> void:
 	_prompt = Label.new()
 	_prompt.text = ""
 	_prompt.visible = false
 	_prompt.add_theme_font_size_override("font_size", UiTheme.FONT_PROMPT)
 	_prompt.add_theme_color_override("font_color", UiTheme.EMBER)
-	_prompt.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_prompt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_prompt.position.y -= 64
-	add_child(_prompt)
+	rows.add_child(_prompt)
 
 func show_prompt(text: String) -> void:
 	_prompt.text = text
@@ -281,11 +314,6 @@ func _build_devlog() -> void:
 	_devlog_panel = PanelContainer.new()
 	_devlog_panel.visible = false
 	_devlog_panel.set_anchors_preset(Control.PRESET_CENTER)
-	_devlog_panel.custom_minimum_size = Vector2(640, 480)
-	# Grow out from the centre anchor in both directions, so the panel stays
-	# centred whatever size it takes.
-	_devlog_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_devlog_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	_devlog_panel.add_theme_stylebox_override("panel", UiTheme.panel_box(18))
 	add_child(_devlog_panel)
 
@@ -296,13 +324,24 @@ func _build_devlog() -> void:
 	# launches never show it, so composing every entry here spent launch time
 	# laying out text nobody is looking at.
 	_devlog_panel.add_child(_devlog_label)
+	get_viewport().size_changed.connect(_fit_devlog)
+	_fit_devlog()
+
+
+func _fit_devlog() -> void:
+	# Keep the frame on screen and let the existing text area scroll.
+	var window := get_viewport().get_visible_rect().size
+	_devlog_panel.size = Vector2(640, 480).min((window - Vector2(36, 36)).max(Vector2.ZERO))
+	_devlog_panel.position = (window - _devlog_panel.size) * 0.5
 
 func _render_devlog() -> String:
 	var ember := UiTheme.EMBER.to_html(false)
 	var bone := UiTheme.BONE.to_html(false)
 	var dim := UiTheme.BONE_DIM.to_html(false)
 	var out := "[color=#%s][b]DEV LOG — watch the world grow[/b][/color]\n" % ember
-	out += "[color=#%s]Every player-visible change lands here, newest first. F1 closes.[/color]\n\n" % dim
+	var close := InputDevice.binding_label("toggle_devlog", active_device(), true)
+	var hint := "" if close.is_empty() else " %s closes." % close
+	out += "[color=#%s]Every player-visible change lands here, newest first.%s[/color]\n\n" % [dim, hint]
 	for entry: Dictionary in DevLog.ENTRIES:
 		# An entry whose version was never cut drops the `v` and says where its
 		# change actually landed. The `v` is what makes a number read as a build

@@ -13,8 +13,9 @@ extends RefCounted
 ## v1, so old clients remain serviceable during protocol expansion. Payload
 ## semantics stay pinned by cross-tier goldens; this class only decides WHEN
 ## to feed them and WHAT to do when they refuse.
-## With WAR_ZONE_MOVEMENT=1 it instead negotiates v3 and owns the nonvisual
-## ZoneMovement sender/ACK state. Player control and prediction are separate.
+## With WAR_ZONE_MOVEMENT=1 the movement link owns a ZoneMovement sender
+## and ACK state. It retains v3 for movement alone. Main requests v4 for
+## the predicted trial so each replica carries its server-assigned kind.
 ##
 ## ## The transport seam
 ##
@@ -217,7 +218,7 @@ func _init(transport: Object = null) -> void:
 ## Not legal while the transport is busy — connected, or still finishing a
 ## close handshake. Both are refused under `ERR_STATE`; from `CLOSING`, poll()
 ## until the state reaches `CLOSED` and then reconnect.
-func connect_to(url: String) -> bool:
+func connect_to(url: String, entity_kinds := false) -> bool:
 	if _state == State.FAILED and _error == ERR_TRANSPORT:
 		return false  # an unusable transport cannot be retried into working
 
@@ -268,15 +269,19 @@ func connect_to(url: String) -> bool:
 	if token.is_empty():
 		_enter_failed(ERR_TOKEN, "no allocation token — set %s (zone admission answers 401 without it)" % ZONE_TOKEN_ENV)
 		return false
-	_wire_version = WireCodec.MOVEMENT_VERSION if OS.get_environment("WAR_ZONE_MOVEMENT") == "1" else WireCodec.VERSION
+	_wire_version = WireCodec.VERSION
 	_movement = null
-	if _wire_version == WireCodec.MOVEMENT_VERSION:
+	if OS.get_environment("WAR_ZONE_MOVEMENT") == "1":
+		_wire_version = WireCodec.ENTITY_KIND_VERSION if entity_kinds else WireCodec.MOVEMENT_VERSION
 		for method: String in MOVEMENT_TRANSPORT_METHODS:
 			if not _transport.has_method(method):
 				_enter_failed(ERR_MOVEMENT_TRANSPORT, "movement transport is missing %s" % method)
 				return false
-		_movement = ZoneMovement.new()
+		_movement = ZoneMovement.new(_wire_version)
 		_transport.call("set_outbound_buffer_size", ZoneMovement.MAX_OUTBOUND_BYTES)
+	elif entity_kinds:
+		_enter_failed(WireCodec.ERR_VERSION, "entity kinds require WAR_ZONE_MOVEMENT=1")
+		return false
 
 	_store = ReplicaStore.new()
 	_error = ""
@@ -426,7 +431,9 @@ func poll(now_usec: int = -1) -> void:
 			# leave the opt-in silently offline and indistinguishable from a
 			# deliberate stop.
 			if _state == State.CONNECTING:
-				_enter_failed(ERR_HANDSHAKE, "the zone closed the connection during the handshake — admission refused, or the zone could not be reached")
+				# WebSocketPeer hides HTTP refusal details. A version refusal,
+				# failed admission and an unreachable zone look alike here.
+				_enter_failed(ERR_HANDSHAKE, "zone handshake failed. Check connectivity, admission and support for wire v%d" % _wire_version)
 			else:
 				_movement = null
 				_state = State.CLOSED
@@ -503,7 +510,7 @@ func pending_movement_count() -> int:
 	return 0 if _movement == null else _movement.pending_count()
 
 
-## Samples the transport accepted since the last call; empty without v3.
+## Samples the transport accepted since the last call. Empty without movement.
 func take_sent_movement() -> Array[Dictionary]:
 	if _movement == null:
 		return []
@@ -527,7 +534,7 @@ func _drain() -> void:
 		if _transport.call("was_string_packet"):
 			_fail_stream({"error": ERR_TEXT, "detail": "TEXT message; the wire contract is binary-only"}, "transport")
 			return
-		var decoded: Dictionary = WireCodec.decode_movement_frame(bytes) if _wire_version == WireCodec.MOVEMENT_VERSION else WireCodec.decode(bytes)
+		var decoded := WireCodec.decode_movement_frame(bytes, _wire_version) if _movement != null else WireCodec.decode(bytes)
 		if decoded.get("ok") != true:
 			_fail_stream(decoded, "decode")
 			return
