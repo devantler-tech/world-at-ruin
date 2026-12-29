@@ -87,6 +87,7 @@ var _garment_pictures: Array[GarmentPicture] = []
 var _camera: Camera3D
 var _light: DirectionalLight3D
 var _syncing := false
+var _dragging_frame := false
 static var _writer_vocabulary: Dictionary = {}
 
 
@@ -746,10 +747,18 @@ func _add_skin_picker(into: Container) -> void:
 
 func _add_bone_slider(into: Container, spec: Array) -> void:
 	var slider := _labeled_slider(into, spec[0], spec[3], spec[4])
+	# Arrow keys and the D-pad change the value without ending a drag.
+	# Keep the expensive body rebuild at mouse release when dragging.
+	var apply_value := func(value: float) -> void:
+		if not _syncing and not _dragging_frame:
+			_set_recipe_bone(spec[1], spec[2], value)
+			_player.set_character(_recipe)
+	slider.value_changed.connect(apply_value)
+	slider.drag_started.connect(func() -> void: _dragging_frame = true)
 	slider.drag_ended.connect(func(changed: bool) -> void:
-		if changed and not _syncing:
-			_set_recipe_bone(spec[1], spec[2], slider.value)
-			_player.set_character(_recipe))
+		_dragging_frame = false
+		if changed:
+			apply_value.call(slider.value))
 	_bone_sliders[spec[0]] = slider
 
 
