@@ -1,6 +1,10 @@
 extends Node
 ## Drive the page through the viewport. The fixture supplies the same player
 ## and HUD as the world, but no terrain, character creation or network boot.
+## Every device runs its whole walk in a small and in a very wide window. The
+## first step picks the largest text, and it stays until the final reset.
+
+const WINDOWS := [Vector2i(800, 450), Vector2i(2400, 800)]
 
 class Stage extends Node:
 	var _player := Player.new()
@@ -26,9 +30,10 @@ class Stage extends Node:
 		attempts += "Q"
 
 
-var _stage := Stage.new()
-var _host := preload("res://scripts/settings_host.gd").new()
+var _stage: Stage
+var _host: Node
 var _page: SettingsPage
+var _window := WINDOWS[0]
 var _path := PrivateStaging.write_path("user://settings_page") + ".json"
 var _save := SaveIsolation.new("user://settings_page_world.json")
 var _problem := ""
@@ -40,8 +45,23 @@ func _ready() -> void:
 		push_error("TEST FAIL — no private settings probe")
 		get_tree().quit(1)
 		return
-	OS.set_environment("WAR_SETTINGS", "1")
-	get_window().size = Vector2i(800, 450)
+	for window: Vector2i in WINDOWS:
+		await _walk(window)
+	_check(_save.real_save_untouched(), "changed real player state")
+	if _problem.is_empty():
+		print("TEST PASS — settings by keyboard, mouse and controller in both windows, conflicts and safe return")
+	else:
+		push_error("TEST FAIL — " + _problem)
+	get_tree().quit(0 if _problem.is_empty() else 1)
+
+
+func _walk(window: Vector2i) -> void:
+	if not _problem.is_empty():
+		return
+	_window = window
+	get_window().size = window
+	_stage = Stage.new()
+	_host = preload("res://scripts/settings_host.gd").new()
 	_stage.add_child(_stage._player)
 	_stage.add_child(_stage._hud)
 	_stage.add_child(_stage._creator)
@@ -74,12 +94,10 @@ func _ready() -> void:
 	if _problem.is_empty():
 		await _reset()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(_path))
-	_check(_save.real_save_untouched(), "changed real player state")
-	if _problem.is_empty():
-		print("TEST PASS — settings by keyboard, mouse and controller, conflicts and safe return")
-	else:
-		push_error("TEST FAIL — " + _problem)
-	get_tree().quit(0 if _problem.is_empty() else 1)
+	_stage.queue_free()
+	await get_tree().process_frame
+	if not _problem.is_empty():
+		_problem += " at %s" % window
 
 
 func _keyboard() -> void:
@@ -93,6 +111,8 @@ func _keyboard() -> void:
 	_geometry()
 	await _tap([KEY_G])
 	_check(InputDevice.binding_label("move_forward", InputDevice.KEYBOARD, true) == "G", "keyboard choice not applied")
+	await _tap([KEY_ESCAPE, KEY_F10])
+	await _go_round(KEY_DOWN, KEY_LEFT, KEY_RIGHT, false)
 	await _tap([KEY_ESCAPE])
 	_check(not _page.visible and _stage._creator.has_focus() and not _stage._player.control_enabled, "did not return to creator")
 
@@ -128,6 +148,8 @@ func _mouse() -> void:
 func _controller() -> void:
 	await _tap([JOY_BUTTON_START], true)
 	_check(_page.visible and not _stage._player.control_enabled, "Start did not suspend movement")
+	await _go_round(JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT, true)
+	await _tap([JOY_BUTTON_B, JOY_BUTTON_START], true)
 	for i in _page._rows.size():
 		await _tap([JOY_BUTTON_DPAD_DOWN], true)
 		var focus := get_viewport().gui_get_focus_owner()
@@ -141,8 +163,8 @@ func _controller() -> void:
 	await _tap([JOY_BUTTON_LEFT_SHOULDER], true)
 	_check(InputDevice.binding_label("jump", InputDevice.PAD) == "LB", "pad change not live")
 	_geometry()
-	await _resize(Vector2i(2400, 800))
-	await _resize(Vector2i(800, 450))
+	await _resize(WINDOWS[1] if _window == WINDOWS[0] else WINDOWS[0])
+	await _resize(_window)
 	for i in _page._rows.size():
 		if _page._rows[-1].has_focus():
 			break
@@ -181,14 +203,45 @@ func _reset() -> void:
 	_check(not AudioServer.is_bus_mute(0) and InputDevice.binding_label("jump", InputDevice.PAD) == "A", "reset was not live")
 
 
+## Go round every section with directions alone. Stand on each choice, change it
+## and set it back. Down from the last choice leads to Back, then to the section.
+func _go_round(down: int, left: int, right: int, pad: bool) -> void:
+	var sections := {}
+	for turn in SettingsPage.TABS.size():
+		await _tap([right], pad)
+		var tab := _page._tabs[_page._section]
+		_check(tab.has_focus(), "a direction did not lead to a section")
+		sections[tab.text] = true
+		for row: Button in _page._rows.duplicate():
+			await _tap([down], pad)
+			_check(row.has_focus(), "cannot stand on %s in %s" % [row.name, tab.text])
+			_geometry()
+			if not _problem.is_empty():
+				return
+			# Full screen would take over the desktop of whoever runs this.
+			if row.has_meta("step") and row.name != "fullscreen":
+				var before := row.text
+				await _tap([right], pad)
+				_check(row.text != before, "cannot change %s" % row.name)
+				_geometry()
+				await _tap([left], pad)
+				_check(row.text == before, "cannot set %s back" % row.name)
+		await _tap([down], pad)
+		_check(_page._footer[0].has_focus(), "cannot reach Back from " + tab.text)
+		await _tap([down], pad)
+	_check(sections.size() == SettingsPage.TABS.size(), "sections out of reach")
+
+
 func _resize(size: Vector2i) -> void:
 	get_window().size = size
+	# One change can reach the page twice in a frame. It must scroll once.
+	_page._scroll.resized.emit()
 	for frame in 3:
 		await get_tree().process_frame
 	_geometry(Vector2(size))
 
 
-func _geometry(expected := Vector2(800, 450)) -> void:
+func _geometry(expected := Vector2(_window)) -> void:
 	var screen := get_viewport().get_visible_rect()
 	_check(screen.size == expected and screen.encloses(_page.get_global_rect()), "page exceeds the window")
 	var body := _page._scroll.get_global_rect()

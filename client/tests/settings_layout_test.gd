@@ -8,11 +8,21 @@ var _failures := PackedStringArray()
 
 
 func _ready() -> void:
-	get_window().size = Vector2i(800, 450)
 	add_child(_reader)
 	add_child(_page)
 	_page.setup(GamePreferences.new())
-	_page.present(true, "")
+	for window in [Vector2i(800, 450), Vector2i(2400, 800)]:
+		get_window().size = window
+		_page.present(true, "")
+		await _measure()
+	if _failures.is_empty():
+		print("TEST PASS — settings plates, focus and text fit in both windows at all three reading sizes")
+	else:
+		push_error("TEST FAIL — " + ", ".join(_failures))
+	get_tree().quit(0 if _failures.is_empty() else 1)
+
+
+func _measure() -> void:
 	for percent in [100, 115, 130, 100]:
 		_reader.apply(percent, percent == 130)
 		for index in SettingsPage.TABS.size():
@@ -31,11 +41,6 @@ func _ready() -> void:
 	_page.warn_before_quit(GamePreferences.CHANGED)
 	await _settle()
 	_fit_words()
-	if _failures.is_empty():
-		print("TEST PASS — settings plates, focus and text fit at all three reading sizes")
-	else:
-		push_error("TEST FAIL — " + ", ".join(_failures))
-	get_tree().quit(0 if _failures.is_empty() else 1)
 
 
 func _settle() -> void:

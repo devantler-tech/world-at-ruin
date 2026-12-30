@@ -65,6 +65,29 @@ Low softens edges and distant lettering most. Menus stay sharp at every level.
 Software rendering on a shared computer gives these times, so only the
 comparison counts. Repeat it with `tools/measure-picture.sh OUTPUT`.
 
+### On a real graphics card
+
+The open world in Bonepale on an Apple M2 Pro (Godot 4.7, Metal). Each time covers a whole
+frame, including reading the picture back, so it ends only when the card is done. The number
+is the middle of three rounds of 80 frames, in changing order. No round was more than 0.3 ms
+from its middle.
+
+| Window | Low | Balanced | Full |
+| --- | --- | --- | --- |
+| 960 × 540 | 6.3 ms | 6.7 ms | 7.6 ms |
+| 1280 × 720 | 7.0 ms | 7.7 ms | 9.4 ms |
+| 1843 × 1018 | 8.4 ms | 10.4 ms | 13.4 ms |
+| Memory on the card, largest window | 824 MB | 894 MB | 1,031 MB |
+
+| Other choice | What it costs or saves |
+| --- | --- |
+| Field of view, 60° / 70° / 90° | 13.2 / 13.3 / 14.5 ms at Full in the largest window |
+| Frame limit, 30 fps | The processor works 32% of the time instead of 47%, at 56 frames a second |
+| Full screen | Costs what a window with the same number of pixels costs. It was not switched on here |
+
+The limits of 60 and 120 fps save nothing on this screen, because it stops at 56 by itself.
+AMD, Intel and NVIDIA cards were not measured.
+
 ## Two ten-minute walks
 
 `tools/first-walk.sh settings-small` uses the keyboard at 800 × 450 and moves
