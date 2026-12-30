@@ -217,7 +217,26 @@ void plate_cell_surface(
 // Metres inside its slab at which an upright side reads its stone.
 const float SLAB_SIDE_INSET = 0.01;
 
+instance uniform bool raised_stone = false;
+uniform sampler2D bed_heights : filter_nearest, repeat_disable;
+uniform float bed_size;
+varying vec2 lip_profile;
+
+// Match the diagonal in WorldGen.surface_height_at. Sample only upright
+// vertices. The height then interpolates along each split side triangle.
+float bed_height(vec2 xz) {
+	ivec2 cells = textureSize(bed_heights, 0) - ivec2(1);
+	vec2 grid = clamp(xz / bed_size + 0.5, 0.0, 1.0) * vec2(cells);
+	ivec2 p = min(ivec2(grid), cells - ivec2(1));
+	vec2 f = grid - vec2(p);
+	ivec2 corner = f.x >= f.y ? ivec2(1, 0) : ivec2(0, 1);
+	return (1.0 - max(f.x, f.y)) * texelFetch(bed_heights, p, 0).r
+		+ abs(f.x - f.y) * texelFetch(bed_heights, p + corner, 0).r
+		+ min(f.x, f.y) * texelFetch(bed_heights, p + ivec2(1), 0).r;
+}
+
 void vertex() {
+	lip_profile = vec2(0.0);
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	// Only a raised slab's side stands upright. Lit as a sheer wall it drew a
@@ -227,6 +246,10 @@ void vertex() {
 		// It also stands exactly on the line between two stones, where rounding
 		// picked one or the other per pixel and the edge glittered. Read its stone
 		// just inside its own slab.
+		if (raised_stone) {
+			float rise = world_pos.y - bed_height(world_pos.xz);
+			lip_profile = vec2(rise, step(0.0, rise));
+		}
 		world_pos.xz -= world_normal.xz * SLAB_SIDE_INSET;
 		world_normal = normalize(world_normal + vec3(0.0, 1.1, 0.0));
 	}
@@ -848,6 +871,32 @@ void fragment() {
 		(h0 - hx) * bump_strength + grad.x * crack_relief,
 		0.0,
 		(h0 - hz) * bump_strength + grad.y * crack_relief) * detail;
+	// The profile runs from zero at the buried edge to one at the rim.
+	// Its first component measures metres above the bed, including on slopes.
+	if (plates_enabled) {
+		float close = 1.0 - smoothstep(9.0, 30.0, dist);
+		float chips = clamp(0.5 + 1.6 * (grain - hx) + 0.8 * (hz - grain), 0.0, 1.0);
+		float wear = close * (1.0 - smoothstep(0.035, 0.14, plate_fw));
+		if (lip_profile.y > 0.0) {
+			float foot = 1.0 - smoothstep(0.0, 0.045 + 0.06 * grain, lip_profile.x);
+			float crown = 1.0 - smoothstep(0.0, 0.045 + 0.24 * chips, 1.0 - lip_profile.y);
+			float bank = 1.0 - smoothstep(0.0, 0.045, lip_profile.x - 0.052 * (hz - 0.36));
+			ALBEDO = mix(ALBEDO, base * ash_color * 2.0, bank * close * 0.74);
+			ALBEDO *= 1.0 - close * (0.28 + 0.54 * foot - crown * 0.32);
+			bump.y += close * (crown * (0.36 + chips) - 0.28 * foot);
+		} else if (raised_stone) {
+			// Interrupted flakes expose a lighter shoulder. Leave joined cells whole.
+			float rim = wear * (1.0 - smoothstep(0.0, 0.025 + 0.12 * chips, joint));
+			float dust = rim * smoothstep(0.39, 0.65, grain);
+			ALBEDO = mix(ALBEDO, base * ash_color * 2.0, dust * 0.78);
+			ALBEDO *= 1.0 + rim * (chips - 0.36) * 0.64;
+			bump.xz += rim * (joint_centre - plate_c1) * (0.10 + 0.28 * chips);
+		} else {
+			// A short falloff into exposed ash, only beside a separate stone.
+			float shade = 1.0 - smoothstep(0.0, 0.10 + 0.09 * grain, joint);
+			ALBEDO *= 1.0 - 0.60 * shade * wear * sheet * is_slab2;
+		}
+	}
 	vec3 perturbed = normalize(n + bump);
 	NORMAL = normalize((VIEW_MATRIX * vec4(perturbed, 0.0)).xyz);
 

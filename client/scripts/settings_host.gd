@@ -1,5 +1,5 @@
 extends CanvasLayer
-## One opt-in window above either the creator or the game. The world and
+## One window above either the creator or the game. The world and
 ## network continue to tick. Never rebuild a character to change a setting.
 
 var _game
@@ -19,9 +19,6 @@ var _windowed_size := Vector2i.ZERO
 
 func _ready() -> void:
 	set_process_input(false)
-	if OS.get_environment("WAR_SETTINGS") != "1":
-		queue_free()
-		return
 	_game = get_parent()
 	_game.ready.connect(_mount, CONNECT_ONE_SHOT)
 
@@ -42,7 +39,7 @@ func _mount() -> void:
 	_camera.attach(_game._player)
 	_game.add_child(_reader)
 	_open.name = "Open"
-	_open.theme = UiTheme.creator_theme()
+	_open.theme = UiTheme.creator_theme(true)
 	_open.focus_mode = Control.FOCUS_NONE
 	_open.custom_minimum_size = Vector2(0, 34)
 	_open.set_anchors_preset(Control.PRESET_TOP_RIGHT)

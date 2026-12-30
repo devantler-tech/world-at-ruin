@@ -12,7 +12,7 @@ func _ready() -> void:
 		_fail("isolation did not take")
 		return
 	add_child(_main)
-	var world := _main.get_node("World")
+	var world := _main.get_node("World") as WorldGen
 	var actual := {"npcs": _records(_main.get_node("Npcs"), false),
 		"creatures": _records(_main.get_node("Creatures"), true)}
 	# Seed every initial name plus its first suffix, forcing repeated collisions.
@@ -42,7 +42,9 @@ func _ready() -> void:
 				_check(rows[i]["body"] == reference, family + " built body changed at " + str(i))
 				var pos: Array = golden[i]["position"]
 				var observed: Array = rows[i]["position"]
-				_check(Vector3(observed[0], observed[1], observed[2]).distance_to(Vector3(pos[0], pos[1], pos[2])) < 0.001,
+				# The records stand on bare ground. Raised stone lifts a person by its thickness there.
+				var lift := world.walkable_height_at(pos[0], pos[2]) - world.surface_height_at(pos[0], pos[2])
+				_check(Vector3(observed[0], observed[1], observed[2]).distance_to(Vector3(pos[0], pos[1] + lift, pos[2])) < 0.001,
 					family + " placement changed")
 				_check(absf(rows[i]["yaw"] - golden[i]["yaw"]) < 0.0001, family + " yaw changed")
 	if not _boot.real_save_untouched():

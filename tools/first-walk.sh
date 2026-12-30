@@ -98,7 +98,7 @@ walk_launch() {
     MESA_SHADER_CACHE_DIR="${MESA_SHADER_CACHE_DIR:-$profile/cache}" LP_NUM_THREADS="${LP_NUM_THREADS:-3}" WAR_SAVE_PATH="$profile/character.json" \
     WAR_VAULT_PATH="$profile/vault.json" WAR_BOOT_RECOVERY_PATH="$profile/boot_recovery.json" \
     WAR_UPDATE_HISTORY_PATH="$profile/update_history.json" WAR_UPDATE_CHECK=0 \
-    WAR_SETTINGS="$settings" WAR_WARDROBE="$wardrobe" WAR_GROUND_PLATES="$plates" WAR_REGION_STONE="$regional" WAR_WALK_PROFILE="$profile" \
+    WAR_WALK_REMAP="$settings" WAR_WARDROBE="$wardrobe" WAR_GROUND_PLATES="$plates" WAR_REGION_STONE="$regional" WAR_WALK_PROFILE="$profile" \
     WAR_WALK_WINDOW="$window" WAR_WALK_MODE="$mode" WAR_WALK_DIR="$dest" WAR_WALK_STOP="${WAR_WALK_STOP:-}" \
     WAR_WALK_SPARSE="${WAR_WALK_SPARSE:-0}" WAR_WALK_FAST="${WAR_WALK_FAST:-0}" WAR_WALK_RESUME="${WAR_WALK_RESUME:-0}" \
     "$godot" --path client --resolution "$window" --language "$lang" "${options[@]}" --script res://tools/first_walk.gd
