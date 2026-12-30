@@ -28,7 +28,9 @@ func play(walk) -> void:
 			dressed = true
 			await walk.mark("outfit")
 		elif focus is Button:
-			if focus.text == "VILLAGER" and not chosen:
+			# The portrait row puts the name on the button and the words on a child label.
+			var villager: bool = focus.name == &"villager" if wardrobe else focus.text == "VILLAGER"
+			if not chosen and villager:
 				await _choose(walk)
 				await walk.mark("body")
 				if creator._recipe.get("skin") != "skin_male_deep":
@@ -38,6 +40,9 @@ func play(walk) -> void:
 				if wardrobe:
 					await _dress(walk)
 					dressed = creator._recipe.get("equipment", {}).get("head") == "relic_goggles"
+			elif not chosen and wardrobe and String(focus.name) in CharacterCreator.PRESETS:
+				await _right(walk)
+				continue
 			elif "ADVANCED" in focus.text:
 				await _choose(walk)
 				await walk.draws(2)
@@ -71,19 +76,13 @@ func _row(control: Control) -> String:
 
 
 func _dress(walk) -> void:
-	# Return from Villager to the wardrobe and put on the first saved headpiece.
-	for _i in 2:
-		if walk.pad:
-			await walk.button(JOY_BUTTON_DPAD_UP)
-		else:
-			await walk.tap(KEY_UP)
+	# Wardrobe is directly above every portrait.
+	await walk.shortcut(KEY_UP, JOY_BUTTON_DPAD_UP)
 	await _choose(walk)
 	await walk.draws(2)
+	# The wardrobe opens on Torso, two rows below Head.
 	for _i in 2:
-		if walk.pad:
-			await walk.button(JOY_BUTTON_DPAD_UP)
-		else:
-			await walk.tap(KEY_UP)
+		await walk.shortcut(KEY_UP, JOY_BUTTON_DPAD_UP)
 	await _choose(walk)
 	await _choose(walk)
 	await walk.mark("outfit")
