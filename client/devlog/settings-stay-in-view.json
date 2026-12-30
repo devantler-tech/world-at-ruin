@@ -1,0 +1,9 @@
+{
+  "version": "next",
+  "date": "2026-12-30",
+  "title": "Your chosen setting stays in view",
+  "notes": [
+    "Make the window smaller with the Settings page open, and the page keeps the setting you stand on in front of you. Before, it could scroll past it.",
+    "On a small window with the largest text, a long section still needs scrolling."
+  ]
+}
