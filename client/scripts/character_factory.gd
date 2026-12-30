@@ -276,6 +276,9 @@ static func build(recipe: Dictionary, wardrobe := {}) -> Node3D:
 		instance.set_meta("skin", recipe["skin"])
 	GarmentLayers.apply(skeleton, mesh_instance)
 	mesh_instance.ready.connect(FaceFinish.select_distance.bind(mesh_instance))
+	var locks := Haircut.new()
+	locks.name = "Haircut"
+	instance.add_child(locks)
 	if not wardrobe.is_empty():
 		WardrobeGear.fit(skeleton, mesh_instance)
 
@@ -293,6 +296,7 @@ static func build(recipe: Dictionary, wardrobe := {}) -> Node3D:
 	idle.name = "BreathingIdle"
 	idle.phase_offset = _idle_phase_for(recipe)
 	instance.add_child(idle)
+	EyeMotion.install(instance, recipe)
 	return instance
 
 static func _lowest_ankle_rest_y(skeleton: Skeleton3D) -> float:
@@ -508,6 +512,8 @@ static func _equip_piece(skeleton: Skeleton3D, body_mesh: MeshInstance3D, piece_
 		piece_mesh.set_script(WardrobeGear.WORK_CLOTH)
 		piece_mesh.set("folded", shirt)
 		piece_mesh.mesh = shirt.get_meta("shirt_pattern")
+	elif piece_name == "pants_wool" or piece_name == "boots_worn":
+		piece_mesh.set_script(WardrobeGear.WORK_CLOTH)
 	if piece_name == "loincloth_ragged":
 		piece_mesh.set_meta(RaggedDrape.SOURCE_META, piece_mesh.mesh)
 		body_mesh.set_meta(RaggedDrape.SKIN_SOURCE_META, body_mesh.mesh)

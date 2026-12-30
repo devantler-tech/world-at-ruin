@@ -10,6 +10,16 @@ const EYE_LINE := 858.0
 const DRY := 0.665
 const BROW := Color(0.30, 0.275, 0.26)
 const ROOTS := Color(0.37, 0.355, 0.355)
+## One tile per existing skin family. Rows and columns follow the four
+## starting looks. Controls stay in units of the original kit chart.
+const FACES := {
+	"skin_male_light": 0, "skin_male_deep": 1,
+	"skin_female_aged": 2, "skin_male_aged": 3,
+	"skin_female_light": 0, "skin_female_mid": 1,
+}
+const LIDS := [0.0, 0.065, 0.18, 0.27]
+const BROW_LIFT := [Vector2.ZERO, Vector2(1.0, 3.2), Vector2(4.0, -0.5), Vector2(-3.2, 1.6)]
+const CORNERS := [0.0, 3.5, 1.1, -2.6]
 
 static var _pigment: Texture2D
 static var _relief: Texture2D
@@ -45,6 +55,9 @@ static func apply(material: StandardMaterial3D, skin_name: String) -> void:
 		_paint()
 	material.detail_enabled = true
 	material.detail_uv_layer = BaseMaterial3D.DETAIL_UV_2
+	var tile: int = FACES.get(skin_name, 0)
+	material.uv2_scale = Vector3(0.5, 0.5, 1.0)
+	material.uv2_offset = Vector3(tile % 2, tile >> 1, 0.0) * 0.5
 	material.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
 	material.detail_albedo = _pigment
 	material.detail_normal = _relief
@@ -78,9 +91,9 @@ static func _texture(image: Image) -> ImageTexture:
 
 
 static func _paint() -> void:
-	var ink := Image.create(SIZE, SIZE, false, Image.FORMAT_RGB8)
+	var ink := Image.create(SIZE * 2, SIZE * 2, false, Image.FORMAT_RGB8)
 	ink.fill(Color.WHITE)
-	var height := Image.create(SIZE, SIZE, false, Image.FORMAT_RF)
+	var height := Image.create(SIZE * 2, SIZE * 2, false, Image.FORMAT_RF)
 	height.fill(Color(0.5, 0, 0))
 	var noise := FastNoiseLite.new()
 	noise.seed = 1985
@@ -96,15 +109,20 @@ static func _paint() -> void:
 				continue
 			var fibre := noise.get_noise_2d(x * 6.0, y * 5.0)
 			var wash := noise.get_noise_2d(x * 0.4, y * 0.4)
-			var colour := _tone(x, y, fibre, wash)
-			height.set_pixel(col, row, Color(colour.a, 0.0, 0.0))
-			colour.a = 1.0
-			ink.set_pixel(col, row, colour)
+			# Keep the same pores and skin across all four expressions.
+			var colour := _tone(x, y, fibre, wash, 0)
+			for tile in 4:
+				if tile > 0 and absf(x) < 85 and y > -35 and y < 112:
+					colour = _tone(x, y, fibre, wash, tile)
+				var px := col + (tile % 2) * SIZE
+				var py := row + (tile >> 1) * SIZE
+				height.set_pixel(px, py, Color(colour.a, 0.0, 0.0))
+				ink.set_pixel(px, py, colour)
 	# Tangent points down this rotated chart, bitangent points to the right.
-	var normal := Image.create(SIZE, SIZE, false, Image.FORMAT_RG8)
+	var normal := Image.create(SIZE * 2, SIZE * 2, false, Image.FORMAT_RG8)
 	normal.fill(Color(0.5, 0.5, 1.0))
-	for row in range(1, SIZE - 1):
-		for col in range(1, SIZE - 1):
+	for row in range(1, SIZE * 2 - 1):
+		for col in range(1, SIZE * 2 - 1):
 			var dx := height.get_pixel(col + 1, row).r - height.get_pixel(col - 1, row).r
 			var dy := height.get_pixel(col, row + 1).r - height.get_pixel(col, row - 1).r
 			normal.set_pixel(col, row, Color(0.5 - dy, 0.5 - dx, 1.0))
@@ -134,7 +152,7 @@ static func _spot(x: float, y: float, cx: float, cy: float, w: float, h: float) 
 
 
 ## Alpha here is the temporary height field, never transparency.
-static func _tone(x: float, y: float, fibre: float, wash: float) -> Color:
+static func _tone(x: float, y: float, fibre: float, wash: float, tile: int) -> Color:
 	var a := absf(x)
 	var edge := -66.0 - 8.0 * smoothstep(14.0, 44.0, a) + 1.5 * sin(x * 0.09)
 	edge += 35.0 * smoothstep(60.0, 105.0, a) + 36.0 * smoothstep(155.0, 252.0, a)
@@ -144,23 +162,39 @@ static func _tone(x: float, y: float, fibre: float, wash: float) -> Color:
 	var lift := 0.5 + fibre * (0.012 + roots * 0.045)
 	if a < 96.0 and y > -57.0:
 		var base := colour
-		var lid := _lid(a, y)
-		var brow := _brow(a, y - signf(x) * 1.6, fibre)
+		var slope: Vector2 = BROW_LIFT[tile]
+		var angle := lerpf(slope.x, slope.y, smoothstep(13.0, 55.0, a))
+		var brow := _brow(a, y - signf(x) * 1.6 + angle, fibre)
 		var cheek := _spot(a, y, 45, 24, 34, 20)
 		var flush := cheek + 0.75 * _spot(a, y, 0, 35, 18, 12)
 		var speck := smoothstep(0.36, 0.8, fibre + wash * 0.44) * flush
+		# Only shade the hollow here. A fixed lash or relief line stays
+		# behind when the moving upper lid closes over the eye.
 		var socket := _spot(a, y, 34, 0, 26, 17)
+		socket *= 1.0 - _spot(a, y, 34, -2, 16, 3.2)
 		colour *= Color.WHITE.lerp(Color(1.0, 0.89, 0.82), flush)
 		colour *= Color.WHITE.lerp(Color(0.76, 0.69, 0.72), socket)
 		colour *= Color.WHITE.lerp(Color(0.84, 0.78, 0.74), _spot(a, y, 66, 45, 25, 31))
 		colour *= Color.WHITE.lerp(Color(0.80, 0.64, 0.55), speck)
-		colour *= Color.WHITE.lerp(Color(0.23, 0.16, 0.16), lid)
 		colour *= Color.WHITE.lerp(BROW, brow)
-		colour *= _mouth(a, y, fibre)
+		var lift_lip := float(CORNERS[tile]) * smoothstep(7.0, 23.0, a)
+		colour *= _mouth(a, y + lift_lip, fibre)
+		if tile != 0:
+			var seam := _spot(a, y + lift_lip * 0.9, 20, 70, 9.0, 2.0)
+			colour *= 1.0 - 0.32 * seam
+			lift -= 0.045 * seam
+		if tile == 3 and y > 34.0:
+			var roots_low := smoothstep(63.0, 86.0, y + 0.37 * a + wash * 7.0)
+			var beard := roots_low * (1.0 - _spot(a, y, 0, 70, 31, 16))
+			beard *= 1.0 - smoothstep(57.0, 84.0, a)
+			beard *= 1.0 - smoothstep(92.0, 111.0, y)
+			var grain := smoothstep(0.10, 0.59, fibre + wash * 0.28)
+			colour *= 1.0 - beard * (0.15 + grain * 0.32)
+			lift += beard * grain * 0.065
 		colour *= 0.98 + wash * 0.058 + fibre * 0.028
 		var fade := smoothstep(80.0, 96.0, a) + smoothstep(89.0, 115.0, y) + smoothstep(39.0, 57.0, -y)
 		colour = colour.lerp(base, minf(fade, 1.0))
-		lift += 0.055 * brow - 0.040 * lid - 0.015 * speck
+		lift += 0.055 * brow - 0.015 * speck
 	colour.a = lift
 	return colour
 
@@ -173,15 +207,6 @@ static func _brow(x: float, y: float, fibre: float) -> float:
 	var density := smoothstep(9.0, 17.0, x) * (1.0 - smoothstep(50.0, 65.0, x))
 	var line := 1.0 - smoothstep(width * 0.24, width + 1.1, absf(arch + fibre))
 	return clampf(density * line * (0.91 + 0.31 * hairs + 0.36 * fibre), 0.0, 1.0)
-
-
-static func _lid(x: float, y: float) -> float:
-	var t := clampf((x - 20.0) / 29.0, 0, 1)
-	var arch := y - 2.0 + 6.7 * sin(t * PI) + t * 2.0
-	var edge := 0.88 * exp(-0.49 * arch * arch) + 0.33 * exp(-0.60 * pow(arch + 5.0, 2.0))
-	var crease := y - 7.0 - sin(t * PI) * 4.0 + t * 2.5
-	edge += 0.18 * exp(-0.65 * crease * crease) + 0.23 * exp(-0.52 * pow(crease + 5.0, 2.0))
-	return edge * smoothstep(16.0, 24.0, x) * (1.0 - smoothstep(44.0, 52.0, x))
 
 
 static func _mouth(x: float, y: float, fibre: float) -> Color:
