@@ -1,0 +1,7 @@
+---
+applications:
+  - key: world-at-ruin
+    title: World at Ruin
+    product: app
+    address: https://github.com/devantler-tech/world-at-ruin
+    pace: pace-slow
