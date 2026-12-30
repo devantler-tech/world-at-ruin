@@ -544,9 +544,7 @@ fails startup. Supply the same file to the server and game for a trial.
 Wire v3 does not negotiate geometry, speed, radius or hold time.
 
 Build the zone image from the repository root with `docker build -f server/Dockerfile .`.
-The image includes the game's layout at `/ruin_footprints.json`, which the deployed trial zone
-loads on startup. A client with an older layout may see the server pull its character back at a
-stone it can walk through locally.
+To exercise the packaged layout in a local trial, pass `-ruin-footprints /ruin_footprints.json`.
 
 ### Where the solids come from
 

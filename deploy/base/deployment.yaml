@@ -50,8 +50,6 @@ spec:
             - /credentials/tls.crt
             - -tls-key
             - /credentials/tls.key
-            - -ruin-footprints
-            - /ruin_footprints.json
             # New TLS handshakes load current projected material; keep the
             # demonstration serving until normal pod termination.
           env:

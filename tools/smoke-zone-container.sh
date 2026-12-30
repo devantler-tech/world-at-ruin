@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Check the packaged entrypoint, deployed ruin collision and authenticated socket.
+# Check the packaged entrypoint, opt-in ruin collision and authenticated socket.
 set -euo pipefail
 if [[ $# != 1 || -z "$1" ]]; then
   echo 'usage: smoke-zone-container.sh <local-image>' >&2
@@ -7,19 +7,7 @@ if [[ $# != 1 || -z "$1" ]]; then
 fi
 image="$1"
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-if ! ruin_layout="$(yq -o=json -I=0 '
-    select(.kind == "Deployment" and .metadata.name == "world-at-ruin-zone")
-    | .spec.template.spec.containers[]
-    | select(.name == "world-at-ruin")
-    | .args
-  ' "$root/deploy/base/deployment.yaml" | jq -ers '
-    select(length == 1) | .[0] | arrays | . as $args
-    | [to_entries[] | select(.value == "-ruin-footprints") | $args[.key + 1]]
-    | select(. == ["/ruin_footprints.json"]) | .[0]
-  ')"; then
-  echo 'zone deployment must pass -ruin-footprints /ruin_footprints.json exactly once' >&2
-  exit 1
-fi
+ruin_layout="/ruin_footprints.json"
 
 run_fixed_zone() {
   docker run --rm --network none --read-only --cap-drop ALL \
@@ -74,7 +62,7 @@ if [[ "$open" != 'zone: entities=3 tick=90 hash=c98a609cc047d5fe' ||
 fi
 echo 'ZONE CONTAINER PASS: exact ruin layout; demo actor stopped at a pillar'
 
-# Exercise the deployed layout with the image's TLS listener and admission probe.
+# Exercise the opt-in layout with the image's TLS listener and admission probe.
 # Fixture credentials are ephemeral and never enter the image build.
 openssl req -x509 -newkey rsa:2048 -sha256 -nodes -days 1 \
   -keyout "$credentials/key.pem" -out "$credentials/cert.pem" \

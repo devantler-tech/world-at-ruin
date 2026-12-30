@@ -1,9 +1,0 @@
-{
-  "version": "next",
-  "date": "2026-12-29",
-  "title": "Ruin stones stop players in the online trial",
-  "notes": [
-    "The online trial zone uses the same ruin outlines as the game, so players on the same server stop at the same pillars.",
-    "Older clients can still move through a pillar locally before the server corrects their position. The ruin outlines are flat, so they do not distinguish jumping over low rubble."
-  ]
-}
