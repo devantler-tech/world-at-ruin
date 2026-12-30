@@ -27,14 +27,29 @@ Stone that differs between regions stays a separate preview, `WAR_REGION_STONE=1
 
 ## Reference and remaining gaps
 
-The reference is our own picture of [worn rims](../issue-548-worn-rims/near-after.jpg). A slab has to
-look like a broken piece with a thick edge, not like a line drawn on the ground.
+The approved visual target is Fatekeeper. The image compared here is its official
+[screenshot 02](https://fatekeeper.thqnordic.com/game-sites/fatekeeper/content/screenshots/screenshot-02.png),
+a path where broken stone lies in bare earth. It was only looked at.
 
-- The dust on a slab still looks soft when the camera is very close.
+| In the reference                                          | Here                                                                    |
+|-----------------------------------------------------------|-------------------------------------------------------------------------|
+| Stone and earth are easy to tell apart, in uneven patches | Reached. Before, the ground was one smooth surface                      |
+| Stones have broken edges and show a side                  | Reached for the slabs. You see how thick they are and can stand on them |
+| Many sizes, from slabs down to pebbles, partly buried     | Not reached. The slabs are large and alike, with chips at some edges    |
+| Earth has grain you can see at your feet                  | Not reached. Ash is soft and blurred when the camera is close           |
+| Each stone darkens the earth right beside it              | Not reached. A dark foot is painted on, and no contact shadow falls     |
+
+Compare the near picture with the reference's path. The Reach is ash and not forest floor, so plants
+and moisture are left out on purpose.
+
+Other gaps:
+
 - For about 3.5 seconds after loading, the older and heavier drawing is used.
 - AMD, Intel and NVIDIA cards were not tested.
 
 ## Originality
 
 The slabs and their surface are made by the game's own code while it runs. No outside model,
-texture or picture is part of the game.
+texture or picture is part of the game. From the reference comes only the general idea that broken
+stone and covered ground should be easy to tell apart. No layout, shape, colour, plant or object of
+it was rebuilt.
