@@ -2012,7 +2012,15 @@ jobs:
           # any default-world or first-run capture. Its test scene and the
           # workflow itself must select this pass even on an otherwise dry diff.
           wardrobe=false
-          if grep -qE '^client/scripts/(archetype_portrait|character_(creator|factory|store)|creator_[a-z_]+|forged_plate|garment_[a-z_]+|inscription|player|tailoring|ui_theme|wardrobe_[a-z_]+|work_cloth)\.gd$|^client/shaders/(salvage|wardrobe|worn_gear)\.gdshader$|^client/tests/((save_isolation|wardrobe_test_support)\.gd|wardrobe_view_test\.(gd|tscn))$|^client/assets/characters/humanoid_kit/|^client/recipes/wanderer\.json$|^client/tools/frame_diff\.gd$|^client/project\.godot$|^\.github/workflows/ci\.yaml$' changed.txt; then
+          if grep -qE \
+              -e '^client/scripts/(archetype_portrait|character_(creator|factory|store)|creator_[a-z_]+|forged_plate|garment_[a-z_]+|inscription|player|tailoring|ui_theme|wardrobe_[a-z_]+|work_cloth)\.gd$' \
+              -e '^client/shaders/(salvage|wardrobe|worn_gear)\.gdshader$' \
+              -e '^client/tests/((save_isolation|wardrobe_test_support)\.gd|wardrobe_view_test\.(gd|tscn))$' \
+              -e '^client/assets/characters/humanoid_kit/' \
+              -e '^client/recipes/wanderer\.json$' \
+              -e '^client/tools/frame_diff\.gd$' \
+              -e '^client/project\.godot$' \
+              -e '^\.github/workflows/ci\.yaml$' changed.txt; then
             wardrobe=true
           fi
           echo "wardrobe=$wardrobe" >> "$GITHUB_OUTPUT"
