@@ -1,0 +1,9 @@
+{
+  "version": "next",
+  "date": "2026-12-30",
+  "title": "Raised stone, painted once",
+  "notes": [
+    "The stone preview now costs almost no frame time. The game paints the slabs once after loading, instead of working them out again in every frame.",
+    "The stone is still a preview: start the game with WAR_GROUND_PLATES=1 to see it. Up close, the dust on some slabs still looks soft."
+  ]
+}
