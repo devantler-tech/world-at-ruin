@@ -234,6 +234,8 @@ func _go_round(down: int, left: int, right: int, pad: bool) -> void:
 
 func _resize(size: Vector2i) -> void:
 	get_window().size = size
+	# One change can reach the page twice in a frame. It must scroll once.
+	_page._scroll.resized.emit()
 	for frame in 3:
 		await get_tree().process_frame
 	_geometry(Vector2(size))

@@ -28,6 +28,7 @@ var _heading := Label.new()
 var _prompt := Label.new()
 var _strip := HBoxContainer.new()
 var _section := 0
+var _revealing := false
 var _slot := {}
 var _dialog := ""
 var _origin := ""
@@ -365,8 +366,14 @@ func _focus(button: Button) -> void:
 
 func _reveal() -> void:
 	# A resize can change the scroll range. After a rebind the replacement
-	# rows also have no geometry until the next container sort.
+	# rows also have no geometry until the next container sort. The rows move
+	# only after the scroll, so a second reveal in the same frame would measure
+	# their old place and scroll twice as far.
+	if _revealing:
+		return
+	_revealing = true
 	await get_tree().process_frame
+	_revealing = false
 	var focus := get_viewport().gui_get_focus_owner()
 	if focus in _rows:
 		_scroll.ensure_control_visible(focus)
