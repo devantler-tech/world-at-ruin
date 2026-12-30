@@ -1,4 +1,9 @@
+#ifdef STONE_BAKE
+shader_type canvas_item;
+render_mode unshaded, blend_disabled;
+#else
 shader_type spatial;
+#endif
 // Ashfall ground: wind-drifted ash over exposed rock, entirely procedural
 // ("as code": no textures, the look is arithmetic — same idiom as
 // cave_rock.gdshader, which solved this problem indoors).
@@ -214,26 +219,43 @@ void plate_cell_surface(
 		1.0, crack_out * 0.5);
 }
 
-// Metres inside its slab at which an upright side reads its stone.
-const float SLAB_SIDE_INSET = 0.01;
-
-instance uniform bool raised_stone = false;
-uniform sampler2D bed_heights : filter_nearest, repeat_disable;
 uniform float bed_size;
-varying vec2 lip_profile;
 
-// Match the diagonal in WorldGen.surface_height_at. Sample only upright
-// vertices. The height then interpolates along each split side triangle.
-float bed_height(vec2 xz) {
-	ivec2 cells = textureSize(bed_heights, 0) - ivec2(1);
+#ifdef STONE_BAKE
+// One pair of rectangles shares the actual terrain material calculation.
+// Match the bed's vertex normals and roughness across the 00-11 diagonal.
+uniform sampler2D bake_grid : filter_nearest, repeat_disable;
+uniform vec4 bake_area;
+uniform bool bake_sites;
+
+// Each byte names one of the 5x5 cells and carries its slab bit and
+// a local block label. The reader can cross a joint in either direction
+// without losing the third candidate when two cells form one stone.
+float encode_cell(vec2 cell, float slab, float block) {
+	return (cell.x + 5.0 * cell.y + 32.0 * slab + 64.0 * block) / 255.0;
+}
+
+void vertex() {
+	vec2 xz = bake_area.xy + UV * bake_area.zw;
+	world_pos = vec3(xz.x, 0.0, xz.y);
+}
+
+vec4 bake_vertex(vec2 xz) {
+	ivec2 cells = textureSize(bake_grid, 0) - ivec2(1);
 	vec2 grid = clamp(xz / bed_size + 0.5, 0.0, 1.0) * vec2(cells);
 	ivec2 p = min(ivec2(grid), cells - ivec2(1));
 	vec2 f = grid - vec2(p);
 	ivec2 corner = f.x >= f.y ? ivec2(1, 0) : ivec2(0, 1);
-	return (1.0 - max(f.x, f.y)) * texelFetch(bed_heights, p, 0).r
-		+ abs(f.x - f.y) * texelFetch(bed_heights, p + corner, 0).r
-		+ min(f.x, f.y) * texelFetch(bed_heights, p + ivec2(1), 0).r;
+	return (1.0 - max(f.x, f.y)) * texelFetch(bake_grid, p, 0)
+		+ abs(f.x - f.y) * texelFetch(bake_grid, p + corner, 0)
+		+ min(f.x, f.y) * texelFetch(bake_grid, p + ivec2(1), 0);
 }
+#else
+
+// Metres inside its slab at which an upright side reads its stone.
+const float SLAB_SIDE_INSET = 0.01;
+
+#include "res://shaders/stone_lip.gdshaderinc"
 
 void vertex() {
 	lip_profile = vec2(0.0);
@@ -255,20 +277,36 @@ void vertex() {
 	}
 }
 
+#endif
+
 void fragment() {
+#ifdef STONE_BAKE
+	vec4 vertex_data = bake_vertex(world_pos.xz);
+	vec3 n = normalize(vertex_data.xyz);
+#else
 	vec3 n = normalize(world_normal);
+#endif
 	// 0 on the flat, 1 on a vertical face.
 	float slope = clamp(1.0 - n.y, 0.0, 1.0);
 
 	// Fade fine detail with distance so the far field stays calm.
+#ifdef STONE_BAKE
+	float dist = 30.0;
+#else
 	float dist = length(world_pos - CAMERA_POSITION_WORLD);
+#endif
 	float detail = 1.0 - smoothstep(detail_fade_start, detail_fade_end, dist);
 
 	// Broad drifts, then grain on top of them.
 	float drift = plates_enabled
 		? terrain_stone_drift(world_pos.xz, drift_scale)
 		: ground_noise(world_pos.xz, drift_scale);
+#ifdef STONE_BAKE
+	// Read grain at display resolution, even under the camera.
+	float grain = 0.5;
+#else
 	float grain = ground_noise(world_pos.xz, grain_scale);
+#endif
 
 	// Ash banks where the ground lies flat and where drifts pile it; rock is
 	// scoured bare on the steeper faces. The drift term perturbs the threshold
@@ -335,6 +373,12 @@ void fragment() {
 		&& (exposed_edge > -(ew + 2.0 * fwidth(exposed_edge))
 			|| ash_edge > -(aw + 2.0 * fwidth(ash_edge)));
 
+#ifdef STONE_BAKE
+	// A covered texel can still straddle exposed ground or an upright lip.
+	// Keep its site identities even where the bed needs no stone colour.
+	stone_here = true;
+#endif
+
 	// ---- The plates, and the cracks between them -------------------------
 	// Everything from here to the end of this block is skipped entirely when
 	// the treatment is off. Masking the results later still made every terrain
@@ -390,6 +434,10 @@ void fragment() {
 	// distribution weighted by each substance's real selection width — a flat
 	// average would converge on a colour no plate actually has.
 	plate_fw = max(fwidth(plate_uv.x), fwidth(plate_uv.y));
+#ifdef STONE_BAKE
+	// Reconstruction between adjacent texels supplies the rest of the filter.
+	plate_fw *= 0.5;
+#endif
 	plate_resolved = 1.0 - smoothstep(0.30, 0.85, plate_fw);
 
 	// Footprint of the boundary itself, needed before the substance is chosen so
@@ -431,6 +479,11 @@ void fragment() {
 	// quantity not been a cusp.
 	vec2 plate_uv_dx = dFdx(plate_uv);
 	vec2 plate_uv_dy = dFdy(plate_uv);
+#ifdef STONE_BAKE
+	plate_uv_dx *= 0.5;
+	plate_uv_dy *= 0.5;
+	crack_fw *= 0.5;
+#endif
 	edge_fw = terrain_plate_separator_footprint(
 		plate_uv, plate_c1, plate_c2, plate_c3,
 		f1, f2, f3, f4, plate_fw, plate_resolved,
@@ -626,12 +679,18 @@ void fragment() {
 
 	// The vertex tint stays the base layer (as cave_rock does with COLOR), so
 	// the world's existing ash/rock palette and its variation survive.
+#ifndef STONE_BAKE
 	vec3 base = COLOR.rgb;
+#endif
 	// The opt-in gate as a factor, for the one term outside the branch below that
 	// depends on it: the ash lip's lift.
 	float plate_gate = plates_enabled ? 1.0 : 0.0;
 	// Hoisted above the branch: both paths' roughness needs it.
+#ifdef STONE_BAKE
+	float region_rough = vertex_data.a - 0.5;
+#else
 	float region_rough = COLOR.a - 0.5;
+#endif
 	vec3 surface;
 	float stone_rough;
 	float stone_cover = 0.0;
@@ -778,6 +837,7 @@ void fragment() {
 	// stone that drew it, and a bare steep face that never drew a slab has no
 	// seams to darken. (Already zeroed above when plates are off.)
 
+#ifndef STONE_BAKE
 	ALBEDO = base * surface * 2.0 * albedo_probe;
 	// The region's own roughness rides in the vertex ALPHA, biased to 0.5 (see
 	// WorldGen._ground_color). Without it every region would be one substance
@@ -799,6 +859,7 @@ void fragment() {
 	// Packed ash in a crack is matte, whatever the slab either side of it is.
 	SPECULAR = 0.18;
 
+#endif
 	// Perturb the normal from the gradient of the grain field. This is what
 	// makes the low sun rake across the ground instead of washing it flat.
 	// Finite differences in world XZ; the surface is near-horizontal, so
@@ -871,34 +932,16 @@ void fragment() {
 		(h0 - hx) * bump_strength + grad.x * crack_relief,
 		0.0,
 		(h0 - hz) * bump_strength + grad.y * crack_relief) * detail;
+#ifndef STONE_BAKE
 	// The profile runs from zero at the buried edge to one at the rim.
 	// Its first component measures metres above the bed, including on slopes.
 	if (plates_enabled) {
-		float close = 1.0 - smoothstep(9.0, 30.0, dist);
-		float chips = clamp(0.5 + 1.6 * (grain - hx) + 0.8 * (hz - grain), 0.0, 1.0);
-		float wear = close * (1.0 - smoothstep(0.035, 0.14, plate_fw));
-		if (lip_profile.y > 0.0) {
-			float foot = 1.0 - smoothstep(0.0, 0.045 + 0.06 * grain, lip_profile.x);
-			float crown = 1.0 - smoothstep(0.0, 0.045 + 0.24 * chips, 1.0 - lip_profile.y);
-			float bank = 1.0 - smoothstep(0.0, 0.045, lip_profile.x - 0.052 * (hz - 0.36));
-			ALBEDO = mix(ALBEDO, base * ash_color * 2.0, bank * close * 0.74);
-			ALBEDO *= 1.0 - close * (0.28 + 0.54 * foot - crown * 0.32);
-			bump.y += close * (crown * (0.36 + chips) - 0.28 * foot);
-		} else if (raised_stone) {
-			// Interrupted flakes expose a lighter shoulder. Leave joined cells whole.
-			float rim = wear * (1.0 - smoothstep(0.0, 0.025 + 0.12 * chips, joint));
-			float dust = rim * smoothstep(0.39, 0.65, grain);
-			ALBEDO = mix(ALBEDO, base * ash_color * 2.0, dust * 0.78);
-			ALBEDO *= 1.0 + rim * (chips - 0.36) * 0.64;
-			bump.xz += rim * (joint_centre - plate_c1) * (0.10 + 0.28 * chips);
-		} else {
-			// A short falloff into exposed ash, only beside a separate stone.
-			float shade = 1.0 - smoothstep(0.0, 0.10 + 0.09 * grain, joint);
-			ALBEDO *= 1.0 - 0.60 * shade * wear * sheet * is_slab2;
-		}
+		stone_wear(dist, grain, hx, hz, plate_fw, joint, joint_centre - plate_c1,
+			sheet * is_slab2, base, ALBEDO, bump);
 	}
 	vec3 perturbed = normalize(n + bump);
 	NORMAL = normalize((VIEW_MATRIX * vec4(perturbed, 0.0)).xyz);
+#endif
 
 	// The seam relief the normal above could not carry, kept as OCCLUSION.
 	//
@@ -947,5 +990,17 @@ void fragment() {
 	// would otherwise drive it through zero — an infinite or negative albedo
 	// rather than a clamped-looking one. The floor cannot bite at the shipped
 	// domain, where the denominator is at least 1.0.
+#ifdef STONE_BAKE
+	vec2 origin = floor(plate_uv) - 2.0;
+	vec2 b1 = terrain_slab_block(plate_id);
+	vec2 b2 = terrain_slab_block(plate_id2);
+	vec2 b3 = terrain_slab_block(plate_id3);
+	COLOR = bake_sites ? vec4(
+		encode_cell(plate_id - origin, is_slab, 0.0),
+		encode_cell(plate_id2 - origin, is_slab2, b2 == b1 ? 0.0 : 1.0),
+		encode_cell(plate_id3 - origin, is_slab3, b3 == b1 ? 0.0 : (b3 == b2 ? 1.0 : 2.0)),
+		stone_cover) : vec4(surface, stone_rough);
+#else
 	ALBEDO *= 1.0 / max(1.0 + seam_cavity * seam_var, 1e-3);
+#endif
 }

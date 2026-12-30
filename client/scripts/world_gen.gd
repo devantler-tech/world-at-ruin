@@ -575,6 +575,13 @@ func _build_ground_plates() -> void:
 		QUADS + 1, QUADS + 1, false, Image.FORMAT_RF, _heights.to_byte_array())
 	_terrain_material.set_shader_parameter("bed_heights", ImageTexture.create_from_image(grid))
 	_terrain_material.set_shader_parameter("bed_size", SIZE)
+	if DisplayServer.get_name() != "headless":
+		var tiles := get_node_or_null("StonePaintTiles") as StonePaintTiles
+		if not tiles:
+			tiles = StonePaintTiles.new()
+			tiles.name = "StonePaintTiles"
+			add_child(tiles, false, Node.INTERNAL_MODE_BACK)
+		tiles.configure(_terrain_material, SIZE, _ground_normals, colors, QUADS, [terrain, mi])
 	mi.set_instance_shader_parameter("raised_stone", true)
 	# No cast shadow: the lips are 6–14 cm, their side faces already darken by
 	# the sun's angle, and the shadow passes were most of the overlay's cost —
@@ -676,6 +683,9 @@ func set_ground_plates_enabled(on: bool, region_stone: Variant = null) -> void:
 		_set_region_stone_enabled(bool(region_stone))
 	if _terrain_material != null:
 		_terrain_material.set_shader_parameter("plates_enabled", on)
+	var tiles := get_node_or_null("StonePaintTiles") as StonePaintTiles
+	if tiles:
+		tiles.use_paint(on)
 	# The cave's terrain-contact ring carries the same uniform and must not be
 	# left painting slabs over ash-only ground at the seam it exists to hide.
 	for cave in find_children("*", "CaveSystemGen", true, false):
