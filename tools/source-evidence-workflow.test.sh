@@ -5,7 +5,7 @@ root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 yq -o=json '.' "$root/.github/workflows/ci.yaml" >"$work/dag.json"
-jq '. + {source_head:{runs:{steps:.jobs["frame-capture-head"].steps[:19]}}}' \
+jq '. + {source_head:{runs:{steps:.jobs["frame-capture-head"].steps[:20]}}}' \
   "$work/dag.json" >"$work/workflow.json"
 admit() {
   # shellcheck disable=SC2016 # Literal GitHub expressions are the data under test.
@@ -13,7 +13,7 @@ admit() {
     def checkout: .steps[0].with=={ref:"${{ github.sha }}","fetch-depth":0,"persist-credentials":false};
     def safe: (.permissions // {contents:"read"})=={contents:"read"} and
       (has("continue-on-error")|not) and (has("container")|not);
-    .jobs as $jobs | .source_head.runs as $head | {steps:$jobs["frame-capture-head"].steps[19:]} as $base |
+    .jobs as $jobs | .source_head.runs as $head | {steps:$jobs["frame-capture-head"].steps[20:]} as $base |
     all(["client-export-macos","frame-capture-head","frame-capture-cloth"][];
       . as $job | $jobs[$job]."runs-on"=="macos-15") and
     $jobs["frame-capture-exported-head"]."runs-on"=="ubuntu-latest" and
@@ -82,7 +82,7 @@ for mutation in \
   '.jobs["frame-capture-exported-head"]["runs-on"]="macos-15-intel"' \
   '.jobs["frame-capture-exported-base"]["runs-on"]="macos-15"' \
   '.source_head.runs.steps[2]["continue-on-error"]=true' \
-  'del(.jobs["frame-capture-head"].steps[22]["timeout-minutes"])' \
+  'del(.jobs["frame-capture-head"].steps[23]["timeout-minutes"])' \
   '.jobs["frame-capture-base"].needs += ["frame-capture"]' \
   '.jobs["frame-capture"].needs -= ["frame-capture-base"]' \
   '.jobs["frame-capture"].if="true"' \

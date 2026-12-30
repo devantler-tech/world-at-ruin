@@ -40,22 +40,22 @@ admit_plan() {
     "always() && !cancelled() && needs.detect-visual-changes.outputs.export_affecting == '\''true'\''" as $export_selected |
     ($export_selected+" && steps.export-base-checkout.outcome == '\''success'\''") as $export_ready |
     $source.strategy=={"fail-fast":false,matrix:{group:["world","activity"]}} and
-    ($source.steps|length)==25 and $source["timeout-minutes"]==15 and
+    ($source.steps|length)==26 and $source["timeout-minutes"]==15 and
     $source.steps[0].with=={ref:"${{ github.sha }}","fetch-depth":0,"persist-credentials":false} and
     $source.steps[2].run=="bash tools/source-capture-inputs.sh" and
     $source.steps[2].env=={CAPTURE_GROUP:"${{ matrix.group }}",
       FIRST_RUN:"${{ needs.detect-visual-changes.outputs.first_run }}",
       GPU_GATED:"${{ needs.detect-visual-changes.outputs.gpu_gated }}",
       VISUAL:"${{ needs.detect-visual-changes.outputs.visual }}"} and
-    ([$source.steps[19:][]|.["timeout-minutes"]]==[1,1,2,8,1,1]) and
-    $source.steps[19].id=="source-base-checkout" and $source.steps[19].if==$selected and
-    $source.steps[20].id=="source-base-toolchain" and $source.steps[20].if==$checked and
-    $source.steps[21].id=="install" and $source.steps[21].if==$ready and
-    $source.steps[22].id=="base" and $source.steps[22].if==($ready+" && steps.install.outcome == '\''success'\''") and
-    $source.steps[23].id=="source-base-seal" and $source.steps[23].if==$ready and
-    $source.steps[24].id=="source-base-upload" and
-      $source.steps[24].if==($ready+" && steps.source-base-seal.outcome == '\''success'\''") and
-    all($source.steps[19:][]|select(.id!="install" and .id!="base"); (has("continue-on-error")|not)) and
+    ([$source.steps[20:][]|.["timeout-minutes"]]==[1,1,2,8,1,1]) and
+    $source.steps[20].id=="source-base-checkout" and $source.steps[20].if==$selected and
+    $source.steps[21].id=="source-base-toolchain" and $source.steps[21].if==$checked and
+    $source.steps[22].id=="install" and $source.steps[22].if==$ready and
+    $source.steps[23].id=="base" and $source.steps[23].if==($ready+" && steps.install.outcome == '\''success'\''") and
+    $source.steps[24].id=="source-base-seal" and $source.steps[24].if==$ready and
+    $source.steps[25].id=="source-base-upload" and
+      $source.steps[25].if==($ready+" && steps.source-base-seal.outcome == '\''success'\''") and
+    all($source.steps[20:][]|select(.id!="install" and .id!="base"); (has("continue-on-error")|not)) and
     ($cloth|has("strategy")|not) and
     ($cloth.steps|length)==2 and $cloth["timeout-minutes"]==32 and
     ($cloth.steps[0] | required_phase(".github/actions/capture-cloth-comparison") and
@@ -123,8 +123,8 @@ if admit_component "$fixture" "$adopted" missing/action.yaml "$fixture/action/ac
 fi
 for mutation in \
   '.jobs["frame-capture-head"].steps[2].env.VISUAL="false"' \
-  '.jobs["frame-capture-head"].steps[22].if="false"' \
-  '.jobs["frame-capture-head"].steps[19]["continue-on-error"]=true' \
+  '.jobs["frame-capture-head"].steps[23].if="false"' \
+  '.jobs["frame-capture-head"].steps[20]["continue-on-error"]=true' \
   '.jobs["frame-capture-cloth"].steps[1].with.mode="off"' \
   '.jobs["frame-capture-cloth"].steps[1].if="success()"' \
   '.jobs["frame-capture-cloth"].steps[0]["timeout-minutes"]=1' \
