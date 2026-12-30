@@ -5,7 +5,7 @@ extends DelayedBootScenario
 ##  1. The main scene builds a "Creatures" node with the expected census.
 ##  2. Placement law per hound: outside the shrine clear radius, outside cave
 ##     footprints, off the cave->shrine walk-out line, on real ground
-##     (position matches surface_height_at), inside the grid.
+##     (position matches walkable_height_at), inside the grid.
 ##  3. Determinism: node positions equal a fresh recompute of the layout from
 ##     the same seeds (scatter_spots is a pure function of the world).
 ##  4. Every hound actually built (has a skeleton).

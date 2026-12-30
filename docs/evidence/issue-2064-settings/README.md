@@ -1,8 +1,8 @@
 # The settings trial
 
 Part of [#2064](https://github.com/devantler-tech/world-at-ruin/issues/2064).
-Start with `WAR_SETTINGS=1`, then press F10 or Start, or choose Settings. In
-the world, Escape and right click work too. Without the switch nothing changes.
+These frames show the original trial. Settings now opens with F10 or Start
+or a click on Settings. In the world, Escape and right click work too.
 
 ## The page at 800 × 450
 
@@ -90,7 +90,26 @@ through the notes in the [wardrobe comparison](../issue-1985-wardrobe/README.md#
 | At a glance | Pictures tell the choices apart | Names and arrows are readable, but the sections have no symbols |
 | Small size | The figure and the panel are separate regions | The bright Back button draws the eye before the current choice |
 
-The page is below the art bar, so it stays off by default.
+The trial stayed off by default while those gaps were open.
+
+## After the forged plates
+
+The page now uses the character screen’s iron plates and carved title. These
+pictures are 800 × 450 windows, drawn by the game.
+
+![Controls, Picture, Sound and Reading with their signs](forged-sections.jpg)
+
+![The largest text and the key picker, before and after](forged-large.jpg)
+
+| Check | Before | Now |
+| --- | --- | --- |
+| Focus | Section, value and heading shared one amber | A notch marks the section. Only the focused control has the bright rim, with a diamond beside its name |
+| Material | Flat corners and faces | Worn iron plates with brass edges, the same as in the character screen |
+| At a glance | No symbols | Arrows, a mountain, a bell and a book |
+| Small size | Back was the brightest thing on the page | Back is an ordinary plate until it is reached |
+
+Still open: Sound has one control and much empty space, and shows the volume as
+a number without a level.
 
 ## Originality
 

@@ -212,10 +212,9 @@ func _affordance_text(device: int) -> String:
 func set_creating(creating: bool) -> void:
 	# The walking controls sit behind the panel and cannot be used there.
 	# Leave the toast alone so a save refusal can still be read.
-	if OS.get_environment("WAR_SETTINGS") == "1":
-		# Enlarged build text bleeds through the translucent creator blurb.
-		$Title.visible = not creating
-		$Build.visible = not creating
+	# Enlarged build text bleeds through the translucent creator blurb.
+	$Title.visible = not creating
+	$Build.visible = not creating
 	_hints.get_parent().visible = not creating
 	_hint_affordance.visible = not creating
 	set_process_unhandled_input(not creating)

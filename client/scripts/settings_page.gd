@@ -9,7 +9,7 @@ signal leave(force: bool)
 
 const TABS := ["Controls", "Picture", "Sound", "Reading"]
 const HINTS := [
-	"Up and down choose a row. Left and right change a value. Select a binding to replace it.",
+	"Move up or down to a row. Use left or right to change it, or select a binding.",
 	"Quality changes the 3D picture. Text stays sharp.",
 	"Zero silences a group. Everything controls the whole mix.",
 	"Less motion steadies the camera and stops the view widening when you run.",
@@ -25,6 +25,8 @@ var _body := VBoxContainer.new()
 var _scroll := ScrollContainer.new()
 var _status := Label.new()
 var _heading := Label.new()
+var _prompt := Label.new()
+var _strip := HBoxContainer.new()
 var _section := 0
 var _slot := {}
 var _dialog := ""
@@ -37,23 +39,29 @@ var _can_quit := false
 func setup(prefs: GamePreferences) -> void:
 	_prefs = prefs
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 9)
+	column.add_theme_constant_override("separation", 7)
 	add_child(column)
-	var heading := HBoxContainer.new()
-	heading.custom_minimum_size.y = 40
-	heading.add_spacer(false).size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	heading.get_child(0).custom_minimum_size.x = 44
 	_heading.text = "SETTINGS"
+	_heading.custom_minimum_size.y = 38
+	_heading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_heading.add_theme_color_override("font_color", UiTheme.EMBER)
-	_heading.add_theme_font_size_override("font_size", 22)
-	heading.add_child(_heading)
-	column.add_child(heading)
-	var strip := HBoxContainer.new()
-	strip.add_theme_constant_override("separation", 6)
-	column.add_child(strip)
+	_heading.add_theme_font_size_override("font_size", 26)
+	CreatorStage.inscribe(_heading, 1.0)
+	column.add_child(_heading)
+	# The inscription has capitals only. Give questions and binding names
+	# the space normally occupied by the tabs, including digits and punctuation.
+	_prompt.custom_minimum_size.y = 46
+	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_prompt.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_prompt.add_theme_font_override("font", UiTheme.heading_font())
+	_prompt.add_theme_font_size_override("font_size", 18)
+	column.add_child(_prompt)
+	_strip.add_theme_constant_override("separation", 6)
+	column.add_child(_strip)
 	for i in TABS.size():
-		var tab := _button(strip, "tab%d" % i, TABS[i], _choose_tab.bind(i))
+		var tab := _button(_strip, "tab%d" % i, TABS[i], _choose_tab.bind(i))
 		tab.toggle_mode = true
+		_stamp(tab, i)
 		_tabs.append(tab)
 	_scroll.follow_focus = true
 	# Keep a draggable thumb for mice without wheels. The creator theme's
@@ -75,6 +83,8 @@ func setup(prefs: GamePreferences) -> void:
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(_scroll)
 	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_body.alignment = BoxContainer.ALIGNMENT_CENTER
 	_body.add_theme_constant_override("separation", 5)
 	_scroll.add_child(_body)
 	# A hidden label starts one pixel wide. Do not let its temporary
@@ -82,7 +92,9 @@ func setup(prefs: GamePreferences) -> void:
 	_status.max_lines_visible = 3
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status.custom_minimum_size.y = 42
+	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_status.add_theme_color_override("font_color", UiTheme.MUTED)
 	_status.add_theme_font_size_override("font_size", 13)
 	column.add_child(_status)
 	var foot := HBoxContainer.new()
@@ -91,7 +103,6 @@ func setup(prefs: GamePreferences) -> void:
 	_footer.append(_button(foot, BACK, "Back", _back))
 	_footer.append(_button(foot, RESET, "Restore defaults", _confirm.bind(RESET)))
 	_footer.append(_button(foot, QUIT, "Save and quit", _confirm.bind(QUIT)))
-	UiTheme.style_primary_button(_footer[0])
 	hide()
 
 
@@ -114,7 +125,7 @@ func _button(parent: Control, id: String, title: String, action: Callable) -> Bu
 	var btn := Button.new()
 	btn.name = id.replace(":", "_").replace("/", "_")
 	btn.text = title
-	btn.custom_minimum_size.y = 34
+	btn.custom_minimum_size.y = 36
 	btn.add_theme_font_size_override("font_size", 14)
 	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn.pressed.connect(action)
@@ -130,10 +141,10 @@ func _clean() -> void:
 	_scroll.scroll_vertical = 0
 	_columns = 1
 	_slot = {}
-	_heading.text = "SETTINGS"
+	_strip.visible = _dialog == ""
+	_prompt.visible = not _strip.visible
 	for i in _tabs.size():
 		_tabs[i].set_pressed_no_signal(i == _section)
-		_tabs[i].disabled = _dialog != ""
 	_footer[1].visible = _dialog == ""
 	_footer[2].visible = _dialog == "" and _can_quit
 	_footer[0].text = "Back" if _dialog == "" else "Cancel"
@@ -151,7 +162,7 @@ func _show_section() -> void:
 	_dialog = ""
 	_clean()
 	match _section:
-		0:
+		Section.CONTROLS:
 			_cycle("speed", "Camera speed", range(25, 201, 25), [], "%")
 			_switch("invert", "Invert vertical look")
 			for pad in [false, true]:
@@ -159,16 +170,16 @@ func _show_section() -> void:
 				for slot in _prefs.bindings.slots():
 					if slot.pad == pad:
 						_binding(slot)
-		1:
+		Section.PICTURE:
 			_cycle("fullscreen", "Screen", [false, true], ["Window", "Full screen"])
 			_cycle("quality", "Quality", [0, 1, 2], ["Low", "Balanced", "Full"])
 			_cycle("fps", "Frame limit", [0, 30, 60, 120], ["No limit", "30 fps", "60 fps", "120 fps"])
 			_cycle("fov", "Field of view", range(60, 91, 5), [], "°")
-		2:
+		Section.SOUND:
 			for bus: String in _prefs.values.volumes:
 				var title := "Everything" if bus == "Master" else bus
 				_cycle(bus, title, range(0, 101, 5), [], "%", true)
-		3:
+		Section.READING:
 			_cycle("text", "Text size", [100, 115, 130], ["Standard", "Large", "Largest"])
 			_switch("contrast", "Stronger contrast")
 			_switch("reduced_motion", "Less motion")
@@ -178,9 +189,10 @@ func _show_section() -> void:
 func _caption(text: String) -> void:
 	var label := Label.new()
 	label.text = text
+	label.add_theme_font_override("font", UiTheme.heading_font(2))
 	label.add_theme_font_size_override("font_size", 13)
 	label.add_theme_color_override("font_color", UiTheme.EMBER)
-	label.custom_minimum_size.y = 28
+	label.custom_minimum_size.y = 24
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_body.add_child(label)
 
@@ -188,6 +200,9 @@ func _caption(text: String) -> void:
 func _row(id: String, title: String) -> Button:
 	var line := HBoxContainer.new()
 	_body.add_child(line)
+	var gutter := line.add_spacer(false)
+	gutter.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	gutter.custom_minimum_size.x = 18
 	var label := Label.new()
 	label.text = title
 	label.add_theme_font_size_override("font_size", 15)
@@ -196,6 +211,14 @@ func _row(id: String, title: String) -> Button:
 	label.size_flags_stretch_ratio = 1.4
 	line.add_child(label)
 	var row := _button(line, id, "", _activate.bind(_rows.size()))
+	if _section != Section.CONTROLS:
+		row.custom_minimum_size.y = 41
+	row.accessibility_description = title
+	line.draw.connect(_draw_pointer.bind(line, row))
+	row.focus_entered.connect(line.queue_redraw)
+	row.focus_exited.connect(line.queue_redraw)
+	# The rule ends at the button, which the container moves after the first draw.
+	row.item_rect_changed.connect(line.queue_redraw)
 	_rows.append(row)
 	return row
 
@@ -224,13 +247,13 @@ func _cycle(id: String, title: String, options: Array, names := [], suffix := ""
 		_describe(btn, options, names, suffix, at)
 		changed.emit("volumes" if volume else id)
 	btn.set_meta("step", step)
+	btn.draw.connect(_draw_arrows.bind(btn))
 	btn.gui_input.connect(_point.bind(btn))
 	_describe(btn, options, names, suffix, index)
 
 
 func _describe(btn: Button, options: Array, names: Array, suffix: String, at: int) -> void:
-	var value := str(options[at]) + suffix if names.is_empty() else String(names[at])
-	btn.text = "‹     %s     ›" % value
+	btn.text = str(options[at]) + suffix if names.is_empty() else String(names[at])
 
 
 func _point(event: InputEvent, btn: Button) -> void:
@@ -254,7 +277,7 @@ func _edit(btn: Button) -> void:
 	var slot: Dictionary = btn.get_meta("slot")
 	_clean()
 	_slot = slot
-	_heading.text = "CHANGE  ·  " + String(slot.label).to_upper()
+	_prompt.text = ("Change button for " if slot.pad else "Change key for ") + slot.label
 	_columns = 4 if slot.pad else 5
 	var grid := GridContainer.new()
 	grid.columns = _columns
@@ -263,6 +286,7 @@ func _edit(btn: Button) -> void:
 	for code: int in choices:
 		var title := GameBindings.pad_name(code) if slot.pad else OS.get_keycode_string(code)
 		var choice := _button(grid, "key%d" % code, title, _picked.bind(code))
+		choice.custom_minimum_size.y = 34
 		_rows.append(choice)
 	_status.text = "Press a button or choose one above." if slot.pad else "Press a key or click a key above."
 	_focus(_rows[0])
@@ -292,8 +316,7 @@ func _confirm(kind: String) -> void:
 	_origin = kind
 	_dialog = kind
 	_clean()
-	var prompt := "Restore all settings?" if kind == RESET else "Save and leave the world?"
-	_heading.text = prompt
+	_prompt.text = "Restore all settings?" if kind == RESET else "Save and leave the world?"
 	var choices := HBoxContainer.new()
 	_body.add_child(choices)
 	_rows.append(_button(choices, "stay", "Keep playing" if kind != RESET else "Keep my choices", _back))
@@ -314,7 +337,7 @@ func _commit() -> void:
 
 func warn_before_quit(message: String) -> void:
 	_status.text = message
-	_heading.text = "Some changes could not be saved"
+	_prompt.text = "Some changes could not be saved"
 	if _columns == 2:
 		_rows[1].text = "Retry"
 		_rows.append(_button(_rows[0].get_parent(), "anyway", "Quit anyway", leave.emit.bind(true)))
