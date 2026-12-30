@@ -22,6 +22,7 @@ var _places := {}
 var _stops: Array[Dictionary] = []
 var _known: Array = []
 var _starts := 0
+var _placed_at := -1
 
 
 func _ready() -> void:
@@ -42,6 +43,11 @@ func _ready() -> void:
 
 
 func _physics_process(_delta: float) -> void:
+	# The game observes arrivals in _process. During a slow boot all six
+	# physics ticks can run in the same frame as the move. Count the wait
+	# once the game has had a chance to observe the new position.
+	if _placed_at == Engine.get_process_frames():
+		return
 	if not _advance() or _ticks < START_TICK or (_ticks - START_TICK) % STEP != 0:
 		return
 	var step := (_ticks - START_TICK) / STEP
@@ -116,6 +122,7 @@ func _well_inside(land: StringName, x: float, z: float) -> bool:
 
 
 func _go_to(stop: Dictionary) -> void:
+	_placed_at = Engine.get_process_frames()
 	# What was said before has faded, unless this stop is about hiding a message.
 	_hud.land_title.queue_free()
 	_hud.land_title = LandTitle.new()

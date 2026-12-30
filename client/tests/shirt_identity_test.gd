@@ -12,6 +12,7 @@ func _ready() -> void:
 	var shirt := rig.get_node("Equip_shirt_ragged") as MeshInstance3D
 	var pants := rig.get_node("Equip_pants_wool") as MeshInstance3D
 	var raw := shirt.mesh
+	_check(shirt.get_surface_override_material(0) == null, true, "pattern overrides the shirt material")
 	var identity := ORIGINAL.fingerprint(person)
 	var worn := CharacterFactory.garment_mesh("shirt_ragged")
 	var arrays := pants.mesh.surface_get_arrays(0)
@@ -21,7 +22,19 @@ func _ready() -> void:
 	_check(waist < 0.96, true, "fold treated as the pattern edge")
 	_check(raw.surface_get_array_len(0) < worn.mesh.surface_get_array_len(0), true, "hem entered the saved fit")
 	add_child(person)
-	_check(shirt.mesh == worn.mesh and shirt.mesh.get_surface_count() == 1, true, "shirt lost its shared fold")
+	_check(shirt.get_surface_override_material(0) == null, true, "wearer overrides the shirt material")
+	_check(shirt.get_active_material(0) == worn.get_active_material(0), true, "lost the shared shirt finish")
+	# A worn copy has its own distance indices. Compare two dressed people
+	# and the actual fold, including its indices, against the unworn sample.
+	var other := CharacterFactory.build(recipe)
+	add_child(other)
+	var twin := CharacterFactory.find_skeleton(other).get_node("Equip_shirt_ragged") as MeshInstance3D
+	_check(shirt.mesh == twin.mesh and shirt.mesh.get_surface_count() == 1, true, "shirt lost its shared fold")
+	var pattern := worn.mesh.surface_get_arrays(0)
+	var cloth := shirt.mesh.surface_get_arrays(0)
+	for slot in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_INDEX]:
+		_check(cloth[slot].slice(0, pattern[slot].size()) == pattern[slot], true, "worn fold differs from sample")
+	other.free()
 	_check(CharacterFactory.fingerprint(person) == identity, true, "dressing changed the historical identity")
 	_check(recipe == saved, true, "recipe changed")
 	person.free()
