@@ -58,6 +58,8 @@ const GOLDEN_FINGERPRINT := "e2098d6a"
 
 
 func _ready() -> void:
+	# Compare the full scatter here. ground_plate_foliage_test covers the filtered batches.
+	OS.set_environment("WAR_GROUND_PLATES", "0")
 	# Perturb the process-global RNG differently before each build: foliage that
 	# leaked randf()/randi() would diverge between the two.
 	var w1 := _build_world(0x51ed270b)

@@ -26,13 +26,13 @@ func _ready() -> void:
 	var readback := OS.get_cmdline_user_args().has(READBACK)
 	var original := ""
 	if not readback:
-		OS.unset_environment("WAR_GROUND_PLATES")
+		OS.set_environment("WAR_GROUND_PLATES", "0")
 		OS.unset_environment("WAR_REGION_STONE")
 		var ordinary := WorldGen.new()
 		add_child(ordinary)
 		if ordinary.has_node(WorldGen.GROUND_PLATES_NODE) or ordinary.has_node(WorldGen.GROUND_PLATES_BODY) \
 				or ordinary.visible_foliage_placements != ordinary.foliage_placements():
-			_fail("a default boot built stone or filtered the original plants")
+			_fail("a boot with plates disabled built stone or filtered the original plants")
 			return
 		original = _base(ordinary) + " plain=" + _queries(ordinary.walkable_height_at)
 		ordinary.free()
