@@ -101,7 +101,10 @@ To build your own `.app` instead, export with the `macOS` preset in `client/expo
 (needs the 4.8 export templates installed in the Godot editor).
 
 **Controls:** `WASD` move · `Shift` sprint · `Space` jump · `E` interact · mouse look ·
-`C` reshape character · `L`/`F1` dev log · `Esc` release mouse.
+`C` reshape character · `L`/`F1` dev log.
+
+Open Settings with `F10` or Start. In the world, Escape and right click also
+open Settings. Choose Back to return or Save and quit to leave the game.
 
 **Watch the world grow:** press `L` in-game. Every player-visible change is a dev-log entry,
 newest first — replaying after each build shows exactly what the agents grew.

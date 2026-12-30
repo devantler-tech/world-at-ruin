@@ -1,0 +1,11 @@
+{
+  "version": "next",
+  "date": "2026-12-30",
+  "title": "Find your place in Settings",
+  "notes": [
+    "Settings is now available from the character screen and in the world. Press F10 or Start, or click Settings.",
+    "Settings now shares the character screen’s iron plates and carved lettering. Look for the arrows, mountain, bell and book to find a section.",
+    "A notch marks the open section. A bright rim follows your next move, and a diamond points to the row you can change. Back lights up when you reach it.",
+    "Sound still has more empty space than the other sections. Its single control shows volume as a number, with no level gauge."
+  ]
+}

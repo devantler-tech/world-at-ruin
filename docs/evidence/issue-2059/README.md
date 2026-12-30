@@ -9,11 +9,10 @@ The game gets no server address or update check.
 
 The walk creates a Villager, selects goggles, changes Round face and Head,
 wakes, walks out, visits an ash hound, finds the shrine and attunes it.
-It tries Escape or Start, toggles controls, reads the log, opens the creator
+It opens Settings and returns, toggles controls, reads the log, opens the creator
 again and cancels. It walks near the shrine for any remaining time and sends
 the window close notification. A new Godot process opens the same profile.
-Without the settings trial there is no quit action in the game. The hound
-cannot fight and death is absent. Those steps record the actual limitation.
+The hound cannot fight and death is absent. Those steps record the actual limitation.
 No damage, respawn or private menu action is injected.
 
 The driver feeds key, mouse, stick and button events to Godot through
@@ -45,13 +44,13 @@ The Danish locale still falls back to English.
 | settings-wide | Controller, 2400×800, settings and wardrobe |
 
 For #2064 run `tools/first-walk.sh settings-small` and
-`tools/first-walk.sh settings-wide`. Both turn on `WAR_SETTINGS=1`.
+`tools/first-walk.sh settings-wide`. Both change the controls before waking.
 The walk chooses the largest text, stronger contrast, less motion, Low,
 a wider field of view, faster inverted look and a lower master volume.
 It provokes a binding conflict before moving Interact to K or LB. The walk
 uses that binding at the shrine, chooses Save and quit in the world and
 checks the settings, character and return point in a new process.
-The other walks keep the original controls and never enable the trial.
+The other walks keep the original controls.
 
 For a timed walk with pictures only at checkpoints after loading, set
 `WAR_WALK_SPARSE=1`. The game still processes input and physics between

@@ -15,7 +15,7 @@ extends Node
 ##  * the node half listens on `_input` and remembers the last device class,
 ##    announcing `device_changed` so the HUD can re-render.
 ##
-## The labels are read back out of `InputMap`, never hand-listed here. A
+## Labels for rebindable actions come from the live `InputMap`. A
 ## rebinding in `Player.ensure_input_actions()` therefore moves the on-screen
 ## text with it, and the two cannot drift apart.
 
@@ -70,11 +70,8 @@ const PAD_AXIS_NAMES := {
 ## device is bound to, de-duplicated (all four move actions collapse to one
 ## "left stick").
 ##
-## `keyboard_only` is the one honest exception: looking around with a mouse is
-## not an action at all — the camera reads `InputEventMouseMotion` directly —
-## so there is no binding to derive and the word is stated. A row is skipped
-## entirely when the active device yields no label, which is why the pad line
-## is shorter rather than padded with blanks.
+## The camera reads mouse motion directly and Settings has reserved menu
+## shortcuts. Use the fixed device label when there is no mapped action.
 const HINTS: Array[Dictionary] = [
 	{"verb": "move", "actions": ["move_forward", "move_left", "move_back", "move_right"]},
 	{"verb": "look", "actions": ["look_left", "look_up"], "keyboard_only": "mouse"},
@@ -83,7 +80,7 @@ const HINTS: Array[Dictionary] = [
 	{"verb": "interact", "actions": ["interact"]},
 	{"verb": "reshape character", "actions": ["character_editor"]},
 	{"verb": "dev log", "actions": ["toggle_devlog"]},
-	{"verb": "release mouse", "actions": ["ui_cancel"]},
+	{"verb": "settings", "keyboard_only": "Escape / right click", "pad_only": "Start"},
 ]
 
 var _active := KEYBOARD
@@ -154,9 +151,6 @@ static func action_prompt(action: StringName, device: int, text: String) -> Stri
 static func hint_line(device: int) -> String:
 	var parts := PackedStringArray()
 	for row: Dictionary in HINTS:
-		if row.verb == "release mouse" and OS.get_environment("WAR_SETTINGS") == "1":
-			parts.append("Start settings" if device == PAD else "Escape / right click settings")
-			continue
 		var label := _row_label(row, device)
 		if label != "":
 			parts.append("%s %s" % [label, row["verb"]])
@@ -184,8 +178,8 @@ static func _row_label(row: Dictionary, device: int) -> String:
 		var label := binding_label(action, device, primary_only)
 		if label != "" and not labels.has(label):
 			labels.append(label)
-	if labels.is_empty() and device == KEYBOARD:
-		return String(row.get("keyboard_only", ""))
+	if labels.is_empty() and device in [KEYBOARD, PAD]:
+		return String(row.get("keyboard_only" if device == KEYBOARD else "pad_only", ""))
 	return " ".join(labels)
 
 
@@ -197,7 +191,7 @@ static func _event_label(event: InputEvent, device: int) -> String:
 		# The game's own actions bind by physical position (so WASD stays where
 		# the fingers are on any layout); Godot's built-in UI actions bind by
 		# keycode instead. Read whichever the event actually carries, or a
-		# built-in row like "Escape release mouse" renders blank.
+		# built-in key like Escape renders blank.
 		var code := key.physical_keycode if key.physical_keycode != KEY_NONE else key.keycode
 		return "" if code == KEY_NONE else OS.get_keycode_string(code)
 	var button := event as InputEventJoypadButton

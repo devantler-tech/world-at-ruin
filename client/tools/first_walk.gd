@@ -64,7 +64,7 @@ func _start() -> void:
 	_sparse = (_fast or OS.get_environment("WAR_WALK_SPARSE") == "1") and DisplayServer.get_name() != "headless"
 	if _sparse:
 		RenderingServer.render_loop_enabled = false
-	if OS.get_environment("WAR_SETTINGS") == "1":
+	if OS.get_environment("WAR_WALK_REMAP") == "1":
 		settings = load("res://tools/settings_walk.gd").new(self)
 	if OS.get_environment("WAR_WALK_RESUME") == "1":
 		if settings:
@@ -123,7 +123,8 @@ func _finish(world) -> void:
 		await settings.in_world()
 	else:
 		await shortcut(KEY_ESCAPE, JOY_BUTTON_START)
-		await mark("settings", "No settings screen. Escape only releases the mouse.")
+		await mark("settings")
+		await shortcut(KEY_ESCAPE, JOY_BUTTON_B)
 	await shortcut(KEY_H, JOY_BUTTON_RIGHT_SHOULDER)
 	await mark("hints-off")
 	await shortcut(KEY_L, JOY_BUTTON_BACK)
@@ -148,7 +149,7 @@ func _finish(world) -> void:
 		await settings.save_and_quit()
 		return
 	await mark("quit")
-	# There is no quit action in the input map. Send the normal window-close notice.
+	# The other walks exercise the normal window-close path.
 	root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
 	quit()
 
