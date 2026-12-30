@@ -16,17 +16,17 @@ const (
 )
 
 // fixturePort starts at a place of its own in every test process.
-var fixturePort atomic.Uint32
+var fixturePort atomic.Int64
 
-func init() { fixturePort.Store(uint32(os.Getpid()%fixturePorts) * 7) }
+func init() { fixturePort.Store(int64(os.Getpid()) % fixturePorts * 7) }
 
 // loopbackAddress returns an address that stays free until the code under test
 // binds it. A port the system chose may be given away again in between.
 func loopbackAddress(t *testing.T) string {
 	t.Helper()
 	for range 100 {
-		port := firstFixturePort + int(fixturePort.Add(1)%fixturePorts)
-		address := net.JoinHostPort("127.0.0.1", strconv.Itoa(port))
+		port := firstFixturePort + fixturePort.Add(1)%fixturePorts
+		address := net.JoinHostPort("127.0.0.1", strconv.FormatInt(port, 10))
 		probe, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", address)
 		if err != nil {
 			continue
