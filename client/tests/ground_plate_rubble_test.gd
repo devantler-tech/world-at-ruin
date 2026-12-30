@@ -6,13 +6,13 @@ const MAX_PLACEMENTS := 1152
 
 
 func _ready() -> void:
-	OS.unset_environment("WAR_GROUND_PLATES")
+	OS.set_environment("WAR_GROUND_PLATES", "0")
 	var world := WorldGen.new()
 	add_child(world)
 	var baseline := world.foliage_placements()
 	var terrain := _terrain_fingerprint(world)
 	if world.get_node_or_null(NODE) != null:
-		_fail("default-off world built slab rubble")
+		_fail("explicitly disabled stone still built slab rubble")
 		return
 	OS.set_environment("WAR_GROUND_PLATES", "true")
 	var malformed := WorldGen.new()
@@ -20,7 +20,7 @@ func _ready() -> void:
 	OS.unset_environment("WAR_GROUND_PLATES")
 	if malformed.get_node_or_null(NODE) != null \
 			or malformed.get_node_or_null(WorldGen.GROUND_PLATES_NODE) != null:
-		_fail("a malformed opt-in value built plates or rubble")
+		_fail("a malformed flag value built plates or rubble")
 		return
 	world.set_ground_plates_enabled(true)
 	var batch := world.get_node_or_null(NODE) as MultiMeshInstance3D

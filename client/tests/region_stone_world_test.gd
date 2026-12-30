@@ -6,7 +6,7 @@ var _failed := false
 
 func _ready() -> void:
 	OS.unset_environment("WAR_REGION_STONE")
-	OS.unset_environment("WAR_GROUND_PLATES")
+	OS.set_environment("WAR_GROUND_PLATES", "0")
 	var world := WorldGen.new()
 	add_child(world)
 	var original := world.foliage_placements()
@@ -31,7 +31,7 @@ func _ready() -> void:
 	var fresh := WorldGen.new()
 	add_child(fresh)
 	OS.unset_environment("WAR_REGION_STONE")
-	OS.unset_environment("WAR_GROUND_PLATES")
+	OS.set_environment("WAR_GROUND_PLATES", "0")
 	if fresh.ground_plate_tops() != regional \
 			or fresh.ground_plate_rubble != world.ground_plate_rubble:
 		_fail("fresh and live regional opt-in disagree about tops or edge rubble")
