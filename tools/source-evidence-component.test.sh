@@ -11,10 +11,11 @@ for surface in workflow reference; do
     # Normalize only expression names so exactly the same controls execute on
     # both surfaces. The frozen scene suite still reads the real inline YAML.
     yq -o=json '.jobs."frame-capture-head".steps' "$root/.github/workflows/ci.yaml" |
-      jq '{steps: .[:19]} | walk(if type=="string" then
+      jq '{steps: .[:20]} | walk(if type=="string" then
         gsub("matrix[.]group";"inputs.group") |
         gsub("needs[.]detect-visual-changes[.]outputs[.]first_run";"inputs.first-run") |
         gsub("needs[.]detect-visual-changes[.]outputs[.]gpu_gated";"inputs.gpu-gated") |
+        gsub("needs[.]detect-visual-changes[.]outputs[.]wardrobe";"inputs.wardrobe") |
         gsub("needs[.]detect-visual-changes[.]outputs[.]visual";"inputs.visual")
         else . end)' >"$work/action.json"
   else
@@ -27,8 +28,8 @@ for surface in workflow reference; do
   contract() {
     # Protect group ownership and forwarding, not each capture implementation.
     # shellcheck disable=SC2016 # Literal GitHub expressions are parsed as data.
-    jq -e '
-    (.steps|length)==19 and
+    jq -e --arg surface "$surface" '
+    (.steps|length)==(if $surface=="workflow" then 20 else 19 end) and
     .steps[0].with=={ref:"${{ github.sha }}","fetch-depth":0,"persist-credentials":false} and
     all(.steps[]; (has("continue-on-error")|not)) and
     any(.steps[];.run?=="bash tools/source-capture-inputs.sh" and .env=={
@@ -40,9 +41,14 @@ for surface in workflow reference; do
     any(.steps[]; .name=="Capture the opted-in ground previews" and .if=="inputs.group == '\''world'\''") and
     any(.steps[]; .name=="Capture the first-run UI" and .if=="inputs.group == '\''world'\'' && inputs.first-run == '\''true'\''") and
     any(.steps[]; .name=="Capture the breathing idle" and .if=="inputs.group == '\''activity'\'' && inputs.visual == '\''true'\''") and
+    (if $surface=="workflow" then
+       any(.steps[]; .name=="Capture the opted-in wardrobe" and .["timeout-minutes"]==3 and
+         .if=="inputs.group == '\''world'\'' && inputs.wardrobe == '\''true'\''")
+     else true end) and
     all(.steps[] | select((.name // "")|startswith("Capture ")); .shell=="bash" and
       (.if=="inputs.group == '\''world'\''" or .if=="inputs.group == '\''activity'\''" or
       .if=="inputs.group == '\''world'\'' && inputs.first-run == '\''true'\''" or
+      (.name=="Capture the opted-in wardrobe" and .if=="inputs.group == '\''world'\'' && inputs.wardrobe == '\''true'\''") or
       .if=="inputs.group == '\''activity'\'' && inputs.visual == '\''true'\''"))
   ' "$1" >/dev/null
   }

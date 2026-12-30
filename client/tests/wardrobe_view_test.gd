@@ -6,6 +6,8 @@ const SIZES := [Vector2i(800, 450), Vector2i(960, 540), Vector2i(1024, 576), Vec
 	Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(3840, 2160)]
 const ORDER := ["head", "neck", "torso", "hands", "waist", "pelvis", "legs",
 	"feet", "ring_l", "ring_r", "trinket_1", "trinket_2"]
+const FRAME_DIFF := preload("res://tools/frame_diff.gd")
+const TITLE_PROOF_SIZES := [Vector2i(800, 450), Vector2i(1920, 1080)]
 
 var _screen := SubViewport.new()
 var _player := Player.new()
@@ -301,15 +303,47 @@ func _wears(piece: String) -> bool:
 func _shoot(label: String) -> void:
 	if _shots.is_empty():
 		return
-	while _creator._garment_pictures.any(func(picture: GarmentPicture) -> bool: return not picture.is_taken):
+	var taken := func(picture: GarmentPicture) -> bool: return picture.is_taken
+	while not _creator._garment_pictures.all(taken):
 		await get_tree().process_frame
 	_screen.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	for frame in 15:
 		await RenderingServer.frame_post_draw
 	var image := _screen.get_texture().get_image()
-	var file := "%s-%dx%d.png" % [label, _screen.size.x, _screen.size.y]
-	_check(image != null and image.save_png(_shots.path_join(file)) == OK, "could not capture " + file)
+	var dimensions := "%dx%d" % [_screen.size.x, _screen.size.y]
+	var file := "%s-%s.png" % [label, dimensions]
+	if image == null or image.get_size() != _screen.size:
+		_check(false, "could not capture the expected viewport for " + file)
+	else:
+		_check(image.save_png(_shots.path_join(file)) == OK, "could not capture " + file)
+		if _problem.is_empty() and label == "torso" and _screen.size in TITLE_PROOF_SIZES:
+			await _shoot_title_control(image, dimensions)
 	_screen.render_target_update_mode = SubViewport.UPDATE_DISABLED
+
+
+## Hide only the inscription. The fixed panel crop must distinguish the two
+## frames even if the portrait keeps moving outside it.
+func _shoot_title_control(normal: Image, dimensions: String) -> void:
+	var title: Label = _creator._wardrobe._title
+	var crop := Rect2i(title.get_global_rect()).intersection(Rect2i(Vector2i.ZERO, _screen.size))
+	var original := title.self_modulate
+	title.self_modulate = Color(original, 0.0)
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var control := _screen.get_texture().get_image()
+	title.self_modulate = original
+	if control == null or control.get_size() != _screen.size or not crop.has_area():
+		_check(false, "could not capture the inscription control at " + dimensions)
+		return
+	var comparison := FRAME_DIFF.compare_images(normal.get_region(crop), control.get_region(crop))
+	if not comparison.ok or comparison.changed_fraction <= 0.0:
+		_check(false, "the rendered inscription did not change at " + dimensions)
+		return
+	var file := "torso-no-inscription-%s.png" % dimensions
+	if control.save_png(_shots.path_join(file)) != OK:
+		_check(false, "could not save " + file)
+		return
+	print("WARDROBE TITLE DRAWN ", dimensions)
 
 
 func _key(code: Key) -> void:

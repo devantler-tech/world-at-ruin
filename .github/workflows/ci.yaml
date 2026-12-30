@@ -1905,6 +1905,7 @@ jobs:
       first_run: ${{ steps.check.outputs.first_run }}
       export_affecting: ${{ steps.check.outputs.export_affecting }}
       gpu_gated: ${{ steps.check.outputs.gpu_gated }}
+      wardrobe: ${{ steps.check.outputs.wardrobe }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1924,20 +1925,20 @@ jobs:
           # (#494); it is a separate, tested script because the stale-base case
           # only reproduces when the base branch moves, which no assertion
           # against this file could show.
-          # Assume BOTH, so evidence is never silently skipped. first_run must be
-          # set here too: leaving it empty reads as false, which would quietly
-          # drop first-run evidence in precisely the case where the changed paths
-          # cannot be classified at all. gpu_gated belongs here for the same
-          # reason, and the omission was worse than the others: an unset output
-          # reads as false, so the probe-gated warning would be silently
-          # suppressed in exactly the case where nothing could be classified —
-          # fail-OPEN inside a guard whose whole purpose is to fail closed.
+          # Select every capture so evidence is never silently skipped.
+          # first_run must be set here too: leaving it empty reads as false,
+          # which would quietly drop first-run evidence in precisely the case
+          # where the changed paths cannot be classified at all. gpu_gated
+          # belongs here for the same reason: an unset output would suppress
+          # the probe-gated warning. The wardrobe pass also needs selection
+          # when the diff cannot be classified.
           capture_everything() {
             {
               echo "visual=true"
               echo "first_run=true"
               echo "export_affecting=true"
               echo "gpu_gated=true"
+              echo "wardrobe=true"
             } >> "$GITHUB_OUTPUT"
           }
           # The resolver below decides what this gate sees, so a PR that changes
@@ -2007,6 +2008,14 @@ jobs:
           # stale base in #494 survived as long as it did.
           echo "Classifying $(wc -l < changed.txt | tr -d ' ') changed path(s) from base $DIFF_BASE:"
           sed 's/^/  /' changed.txt
+          # The wardrobe is photographed by its viewport test rather than by
+          # any default-world or first-run capture. Its test scene and the
+          # workflow itself must select this pass even on an otherwise dry diff.
+          wardrobe=false
+          if grep -qE '^client/scripts/(archetype_portrait|character_(creator|factory|store)|creator_[a-z_]+|forged_plate|garment_[a-z_]+|inscription|player|tailoring|ui_theme|wardrobe_[a-z_]+|work_cloth)\.gd$|^client/shaders/(salvage|wardrobe|worn_gear)\.gdshader$|^client/tests/((save_isolation|wardrobe_test_support)\.gd|wardrobe_view_test\.(gd|tscn))$|^client/assets/characters/humanoid_kit/|^client/recipes/wanderer\.json$|^client/tools/frame_diff\.gd$|^client/project\.godot$|^\.github/workflows/ci\.yaml$' changed.txt; then
+            wardrobe=true
+          fi
+          echo "wardrobe=$wardrobe" >> "$GITHUB_OUTPUT"
           # ci.yaml is in the visual list for the same reason it is in the
           # export-affecting list below, and the reason is now sharper: since
           # #142 the capture is a REQUIRED check, and a required job that its
@@ -2024,7 +2033,7 @@ jobs:
           # promising evidence the gate then declines to produce. The resolver
           # is in the same clause because the capture's flag set comes through
           # it, and a change to it changes what every capture enables.
-          if grep -qE '^client/(scripts|shaders|assets|scenes|recipes|abilities|tools)/|^client/(project\.godot|export_presets\.cfg)$|^\.github/workflows/ci\.yaml$|^\.github/actions/capture-exported-head/action\.yaml$|^tools/exported-head-evidence\.test\.sh$|^tools/preview-flags\.(txt|sh)$|^tools/(capture-cloth-evidence|install-ci-macos-godot)\.sh$' changed.txt; then
+          if [[ "$wardrobe" == true ]] || grep -qE '^client/(scripts|shaders|assets|scenes|recipes|abilities|tools)/|^client/(project\.godot|export_presets\.cfg)$|^\.github/workflows/ci\.yaml$|^\.github/actions/capture-exported-head/action\.yaml$|^tools/exported-head-evidence\.test\.sh$|^tools/preview-flags\.(txt|sh)$|^tools/(capture-cloth-evidence|install-ci-macos-godot)\.sh$' changed.txt; then
             echo "visual=true" >> "$GITHUB_OUTPUT"
           else
             echo "visual=false" >> "$GITHUB_OUTPUT"
@@ -2721,6 +2730,56 @@ jobs:
             echo
             grep -E "^GAIT DRIVE" gait-drive.log | sed 's/^GAIT DRIVE /- /'
           } >> "$GITHUB_STEP_SUMMARY"
+        shell: bash
+      - if: matrix.group == 'world' && needs.detect-visual-changes.outputs.wardrobe == 'true'
+        name: Capture the opted-in wardrobe
+        timeout-minutes: 3
+        run: |
+          set -euo pipefail
+          shots="$RUNNER_TEMP/shots"
+          # The scene also takes diagnostic images. Stage fresh output so only
+          # the checked torso and comparison images enter the sealed inventory.
+          wardrobe_dir=$(mktemp -d "$shots/.wardrobe.XXXXXX")
+          trap 'rm -rf "$wardrobe_dir"' EXIT
+          WAR_WARDROBE=1 WAR_WARDROBE_SHOT_DIR="$wardrobe_dir" \
+            godot --path client --resolution 800x450 --disable-vsync --fixed-fps 60 \
+              --audio-driver Dummy res://tests/wardrobe_view_test.tscn 2>&1 | tee "$wardrobe_dir/capture.log"
+          grep -vE 'timeout waiting for fence|drivers/metal/rendering_device_driver_metal' \
+            "$wardrobe_dir/capture.log" > "$wardrobe_dir/filtered.log" || true
+          if ! grep -q '^TEST PASS' "$wardrobe_dir/capture.log" ||
+              grep -qE '^TEST FAIL|SCRIPT ERROR|SHADER ERROR|Shader compilation failed|^ERROR' "$wardrobe_dir/filtered.log"; then
+            echo '::error::wardrobe capture did not complete a healthy viewport test'
+            exit 1
+          fi
+          # The runner can clamp its window independently of the SubViewport.
+          # Check the emitted PNG dimensions and the scene's pixel proof.
+          for size in 800x450 1920x1080; do
+            if ! grep -Fxq "WARDROBE TITLE DRAWN $size" "$wardrobe_dir/capture.log"; then
+              echo "::error::wardrobe capture did not confirm the title was drawn at $size"
+              exit 1
+            fi
+            for view in torso torso-no-inscription; do
+              frame="$wardrobe_dir/$view-$size.png"
+              if [[ ! -f "$frame" || ! -s "$frame" || -L "$frame" ]]; then
+                echo "::error::wardrobe capture did not write a fresh $view-$size.png"
+                exit 1
+              fi
+              properties=$(sips -g format -g pixelWidth -g pixelHeight "$frame")
+              if ! grep -Eq '^[[:space:]]*format: png$' <<< "$properties" ||
+                  ! grep -Eq "^[[:space:]]*pixelWidth: ${size%x*}$" <<< "$properties" ||
+                  ! grep -Eq "^[[:space:]]*pixelHeight: ${size#*x}$" <<< "$properties"; then
+                echo "::error::wardrobe $view-$size.png has unexpected image properties"
+                printf '%s\n' "$properties"
+                exit 1
+              fi
+            done
+          done
+          for size in 800x450 1920x1080; do
+            mv "$wardrobe_dir/torso-$size.png" "$shots/wardrobe-torso-$size.png"
+            printf 'Opted-in wardrobe torso and character at %s.\n' "$size" > "$shots/wardrobe-torso-$size.txt"
+            mv "$wardrobe_dir/torso-no-inscription-$size.png" "$shots/wardrobe-torso-no-inscription-$size.png"
+            printf 'The same wardrobe view with the title inscription hidden at %s.\n' "$size" > "$shots/wardrobe-torso-no-inscription-$size.txt"
+          done
         shell: bash
       - name: Frames actually exist
         run: |
