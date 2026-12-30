@@ -317,7 +317,8 @@ Committed skin textures exist (`client/assets/characters/humanoid_kit/skins/*.pn
 `ImageTexture`s at runtime. **Debris is textured too** — `debris.gdshader:34` samples `albedo_tex`,
 which `foliage_art.gd:93-101` fills with generated stone textures for bone piles and rubble.
 
-The default-off WAR_GROUND_PLATES=1 treatment also gathers cosmetic chips and grit at selected
+Raised stone is on by default. Set `WAR_GROUND_PLATES=0` for the bare ground.
+The treatment also gathers cosmetic chips and grit at selected
 ash-facing edges of the actual raised polygons. Original fracture edges supply stable source
 records and outward ash samples; shared raised tops and landmark approaches stay clear. Larger
 chips beside the lip grade into smaller grit in the ash, with at most 192 aprons and 1,152
@@ -325,12 +326,11 @@ cluster instances in one generated opaque batch, each reusing a mesh of four sto
 The whole scaled footprint stays clear of intact tops and protected approaches; an apron
 that loses every larger lip chip is rejected. This improves the transition without changing the
 base terrain, solid tops or original foliage records. Repeated cluster silhouettes and the
-missing contact shadows still require visual judgment, and the raised
-stone's performance activation gate remains open.
+missing contact shadows still require visual judgment.
 The [close walking and grazing evidence](../evidence/issue-549-slab-rubble/README.md)
 isolates this cosmetic batch and retains repeat, restore and opt-out controls.
 
-A separate default-off WAR_REGION_STONE=1 preview, requiring WAR_GROUND_PLATES=1,
+A separate `WAR_REGION_STONE=1` preview, which requires raised stone,
 now lets each region declare how much stone stays exposed and how strongly
 slopes remain scoured. Smooth shared regional weights reach the raised geometry,
 edge ash samples, terrain and cave contact while preserving each slab's identity.
@@ -341,10 +341,11 @@ experiment, not the material target: tiled shapes, weak wear, absent contact
 shadows and haze-flattened material separation remain visible. #1287 owns its
 activation or rejection and flag retirement; hardware and taste gates remain open.
 
-What is arithmetic-only is **the ground, the cave rock and the masonry** — `terrain.gdshader`,
-`cave_rock.gdshader` and `masonry.gdshader` compute colour from noise with no texture at all. That
-is the surface area this gap covers; say "the ground, cave rock and masonry have no textures", not
-"the game has none", and do not scope #223 to include the already-textured debris.
+The ground, cave rock and masonry still get their materials from arithmetic.
+Raised ground now caches its generated colour, roughness and stone sites in tiles.
+A single shader reads the tiles on both ground meshes and resolves joints at screen
+resolution. The dust can still look soft up close. Bare ground, cave rock and masonry
+continue to evaluate their materials directly. The already-textured debris is outside #223.
 
 **The masonry was a third category until #263, and the omission mattered.** Ruins and the shrine
 were neither textured nor arithmetic: every column, lintel, monolith and pedestal shared one
@@ -383,7 +384,7 @@ channels are being touched, and the
 result still measures flat. So the gap is **the magnitude and character of the variation, not its
 absence** — the same trap as the torch below, where the layers exist but do not read.
 
-**What the opt-in slabs now carry (#547).** Under `WAR_GROUND_PLATES=1` the decided slabs are no
+**What the slabs carry (#547).** The decided slabs are no
 longer paint alone: `ExposedSlabGeometry` lifts every slab the field exposes at its site and corners
 by 6–14 cm as real batched geometry, with side faces buried in the ash, so a lip occludes what lies
 behind it and a grazing view sees a silhouette. Judge it at walking distance on the close-range

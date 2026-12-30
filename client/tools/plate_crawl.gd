@@ -53,9 +53,8 @@ extends Node
 ## Add `WAR_CRAWL_MAX=<budget>` to turn the report into a pass/fail gate against
 ## a baseline of your own.
 ##
-## Add `WAR_GROUND_PLATES=1` to include the raised slabs. Without it there are none, and
-## the reading covers the painted ground alone; the log says which it was. The reference
-## below was taken without them.
+## Raised slabs are included by default. Set `WAR_GROUND_PLATES=0` at boot to
+## measure the paint alone, as in the original reference below.
 ##
 ## Redirect all three save seams: this boots the real launch path, so an
 ## unredirected run writes the player's own save, vault and recovery ledger
@@ -168,6 +167,9 @@ func _ready() -> void:
 	var mat := _terrain_material()
 	if mat == null:
 		_fail("no terrain ShaderMaterial under World/Terrain — nothing to measure")
+		return
+	if not await FrameMetrics.wait_for_ground(_main):
+		_fail("stone paint did not finish before the walk")
 		return
 	_quiet_the_world()
 

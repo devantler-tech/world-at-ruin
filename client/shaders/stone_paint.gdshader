@@ -5,6 +5,7 @@ uniform sampler2DArray stone_tiles : filter_linear_mipmap_anisotropic, repeat_di
 uniform int stone_tile_count;
 uniform float bed_size;
 uniform float albedo_probe = 1.0;
+uniform float crack_relief: hint_range(0.0, 3.0) = 1.1;
 uniform sampler2D grit : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 ash_color: source_color = vec3(0.50, 0.46, 0.40);
 #include "res://shaders/stone_lip.gdshaderinc"
@@ -129,7 +130,7 @@ void fragment() {
 		width, fwidth(joint), weights, 0.0, 0.0, 0.0, sheet, resolved, blend,
 		tilt_joint, variance);
 	float cover = textureLod(stone_tiles, vec3(uv, layer + 1.0), 0.0).a;
-	float gain = 1.1 * (1.0 - cover) * detail;
+	float gain = crack_relief * (1.0 - cover) * detail;
 	bump.xz += tilt_joint * gain;
 	stone_wear(dist, h.x, h.y, h.z, width, joint, neighbor.xy - a.xy,
 		sheet * slab.y, COLOR.rgb, ALBEDO, bump);

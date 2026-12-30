@@ -75,7 +75,7 @@ var _built: Array[Node] = []
 ## The terrain-contact ring's material, kept so `set_plates_enabled()` can follow the
 ## ground's plate uniform at runtime; null until the contact mesh is built.
 var _contact_material: ShaderMaterial
-var _plates_enabled := OS.get_environment("WAR_GROUND_PLATES") == "1"
+var _plates_enabled := GroundRegions.plates_at_boot()
 var _stone_region_sites: Array[GroundRegions.Site] = []
 var _region_stone_enabled := false
 var _torch_lights: Array[OmniLight3D] = []

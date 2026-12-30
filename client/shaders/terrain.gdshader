@@ -76,12 +76,8 @@ uniform vec3 plate_pale: source_color = vec3(0.54, 0.51, 0.45);
 // fine aliases into corduroy, too coarse puts so few edges on screen that the
 // frame measures flatter than before the change. 0.55 (~1.8 m) was the first
 // value here and read as floor tiles rather than as broken ground.
-// Product law 2: the plate treatment is player-visible art that still reads as
-// unfinished (flat against the ground, nothing crumbled), so it ships
-// DEFAULT-OFF and a player opts in. Off, every plate-derived term below folds
-// back to the pre-#261 ash/rock surface exactly. Set from WorldGen via
-// WAR_GROUND_PLATES=1; this flips to true, and the uniform is retired, once the
-// treatment clears the bar.
+// WorldGen enables raised stone at boot unless WAR_GROUND_PLATES opts out.
+// Standalone materials keep the bare surface until explicitly configured.
 uniform bool plates_enabled = false;
 #include "res://shaders/ground_stone_regions.gdshaderinc"
 uniform float plate_scale = 0.85;
@@ -328,7 +324,7 @@ void fragment() {
 	// roughness for any fragment near the slope threshold. Left ungated it
 	// shipped a slice of the unfinished work to everyone, and no fixed-vantage
 	// frame comparison can prove no such fragment is on screen elsewhere. So
-	// the default path keeps the pre-#261 ramp exactly.
+	// the bare path keeps the pre-#261 ramp exactly.
 	float rock_mix = plates_enabled
 		? smoothstep(-aw, aw, ash_edge)
 		: smoothstep(rock_slope - 0.12, rock_slope + 0.12,
@@ -383,7 +379,7 @@ void fragment() {
 	// Everything from here to the end of this block is skipped entirely when
 	// the treatment is off. Masking the results later still made every terrain
 	// fragment pay for the partition search, its hashes and its derivatives,
-	// and terrain fills most of the frame — so a player who never opted in was
+	// and terrain fills most of the frame — so a player with plates turned off was
 	// buying the experiment's GPU cost. `stone_here` varies per pixel; its margin
 	// is what keeps the derivatives taken inside well-defined.
 	vec2 plate_uv = world_pos.xz * plate_scale;
@@ -981,7 +977,7 @@ void fragment() {
 	// a uniform gain), and a linear darkening would go NEGATIVE before anyone
 	// noticed. This form is monotone, bounded to (0, 1], and — the property
 	// that matters — is EXACTLY 1.0 when the variance is zero, so the near
-	// field, the far field past the plate cutoff, and the whole default-off
+	// field, the far field past the plate cutoff, and the whole plates-off
 	// path are arithmetically untouched rather than approximately so.
 	//
 	// The denominator is floored for the same reason `crack_width` is above:
