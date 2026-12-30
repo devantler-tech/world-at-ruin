@@ -543,6 +543,9 @@ The default is empty and reads no file. An explicit missing or invalid layout
 fails startup. Supply the same file to the server and game for a trial.
 Wire v3 does not negotiate geometry, speed, radius or hold time.
 
+Build the zone image from the repository root with `docker build -f server/Dockerfile .`.
+To exercise the packaged layout in a local trial, pass `-ruin-footprints /ruin_footprints.json`.
+
 ### Where the solids come from
 
 [WorldGen](../client/scripts/world_gen.gd) places 44 ruin sites from seed

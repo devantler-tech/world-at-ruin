@@ -1,14 +1,20 @@
 #!/usr/bin/env bash
-# Check the packaged entrypoint, default-off socket and deterministic scenario.
+# Check the packaged entrypoint, opt-in ruin collision and authenticated socket.
 set -euo pipefail
 if [[ $# != 1 || -z "$1" ]]; then
   echo 'usage: smoke-zone-container.sh <local-image>' >&2
   exit 2
 fi
 image="$1"
-output="$(docker run --rm --network none --read-only --cap-drop ALL \
-  --security-opt no-new-privileges:true \
-  --pids-limit 32 --memory 128m --cpus 1 "$image")"
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ruin_layout="/ruin_footprints.json"
+
+run_fixed_zone() {
+  docker run --rm --network none --read-only --cap-drop ALL \
+    --security-opt no-new-privileges:true \
+    --pids-limit 32 --memory 128m --cpus 1 "$image" "$@"
+}
+output="$(run_fixed_zone)"
 if [[ "$output" != 'zone: entities=3 tick=600 hash=99cf0bbe914e3ecc' ]]; then
   echo 'zone container did not match the committed deterministic scenario' >&2
   exit 1
@@ -20,17 +26,44 @@ if [[ "$user" != '65532:65532' ]]; then
 fi
 echo 'ZONE CONTAINER PASS: non-root; no network; deterministic 600-tick scenario'
 
-# Exercise the image's TLS listener and probe together. No credential or URL is
-# emitted; fixture material is ephemeral and never enters the image build.
+# Keep the extracted layout and TLS fixture material in one disposable directory.
 credentials="$(mktemp -d)"
+layout_id=""
 server_id=""
 cleanup() {
+  if [[ -n "$layout_id" ]]; then
+    timeout 15s docker rm -f "$layout_id" >/dev/null 2>&1 || true
+  fi
   if [[ -n "$server_id" ]]; then
-    docker rm -f "$server_id" >/dev/null 2>&1 || true
+    timeout 15s docker rm -f "$server_id" >/dev/null 2>&1 || true
   fi
   rm -rf "$credentials"
 }
 trap cleanup EXIT
+
+layout_id="$(docker create --network none "$image")"
+packed_layout="$credentials/ruin_footprints.json"
+if ! timeout 15s docker cp "$layout_id:$ruin_layout" "$packed_layout" ||
+  [[ ! -f "$packed_layout" || -L "$packed_layout" ]] ||
+  ! cmp -s "$root/client/registries/ruin_footprints.json" "$packed_layout"; then
+  echo 'zone image must carry the exact client ruin layout' >&2
+  exit 1
+fi
+timeout 15s docker rm "$layout_id" >/dev/null
+layout_id=""
+
+# TestZoneContainerRuinPillar pins actor 3's positions behind these hashes.
+open="$(run_fixed_zone -ticks 90)"
+blocked="$(run_fixed_zone -ticks 90 -ruin-footprints "$ruin_layout")"
+if [[ "$open" != 'zone: entities=3 tick=90 hash=c98a609cc047d5fe' ||
+  "$blocked" != 'zone: entities=3 tick=90 hash=348a253ca86d97e6' ]]; then
+  echo 'zone container did not match the pillar contact scenario and its control' >&2
+  exit 1
+fi
+echo 'ZONE CONTAINER PASS: exact ruin layout; demo actor stopped at a pillar'
+
+# Exercise the opt-in layout with the image's TLS listener and admission probe.
+# Fixture credentials are ephemeral and never enter the image build.
 openssl req -x509 -newkey rsa:2048 -sha256 -nodes -days 1 \
   -keyout "$credentials/key.pem" -out "$credentials/cert.pem" \
   -subj /CN=zoneprobe.example \
@@ -48,6 +81,7 @@ server_id="$(docker run -d --rm --network host --read-only --cap-drop ALL \
   --security-opt no-new-privileges:true --pids-limit 32 --memory 128m --cpus 1 \
   -v "$credentials:/credentials:ro" -e WAR_ZONE_ADMISSION_SECRET "$image" \
   -listen 127.0.0.1:18443 -allocation-id container-smoke \
+  -ruin-footprints "$ruin_layout" \
   -tls-cert /credentials/cert.pem -tls-key /credentials/key.pem -duration 90s)"
 run_tls_health_probe() {
   # The kubelet mode receives no admission token and must stay at the TLS layer.

@@ -1,0 +1,18 @@
+# The zone builds from the repository root and takes one client asset.
+**
+!server/
+!server/**
+!client/
+client/*
+!client/registries/
+client/registries/*
+!client/registries/ruin_footprints.json
+server/**/.git
+server/**/*.log
+server/**/*.pem
+server/**/*.key
+server/**/*.crt
+server/Dockerfile
+server/README.md
+server/**/*_test.go
+server/**/testdata
