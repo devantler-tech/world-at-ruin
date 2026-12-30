@@ -34,7 +34,7 @@ hair. No scans, textures, models or character designs were imported.
 - [EyeMotion](../../../scripts/eye_motion.gd) times blinks and small changes
   of gaze from a body recipe and the idle clock. The [shared eye shader](../../../shaders/locks.gdshader)
   uses the sphere normals and a second chart of depth and side to raise
-  the moving lid, draw one lash along its edge and shift the iris. The six lid
+  the moving lid and shift the iris. The six lid
   colours are sRGB averages of an eight-pixel square on the kit skins,
   rounded to three decimal places. For each original PNG, run
   `convert "$png" -crop 8x8+844+492 +repage -resize 1x1 -format "%[pixel:p{0,0}]" info:`.
@@ -43,3 +43,11 @@ FaceFinish repeats the existing chart in a two by two sheet. Curves adjust
 the brow hairs and lip creases in kit texels. The same seeded pores break
 up a taper below the Brute's cheeks. Each skin selects a tile and a resting
 lid height. No new source art, motion capture or recipe fields are involved.
+
+The same shader fits the front of the sphere to the kit opening with
+different offsets at the nose and temple. `Eyes.lashes()` draws 32 tapered
+bundles into one 256 × 64 single-channel mask when creating the shared eye
+material. A local generator seeded with 1985 controls length, width and
+sweep. The moving upper lid supplies the root position. There is no new
+source texture. The [comparison frames](../../../../docs/evidence/issue-1985-lashes/README.md)
+come from the game.

@@ -213,6 +213,7 @@ static func finish(iris: StandardMaterial3D) -> ShaderMaterial:
 		_material = ShaderMaterial.new()
 		_material.shader = FINISH
 		_material.set_shader_parameter("iris", iris.albedo_texture)
+		_material.set_shader_parameter("lashes", Eyes.lashes())
 		for i in DYES.size():
 			_material.set_shader_parameter("cut_%d" % i, DYES[i])
 	return _material

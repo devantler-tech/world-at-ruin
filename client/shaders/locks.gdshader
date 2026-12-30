@@ -6,17 +6,23 @@ uniform vec3 cut_1 : source_color;
 uniform vec3 cut_2 : source_color;
 uniform vec3 cut_3 : source_color;
 uniform sampler2D iris : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D lashes : filter_linear_mipmap, repeat_disable;
 
 instance uniform vec3 eye_pose : instance_index(6) = vec3(0.0);
 instance uniform vec3 eyelid_tone : instance_index(7) = vec3(0.74, 0.49, 0.35);
 
-// In the eye chart +x is towards the ear and +y is down. The advancing
-// upper edge meets the lower one on a shallow arc below the centreline.
+// +x points to the ear, +y down. Map the kit opening to [-1, 1]. Its
+// corners lie at -0.589 and +0.725 radii before the surface moves out.
+float span(float x) {
+	return (x - 0.068) / 0.657;
+}
+
 vec2 edges(float x) {
-	float arc = clamp(1.0 - x * x * 1.21, 0.0, 1.0);
-	float corner = -0.046 - 0.085 * x;
-	float seam = corner + 0.161 * arc;
-	return mix(corner + vec2(-0.405, 0.342) * arc, vec2(seam), eye_pose.z);
+	float u = span(x);
+	float arc = max(0.0, 1.0 - u * u);
+	float corner = -0.019 - 0.078 * x;
+	float seam = corner + 0.080 * arc;
+	return mix(corner + vec2(-0.218 * arc, 0.19 * sqrt(arc)), vec2(seam), eye_pose.z);
 }
 
 // One width of strand, gone before it is finer than two pixels.
@@ -35,12 +41,18 @@ float broad(float u, float t, float curl) {
 }
 
 void vertex() {
-	if (UV2.y < 1.5 && eye_pose.z > 0.0) {
-		vec2 lid = edges((UV.x * 2.0 - 1.0) * UV2.y);
+	if (UV2.y < 1.5) {
+		float x = (UV.x * 2.0 - 1.0) * UV2.y;
 		float y = UV.y * 2.0 - 1.0;
+		vec2 lid = edges(x);
 		float cover = smoothstep(-0.10, 0.045, max(lid.x - y, y - lid.y));
-		// Move the covered surface out over the cornea, never the head.
-		VERTEX += NORMAL * (cover * 0.00102 * smoothstep(0.0, 0.3, eye_pose.z));
+		// Seat the front of the sphere in the socket even at rest. The
+		// corners stay in contact while the centre rises over the iris.
+		float tip = smoothstep(0.24, 0.94, abs(span(x)));
+		float lift = mix(0.00333 + 0.00042 * cover * eye_pose.z, x < 0.0 ? 0.00272 : 0.00082, tip);
+		lift *= smoothstep(-0.56, -0.31, y) * (1.0 - smoothstep(0.015, 0.36, y));
+		lift *= smoothstep(0.46, 0.71, UV2.x);
+		VERTEX += NORMAL * lift;
 	}
 }
 
@@ -61,33 +73,37 @@ void fragment() {
 		ROUGHNESS = clamp(0.69 - fibre * 0.15, 0.31, 0.72);
 		SPECULAR = 0.06 + 0.11 * fibre;
 	} else {
-		ALBEDO = texture(iris, UV - eye_pose.xy * 0.5).rgb;
-		ROUGHNESS = 0.28;
-		SPECULAR = 0.72;
-		if (eye_pose.z > 0.0) {
-			vec2 p = (UV * 2.0 - 1.0) * vec2(UV2.y, 1.0);
-			vec2 lid = edges(p.x);
-			float upper = lid.x - p.y;
-			float lower = p.y - lid.y;
-			float edge = max(upper, lower);
-			float aa = clamp(0.55 * fwidth(p.y), 0.005, 0.045);
-			if (edge > -aa || eye_pose.z > 0.95) {
-				// Fade the lid into the shade under the brow. The shadow
-				// stays at the socket while a single lash follows the lid.
-				float arc = clamp(1.0 - 1.21 * p.x * p.x, 0.0, 1.0);
-				float root = p.y + 0.046 + 0.085 * p.x + 0.24 * arc;
-				float shadow = mix(0.68, 0.51, smoothstep(0.24, 0.43, eyelid_tone.g));
-				float shade = shadow * (1.0 - smoothstep(-0.005, 0.30, root));
-				shade += 0.12 * p.x * p.x + 0.25 * smoothstep(0.02, 0.28, lower);
-				float lash = (1.0 - smoothstep(0.003, 0.048 + aa, abs(upper))) * arc;
-				vec3 pigment = OUTPUT_IS_SRGB ? eyelid_tone : pow(eyelid_tone, vec3(2.2));
-				vec3 skin = pigment * vec3(0.91, 0.764, 0.713) * (1.0 - shade) * (1.0 - 0.74 * lash);
-				float cover = smoothstep(-aa, aa, edge);
-				cover = mix(cover, 1.0, smoothstep(0.95, 1.0, eye_pose.z));
-				ALBEDO = mix(ALBEDO, skin, cover);
-				ROUGHNESS = mix(ROUGHNESS, 0.73, cover);
-				SPECULAR = mix(SPECULAR, 0.22, cover);
-			}
-		}
+		vec2 p = (UV * 2.0 - 1.0) * vec2(UV2.y, 1.0);
+		vec2 lid = edges(p.x);
+		float u = span(p.x);
+		float below_lid = p.y - lid.x;
+		float lower = p.y - lid.y;
+		float aa = clamp(0.55 * fwidth(p.y), 0.005, 0.045);
+		float cover = smoothstep(-aa, aa, max(-below_lid, lower));
+		cover = mix(cover, 1.0, max(smoothstep(0.92, 1.0, abs(u)), smoothstep(0.95, 1.0, eye_pose.z)));
+		float arc = clamp(1.0 - 1.21 * p.x * p.x, 0.0, 1.0);
+		float root = p.y + 0.046 + 0.085 * p.x + 0.24 * arc;
+		float shadow = mix(0.68, 0.51, smoothstep(0.24, 0.43, eyelid_tone.g));
+		float shade = shadow * (1.0 - smoothstep(-0.005, 0.30, root));
+		shade += 0.12 * p.x * p.x + 0.32 * smoothstep(0.01, 0.24, lower);
+		float corner_blend = smoothstep(0.83, 1.04, abs(u));
+		vec3 skin = eyelid_tone * vec3(0.91, 0.764, 0.713) * (1.0 - shade);
+		skin = mix(skin, eyelid_tone * vec3(0.69, 0.52, 0.54), corner_blend);
+		// Fibre roots follow the underside of the upper lid, never the iris.
+		float reach = mix(0.227, 0.205, eye_pose.z);
+		float bundle = texture(lashes, vec2(u * 0.5 + 0.5, below_lid / reach)).r;
+		float root_line = 1.0 - smoothstep(0.004, 0.026 + aa, abs(below_lid));
+		float fringe = bundle * smoothstep(-aa, aa, below_lid);
+		float lash = max(root_line * 0.87, min(1.0, fringe * mix(1.52, 0.94, eye_pose.z))) * (1.0 - corner_blend);
+		// Compensate for the larger projected cap. Tighten the highlight
+		// only on the wet surface between the lids.
+		vec3 iris_color = texture(iris, (UV - 0.5) * 1.23 + 0.5 - eye_pose.xy * 0.5).rgb;
+		iris_color *= 1.0 + 0.18 * smoothstep(0.0, 0.21, -p.y);
+		NORMAL = normalize(NORMAL - VIEW * (0.42 * (1.0 - cover)));
+		ALBEDO = mix(iris_color, OUTPUT_IS_SRGB ? skin : pow(skin, vec3(2.2)), cover);
+		vec3 hair = vec3(0.059, 0.035, 0.027);
+		ALBEDO = mix(ALBEDO, OUTPUT_IS_SRGB ? hair : pow(hair, vec3(2.2)), lash);
+		ROUGHNESS = mix(0.28, 0.73, max(cover, lash));
+		SPECULAR = mix(0.72, 0.16, max(cover, lash));
 	}
 }
