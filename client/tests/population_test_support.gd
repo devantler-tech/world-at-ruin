@@ -15,7 +15,8 @@ static func placement_problem(subject: Node3D, expected: Vector3, world: WorldGe
 		Vector2(pos.x, pos.z), WorldGen.CAVE_SITE, Vector2.ZERO)
 	if Vector2(pos.x, pos.z).distance_to(walkout) < NpcSpawner.WALKOUT_CLEARANCE - 0.001:
 		return "%s blocks the cave walk-out line" % subject.name
-	var ground: float = world.surface_height_at(pos.x, pos.z)
+	# Raised stone lifts people too. Without it, this is the bare ground.
+	var ground: float = world.walkable_height_at(pos.x, pos.z)
 	if absf(pos.y - ground) > 0.001:
 		return "%s floats: y=%f, ground=%f" % [subject.name, pos.y, ground]
 	return ""
