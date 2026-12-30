@@ -130,6 +130,8 @@ const GOLDEN_FINGERPRINT := "d1054578"
 const CAVE_KEEPOUT_PADDING := 3.0
 
 func _ready() -> void:
+	# The golden pins the original world without the optional overlay nodes.
+	OS.set_environment("WAR_GROUND_PLATES", "0")
 	# Perturb the process-global RNG to DIFFERENT states before each build: a
 	# generator that leaked global randf()/randi() would then diverge, so
 	# identical worlds here prove independence from that process-scoped source.

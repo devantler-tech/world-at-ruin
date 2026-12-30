@@ -3,7 +3,7 @@ extends Node
 
 
 func _ready() -> void:
-	OS.unset_environment("WAR_GROUND_PLATES")
+	OS.set_environment("WAR_GROUND_PLATES", "0")
 	var world := WorldGen.new()
 	add_child(world)
 	var original := world.foliage_placements()
