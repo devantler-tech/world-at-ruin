@@ -39,6 +39,7 @@ static func add(body: ArrayMesh) -> void:
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var uvs := PackedVector2Array()
+	var sides := PackedVector2Array()
 	var indices := PackedInt32Array()
 	var bones := PackedInt32Array()
 	var weights := PackedFloat32Array()
@@ -60,6 +61,7 @@ static func add(body: ArrayMesh) -> void:
 			normals.append((direction * Vector3(1.48, 1.48, 1.0)).normalized())
 			# Seen from the front, so the iris sits in the middle of the picture.
 			uvs.append(Vector2(0.5 + direction.x * 0.5, 0.5 - direction.y * 0.5))
+			sides.append(Vector2(direction.z, side))
 			for k in per_point:
 				bones.append(skin[Mesh.ARRAY_BONES][socket[0] * per_point + k])
 				weights.append(skin[Mesh.ARRAY_WEIGHTS][socket[0] * per_point + k])
@@ -79,6 +81,7 @@ static func add(body: ArrayMesh) -> void:
 	arrays[Mesh.ARRAY_VERTEX] = vertices
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_TEX_UV2] = sides
 	arrays[Mesh.ARRAY_INDEX] = indices
 	arrays[Mesh.ARRAY_BONES] = bones
 	arrays[Mesh.ARRAY_WEIGHTS] = weights
@@ -161,3 +164,29 @@ static func _colour(at: Vector2) -> Color:
 	# The upper lid casts a soft shadow.
 	var shade := 0.52 * smoothstep(0.11, -0.39, at.y) + 0.28 * smoothstep(0.38, 0.85, absf(at.x))
 	return colour.darkened(shade)
+
+
+## One row of roots along the moving lid. Sweep short bundles towards the
+## temple. The last row stays clear so a clamped lookup ends at the tips.
+static func lashes() -> ImageTexture:
+	var mask := Image.create(256, 64, false, Image.FORMAT_R8)
+	var random := RandomNumberGenerator.new()
+	random.seed = 1985
+	for i in 32:
+		var t := (i + random.randf_range(0.0, 0.62)) / 32.0
+		var root := lerpf(20, 231, t)
+		var length := sin(PI * pow(t, 1.60))
+		var reach := lerpf(10, 59, length) * random.randf_range(0.62, 1.0)
+		var sweep := lerpf(-5, 18, t) + random.randf_range(-4, 4)
+		var width := random.randf_range(1.59, 3.28)
+		for y in ceili(reach):
+			var v := y / reach
+			var centre := root + v * (0.50 + 0.50 * v) * sweep
+			var radius := width * (1.0 - v)
+			for x in range(floori(centre) - 4, floori(centre) + 5):
+				var ink := clampf(radius + 0.55 - absf(x - centre), 0.0, 1.0)
+				var strength := ink * (1.0 - 0.2 * v)
+				if strength > mask.get_pixel(x, y).r:
+					mask.set_pixel(x, y, Color(strength, 0, 0))
+	mask.generate_mipmaps()
+	return ImageTexture.create_from_image(mask)

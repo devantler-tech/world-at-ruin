@@ -128,6 +128,8 @@ func _joint(bone: String) -> Vector3:
 ## spheres give the midpoint of both sockets, even as their radii change.
 static func _remember_sockets(body: MeshInstance3D, head: int) -> void:
 	var mesh := body.mesh as ArrayMesh
+	if mesh.has_meta("sockets"):
+		mesh = mesh.get_meta("sockets")
 	var origin := _midpoint(mesh.surface_get_arrays(1)[Mesh.ARRAY_VERTEX])
 	var shapes := mesh.surface_get_blend_shape_arrays(1)
 	for i in shapes.size():
