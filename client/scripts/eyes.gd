@@ -39,6 +39,7 @@ static func add(body: ArrayMesh) -> void:
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var uvs := PackedVector2Array()
+	var sides := PackedVector2Array()
 	var indices := PackedInt32Array()
 	var bones := PackedInt32Array()
 	var weights := PackedFloat32Array()
@@ -60,6 +61,7 @@ static func add(body: ArrayMesh) -> void:
 			normals.append((direction * Vector3(1.48, 1.48, 1.0)).normalized())
 			# Seen from the front, so the iris sits in the middle of the picture.
 			uvs.append(Vector2(0.5 + direction.x * 0.5, 0.5 - direction.y * 0.5))
+			sides.append(Vector2(direction.z, side))
 			for k in per_point:
 				bones.append(skin[Mesh.ARRAY_BONES][socket[0] * per_point + k])
 				weights.append(skin[Mesh.ARRAY_WEIGHTS][socket[0] * per_point + k])
@@ -79,6 +81,7 @@ static func add(body: ArrayMesh) -> void:
 	arrays[Mesh.ARRAY_VERTEX] = vertices
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_TEX_UV2] = sides
 	arrays[Mesh.ARRAY_INDEX] = indices
 	arrays[Mesh.ARRAY_BONES] = bones
 	arrays[Mesh.ARRAY_WEIGHTS] = weights

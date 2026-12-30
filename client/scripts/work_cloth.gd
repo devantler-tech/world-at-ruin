@@ -82,7 +82,7 @@ static func _fold_hem(copy: ArrayMesh, arrays: Array) -> void:
 	for morph: Array in morphs:
 		_repeat(morph, anchors, lift if normalized else none)
 	arrays[Mesh.ARRAY_INDEX] = index + hem
-	var coarser := _coarser(copy, hem)
+	var coarser := distance_indices(copy, hem)
 	var label := copy.surface_get_name(0)
 	var flags := copy.surface_get_format(0) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
 	copy.clear_surfaces()
@@ -90,8 +90,9 @@ static func _fold_hem(copy: ArrayMesh, arrays: Array) -> void:
 	copy.surface_set_name(0, label)
 
 
-## The kit's coarser triangle lists for a distant shirt, each with the fold.
-static func _coarser(mesh: ArrayMesh, hem: PackedInt32Array) -> Dictionary:
+## Preserve the original reductions of surface zero when extending a mesh.
+## Only the shirt adds its hem indices to each distance.
+static func distance_indices(mesh: ArrayMesh, hem := PackedInt32Array()) -> Dictionary:
 	var kit := RenderingServer.mesh_get_surface(mesh.get_rid(), 0)
 	var wide: bool = kit.index_data.size() == kit.index_count * 4
 	var levels := {}
@@ -284,4 +285,9 @@ static func _fold(distance: float) -> float:
 
 
 func _ready() -> void:
-	GarmentLayers._swap(self, folded)
+	var piece := String(name).trim_prefix(CharacterFactory.EQUIP_PREFIX)
+	if folded != null:
+		GarmentLayers._swap(self, folded)
+	GarmentFit.wear(get_parent(), piece, self)
+	if piece == "shirt_ragged" or piece == "boots_worn":
+		Tailoring.wear(piece, self)
