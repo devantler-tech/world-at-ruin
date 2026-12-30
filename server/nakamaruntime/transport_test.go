@@ -129,14 +129,8 @@ func TestAllocatorConnectionUsesVerifiedMutualTLS(t *testing.T) {
 // TestAllocatorConnectionRidesOutTransientStartupFailures allows a delayed allocator startup while retaining verified mutual TLS.
 func TestAllocatorConnectionRidesOutTransientStartupFailures(t *testing.T) {
 	cfg, certificate, pool := certificateFixture(t, t.TempDir())
-	// Reserve a port, release it, and start the allocator only after the first
-	// connection attempt has been refused.
-	reserved, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	address := reserved.Addr().String()
-	_ = reserved.Close()
+	// Start the allocator only after the first connection attempt has been refused.
+	address := loopbackAddress(t)
 	_, port, err := net.SplitHostPort(address)
 	if err != nil {
 		t.Fatal(err)
