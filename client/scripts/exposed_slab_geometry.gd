@@ -83,8 +83,8 @@ const MIN_TRIANGLE_AREA := 0.00000001
 ## a slab whose site it claims (the starter cave's hull padding, where a lifted
 ## top would poke through the massif's doorway).
 ##
-## Returns `{"mesh": ArrayMesh or null, "stats": Dictionary, "tops": Array}`. The
-## mesh is null when no slab qualified; the stats always report every count the
+## Returns the mesh, its ordered collision faces, stats and tops. The mesh
+## is null when no slab qualified. The stats always report every count the
 ## acceptance criteria name, so a caller can tell an empty world from a broken
 ## build. `tops` holds one `{"polygon", "thickness"}` record per built slab —
 ## the clipped footprint and the lift that went into the mesh — so the world can
@@ -109,14 +109,13 @@ func build(field: ExposedSlabField, world_seed: int, world_size: float, quads: i
 	}
 	if field == null or not is_finite(world_size) or world_size <= 0.0 or quads <= 0 \
 			or not height.is_valid() or not normal.is_valid() or not color.is_valid():
-		return {&"mesh": null, &"stats": stats, &"tops": []}
+		return {&"mesh": null, &"faces": PackedVector3Array(), &"stats": stats, &"tops": []}
 	var half := world_size * 0.5
 	var step := world_size / float(quads)
 	var identities := field.candidate_identities(world_seed, world_size)
 	stats[&"candidates"] = identities.size()
 
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var surface := SlabSurface.new()
 	var triangles := 0
 	var tops: Array[Dictionary] = []
 	var nearest_distance := INF
@@ -172,7 +171,7 @@ func build(field: ExposedSlabField, world_seed: int, world_size: float, quads: i
 		# Cells of one block share a thickness, so their tops meet flush.
 		var block := field.block_of(Vector2i(identity.y, identity.z))
 		var thickness := thickness_for(Vector3i(identity.x, block.x, block.y))
-		var slab_triangles := _emit_slab(st, polygon, thickness, half, step, height, normal, color,
+		var slab_triangles := _emit_slab(surface, polygon, thickness, half, step, height, normal, color,
 			_flush_edges(field, cell, polygon, lifted))
 		if slab_triangles <= 0:
 			continue
@@ -193,16 +192,11 @@ func build(field: ExposedSlabField, world_seed: int, world_size: float, quads: i
 				site.x, float(height.call(site.x, site.y)), site.y)
 	stats[&"triangles"] = triangles
 	if triangles == 0:
-		return {&"mesh": null, &"stats": stats, &"tops": []}
-	# Index before committing: every top fan shares one light direction and one
-	# colour per position and both triangles of a side quad share their corners, so the
-	# vertex buffer the GPU walks on every pass shrinks to the distinct tuples.
-	st.index()
-	var mesh := st.commit()
+		return {&"mesh": null, &"faces": PackedVector3Array(), &"stats": stats, &"tops": []}
+	var mesh := surface.commit()
 	stats[&"surfaces"] = mesh.get_surface_count()
-	stats[&"vertices"] = (
-		mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
-	return {&"mesh": mesh, &"stats": stats, &"tops": tops}
+	stats[&"vertices"] = surface.vertices.size()
+	return {&"mesh": mesh, &"faces": surface.expand(surface.vertices), &"stats": stats, &"tops": tops}
 
 
 ## One slab's lip thickness, metres — the client's shared platform-independent
@@ -221,16 +215,12 @@ static func thickness_for(identity: Vector3i) -> float:
 ## and per-vertex `normals`.
 static func slab_triangles(polygon: PackedVector2Array, thickness: float, half: float,
 		step: float, height: Callable, normal: Callable, color: Callable) -> Dictionary:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var count := _emit_slab(st, polygon, thickness, half, step, height, normal, color)
-	if count <= 0:
-		return {&"triangles": 0, &"vertices": PackedVector3Array(), &"normals": PackedVector3Array()}
-	var arrays := st.commit_to_arrays()
+	var surface := SlabSurface.new()
+	var count := _emit_slab(surface, polygon, thickness, half, step, height, normal, color)
 	return {
 		&"triangles": count,
-		&"vertices": arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array,
-		&"normals": arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array,
+		&"vertices": surface.expand(surface.vertices),
+		&"normals": surface.expand(surface.normals),
 	}
 
 
@@ -385,7 +375,7 @@ static func _stone_thresholds(at: Vector2, stone_profile: Callable) -> Vector2:
 	return Vector2(ExposedSlabField.EXPOSED_THRESHOLD, ExposedSlabField.ROCK_SLOPE)
 
 
-static func _emit_slab(st: SurfaceTool, polygon: PackedVector2Array, thickness: float,
+static func _emit_slab(surface: SlabSurface, polygon: PackedVector2Array, thickness: float,
 		half: float, step: float, height: Callable, normal: Callable, color: Callable,
 		flush := PackedByteArray()) -> int:
 	if polygon.size() < 3 or area(polygon) <= EPS:
@@ -409,7 +399,7 @@ static func _emit_slab(st: SurfaceTool, polygon: PackedVector2Array, thickness: 
 				(piece[index] - piece[0]).cross(piece[index + 1] - piece[0])) * 0.5
 			if fan_area < MIN_TRIANGLE_AREA:
 				continue
-			_add_triangle(st, lifted[0], lifted[index], lifted[index + 1], Vector3.UP, color, colors, ups)
+			_add_triangle(surface, lifted[0], lifted[index], lifted[index + 1], Vector3.UP, color, colors, ups)
 			count += 1
 	for index in polygon.size():
 		if not flush.is_empty() and flush[index] != 0:
@@ -443,8 +433,8 @@ static func _emit_slab(st: SurfaceTool, polygon: PackedVector2Array, thickness: 
 			var bottom_q := Vector3(q.x, hq - SKIRT, q.y)
 			# Two triangles facing `side_normal`; `_add_triangle` orients the
 			# winding, so the edge direction need not be known here.
-			_add_triangle(st, bottom_p, bottom_q, top_q, side_normal, color, colors)
-			_add_triangle(st, bottom_p, top_q, top_p, side_normal, color, colors)
+			_add_triangle(surface, bottom_p, bottom_q, top_q, side_normal, color, colors)
+			_add_triangle(surface, bottom_p, top_q, top_p, side_normal, color, colors)
 			count += 2
 	return count
 
@@ -455,20 +445,64 @@ static func _emit_slab(st: SurfaceTool, polygon: PackedVector2Array, thickness: 
 ## `WorldGen._add_tri` uses for the terrain this sits on — and one that
 ## disagrees goes out as a, b, c. Either way the face points where asked.
 ## `normals` holds the light direction per footprint; without it the face is flat.
-static func _add_triangle(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3,
+static func _add_triangle(surface: SlabSurface, a: Vector3, b: Vector3, c: Vector3,
 		facing: Vector3, color: Callable, colors: Dictionary, normals := {}) -> void:
 	var order := [a, c, b]
 	if (b - a).cross(c - a).dot(facing) < 0.0:
 		order = [a, b, c]
-	st.set_normal(facing.normalized())
+	var flat := facing.normalized()
 	for v: Vector3 in order:
 		var footprint := Vector2(v.x, v.z)
 		if not colors.has(footprint):
 			colors[footprint] = color.call(v.x, v.z)
-		st.set_color(colors[footprint])
-		if not normals.is_empty():
-			st.set_normal(normals[footprint])
-		st.add_vertex(v)
+		surface.add(v, flat if normals.is_empty() else normals[footprint], colors[footprint])
+
+
+## Index while emitting. Keeping a full SurfaceTool vertex for every
+## triangle corner until the final index pass was the peak allocation.
+## A top and its lip share positions, but have different normals.
+class SlabSurface:
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	var indices := PackedInt32Array()
+	var _head: Dictionary[Vector3, int] = {}
+	var _previous := PackedInt32Array()
+
+	func add(point: Vector3, normal: Vector3, color: Color) -> void:
+		var head: int = _head.get(point, -1)
+		var index := head
+		while index >= 0:
+			if normals[index] == normal and colors[index] == color:
+				indices.append(index)
+				return
+			index = _previous[index]
+		_head[point] = vertices.size()
+		_previous.append(head)
+		indices.append(vertices.size())
+		vertices.append(point)
+		normals.append(normal)
+		colors.append(color)
+
+	func commit() -> ArrayMesh:
+		_head.clear()
+		_previous.clear()
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = vertices
+		arrays[Mesh.ARRAY_NORMAL] = normals
+		arrays[Mesh.ARRAY_COLOR] = colors
+		arrays[Mesh.ARRAY_INDEX] = indices
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		return mesh
+
+	func expand(values: PackedVector3Array) -> PackedVector3Array:
+		var corners := PackedVector3Array()
+		corners.resize(indices.size())
+		for i in indices.size():
+			corners[i] = values[indices[i]]
+		return corners
 
 
 ## The part of `polygon` inside the axis-aligned rectangle `lo`..`hi`.

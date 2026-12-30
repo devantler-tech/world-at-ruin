@@ -1,0 +1,10 @@
+{
+  "version": "next",
+  "date": "2026-12-29",
+  "title": "Try your own controls and a calmer view",
+  "notes": [
+    "In the settings trial, open Settings with F10 or Start. In the world, Escape and right click work too. Use Back to keep playing or Save and quit to leave.",
+    "Change keys and buttons, the picture, sound, text size and camera. The game keeps these choices apart from your character. Restore defaults leaves your progress alone.",
+    "The trial is off by default. Its stone frame still looks flat and the sections lack distinctive icons."
+  ]
+}

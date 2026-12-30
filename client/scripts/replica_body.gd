@@ -58,7 +58,7 @@ func chest() -> Vector3:
 	return _model.global_position + Vector3.UP
 
 
-func place(at: Vector3, radius_m: float, ground: Callable, entering: bool) -> void:
+func place(at: Vector3, radius_m: float, ground: Callable, entering: bool, dt := 1.0 / GroundStep.TICK_HZ) -> void:
 	var travel := at - global_position
 	global_position = at
 	if _model == null:
@@ -75,33 +75,36 @@ func place(at: Vector3, radius_m: float, ground: Callable, entering: bool) -> vo
 				height = sample
 		_model.position.y = height
 	travel.y = 0.0
+	if _walk != null:
+		_walk.ground_height = ground if at.y == 0.0 else Callable()
 	if entering or travel == Vector3.ZERO:
-		stand()
+		stand(dt)
 		return
 	# The human faces +Z, the hound -Z. Stride follows horizontal travel,
 	# never the render rate or the number of times a packet is polled.
 	_model.rotation.y = atan2(travel.x, travel.z) + (PI if _hound != null else 0.0)
-	var stride := HOUND_STRIDE_M * _model.scale.x if _hound != null else WalkLocomotion.STRIDE_LENGTH_M
-	_phase = fposmod(_phase + TAU * travel.length() / stride, TAU)
 	_moving = true
 	if _walk != null:
-		_walk.apply_phase(_phase)
+		_walk.stationary = false
+		var speed := travel.length() / dt
+		_walk.advance_motion(speed, true, speed > Player.WALK_SPEED, dt)
 	else:
+		_phase = fposmod(_phase + TAU * travel.length() / (HOUND_STRIDE_M * _model.scale.x), TAU)
 		var root := _hound.find_bone("root")
 		_hound.set_bone_pose_position(root, _hound.get_bone_rest(root).origin + Vector3.DOWN * HOUND_DROP_M)
 		for leg in _legs:
 			leg.step(_hound, _phase)
 
 
-func stand() -> void:
-	if not _moving:
-		return
+func stand(dt := 1.0 / GroundStep.TICK_HZ) -> void:
+	if _walk != null:
+		if not _walk.stationary:
+			_walk.advance_motion(0.0, true, false, dt)
+			_walk.stationary = _walk.settled()
+	elif _moving:
+		_hound.reset_bone_poses()
 	_moving = false
 	_phase = 0.0
-	if _walk != null:
-		_walk.advance_motion(0.0, true, false, 0.0)
-	else:
-		_hound.reset_bone_poses()
 
 
 ## The kit's front knees fold back and the hind knees forward. Trot on

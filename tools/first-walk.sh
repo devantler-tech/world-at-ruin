@@ -16,9 +16,20 @@ lang=en
 plates=0
 wardrobe=0
 regional=0
+settings=0
 options=(--rendering-method gl_compatibility --audio-driver Dummy --disable-vsync)
 case "$arm" in
 default) ;;
+settings-small | settings-wide)
+  settings=1
+  wardrobe=1
+  window=800x450
+  mode=keyboard
+  if [[ "$arm" == settings-wide ]]; then
+    window=2400x800
+    mode=pad
+  fi
+  ;;
 keyboard) mode=keyboard ;;
 pad) mode=pad ;;
 small) window=800x450 ;;
@@ -52,12 +63,15 @@ wardrobe-pad)
   mode=pad
   ;;
 *)
-  echo "Choose default, keyboard, pad, compact, small, wide, plates, regional, da, wardrobe, short-keys, wide-pad, wardrobe-pad, bench or recovery" >&2
+  echo "Choose default, keyboard, pad, compact, small, wide, plates, regional, da, wardrobe, short-keys, wide-pad, wardrobe-pad, bench, settings-small, settings-wide or recovery" >&2
   exit 2
   ;;
 esac
 if [[ ${WAR_WALK_HEADLESS:-0} == 1 ]]; then
   options=(--headless --fixed-fps 60)
+  if [[ $settings == 1 && ${WAR_WALK_FAST:-0} != 1 ]]; then
+    options=(--headless --max-fps 30)
+  fi
 elif [[ "$arm" != bench ]]; then
   if [[ -z ${DISPLAY:-} ]]; then
     Xvfb -displayfd 3 -screen 0 2560x1080x24 -nolisten tcp -noreset 3>"$out/display" &
@@ -84,9 +98,9 @@ walk_launch() {
     MESA_SHADER_CACHE_DIR="${MESA_SHADER_CACHE_DIR:-$profile/cache}" LP_NUM_THREADS="${LP_NUM_THREADS:-3}" WAR_SAVE_PATH="$profile/character.json" \
     WAR_VAULT_PATH="$profile/vault.json" WAR_BOOT_RECOVERY_PATH="$profile/boot_recovery.json" \
     WAR_UPDATE_HISTORY_PATH="$profile/update_history.json" WAR_UPDATE_CHECK=0 \
-    WAR_WARDROBE="$wardrobe" WAR_GROUND_PLATES="$plates" WAR_REGION_STONE="$regional" WAR_WALK_PROFILE="$profile" \
+    WAR_SETTINGS="$settings" WAR_WARDROBE="$wardrobe" WAR_GROUND_PLATES="$plates" WAR_REGION_STONE="$regional" WAR_WALK_PROFILE="$profile" \
     WAR_WALK_WINDOW="$window" WAR_WALK_MODE="$mode" WAR_WALK_DIR="$dest" WAR_WALK_STOP="${WAR_WALK_STOP:-}" \
-    WAR_WALK_FAST="${WAR_WALK_FAST:-0}" WAR_WALK_RESUME="${WAR_WALK_RESUME:-0}" \
+    WAR_WALK_SPARSE="${WAR_WALK_SPARSE:-0}" WAR_WALK_FAST="${WAR_WALK_FAST:-0}" WAR_WALK_RESUME="${WAR_WALK_RESUME:-0}" \
     "$godot" --path client --resolution "$window" --language "$lang" "${options[@]}" --script res://tools/first_walk.gd
 }
 walk_finished() {

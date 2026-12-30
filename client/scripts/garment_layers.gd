@@ -24,6 +24,8 @@ const OVERLAP := 0.004
 const WAIST_FROM := 0.86
 const WAIST_TO := 1.02
 const WAIST_HALF_WIDTH := 0.3
+const THIGH_FROM := 0.53
+const THIGH_TO := 0.91
 ## In the kit pose the hands reach forward. Stop inside the cuffs, leaving
 ## the forearms intact. The baked 12 mm inset alone pushes nails right
 ## through the other side of a thin finger.
@@ -145,3 +147,19 @@ static func _swap(garment: MeshInstance3D, mesh: ArrayMesh) -> void:
 	garment.mesh = mesh
 	for shape in weights.size():
 		garment.set_blend_shape_value(shape, weights[shape])
+
+
+## When a flexed thigh presses against the pelvis, the wool and the skin fold on
+## different joints and bare skin comes through. So trousers cover this part from
+## the moment a person is in the world. Waistband, knees, hands, points and shapes
+## stay, and a person that is only built keeps the whole body.
+static func cover_thighs(skeleton: Skeleton3D) -> void:
+	var pants := skeleton.get_node_or_null(CharacterFactory.EQUIP_PREFIX + "pants_wool") as MeshInstance3D
+	var body := CharacterFactory.find_skinned_mesh(skeleton)
+	if pants == null or not pants.visible or body == null:
+		return
+	var key := [body.mesh, "thighs"]
+	if key not in _uncovered:
+		_uncovered[key] = without(body.mesh as ArrayMesh, func(point: Vector3) -> bool:
+			return absf(point.x) < WAIST_HALF_WIDTH and point.y > THIGH_FROM and point.y < THIGH_TO)
+	_swap(body, _uncovered[key])

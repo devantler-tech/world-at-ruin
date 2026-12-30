@@ -1,0 +1,10 @@
+{
+  "date": "2026-12-29",
+  "notes": [
+    "The raised stone preview uses less memory while the world loads. Your boots still meet the same steps and gaps.",
+    "Torches deep inside the cave no longer make the game draw the outdoor ground again. The entrance stays lit.",
+    "The preview stays off by default. Some edges still look freshly cut, and a shallow step can be hard to see in dim light."
+  ],
+  "title": "Raised stone takes less memory to build",
+  "version": "next"
+}

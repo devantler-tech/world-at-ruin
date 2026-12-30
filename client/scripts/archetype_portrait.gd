@@ -72,6 +72,9 @@ func setup(p_preset_name: String) -> void:
 	set_process(false)
 	stretch = true
 	custom_minimum_size = Vector2(SIZE.x, SIZE.y)
+	# A finished portrait stops rendering, so a taller caption beside it must
+	# not stretch it: a new size would clear the picture.
+	size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	# The button beside the portrait owns the input for this archetype. Without
 	# this the container would swallow clicks aimed at the choice it depicts.
 	mouse_filter = Control.MOUSE_FILTER_IGNORE

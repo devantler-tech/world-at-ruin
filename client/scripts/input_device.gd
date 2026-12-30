@@ -19,8 +19,8 @@ extends Node
 ## rebinding in `Player.ensure_input_actions()` therefore moves the on-screen
 ## text with it, and the two cannot drift apart.
 
-## Emitted only when the class actually changes, so a HUD can rebuild on it
-## without re-rendering on every keystroke.
+## Emitted on a device change or when settings refresh the bindings.
+## The HUD and creator both derive their prompts from this signal.
 signal device_changed(device: int)
 
 ## Device classes. Keyboard and mouse are one class on purpose: they are a
@@ -154,6 +154,9 @@ static func action_prompt(action: StringName, device: int, text: String) -> Stri
 static func hint_line(device: int) -> String:
 	var parts := PackedStringArray()
 	for row: Dictionary in HINTS:
+		if row.verb == "release mouse" and OS.get_environment("WAR_SETTINGS") == "1":
+			parts.append("Start settings" if device == PAD else "Escape / right click settings")
+			continue
 		var label := _row_label(row, device)
 		if label != "":
 			parts.append("%s %s" % [label, row["verb"]])
@@ -199,7 +202,7 @@ static func _event_label(event: InputEvent, device: int) -> String:
 		return "" if code == KEY_NONE else OS.get_keycode_string(code)
 	var button := event as InputEventJoypadButton
 	if button != null:
-		return String(PAD_BUTTON_NAMES.get(button.button_index, ""))
+		return GameBindings.pad_name(button.button_index)
 	var motion := event as InputEventJoypadMotion
 	if motion != null:
 		return String(PAD_AXIS_NAMES.get(motion.axis, ""))

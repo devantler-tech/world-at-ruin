@@ -483,26 +483,25 @@ why the ragged end of the range is specified here first.
 subsurface softness and tonal variation. Right now they share one shading response, which is why
 the wanderer reads as a mannequin wearing painted-on clothes.
 
-**Stance and motion (#224).** The standing body carries weight on one leg, hangs its arms
-asymmetrically and breathes. Ordinary walking has opposing legs, a flexed swing knee and
-counter-swung arms following distance travelled. Sprinting uses a distinct run: the elbows carry folded and drive
-— a channel the walk holds straight — and the knees keep a standing bias so neither ever reaches the
-walk's planted pose, with a longer stride so speed comes from ground covered per step rather than
-step rate. Pressing or releasing sprint crossfades every driven bone channel over 0.24 seconds
-while the shared stride phase continues. Vertical velocity drives push-off, a bilateral apex tuck
-and a landing-ready descent. The displayed pose eases between rest, travel and air over 0.18 seconds.
-Landing anticipation and impact, directional lean and turn poses remain unauthored. Both gaits
-plant their feet: a foot that is down stays
-where it landed while the body passes over it, and in swing it is carried forward, over a pelvis
-lowered a few centimetres. At 6 and 10.5 m/s with these strides a leg can stay down for only about a
-quarter (walk) and a fifth (run) of each cycle, so both gaits have a flight phase between steps.
-Driven through the real controller they hold 300 and 350 steps a minute, and a foot that is down
-moves at 6% and 5% of body speed ([planted-feet evidence](../evidence/issue-904-planted-feet/README.md)).
-A planted foot stands on the terrain under it, with the pelvis lowered further for the downhill leg,
-so on a slope it no longer sinks into the rise or hangs over the dip; it follows the ground's height,
-not its tilt ([terrain-feet evidence](../evidence/issue-909-terrain-feet/README.md)).
-The standing pose rests both feet on the terrain under them the same way
-([standing-feet evidence](../evidence/issue-1638-standing-feet/README.md)).
+**Stance and motion (#224).** At rest, read the weight over one leg before
+looking for movement. Check the hands against the trousers, the opposite
+slopes of the shoulders and belt and the occasional glance. The Elder and
+the Brute should read differently even in silhouette. From the side, the leg
+under the weight should be nearly straight.
+
+On the stick, look for a short time with both shoes down. At normal keyboard
+speed look for open ground under both feet. At 1.6, 6 and 10.5 m/s the target
+strides are 1.42, 4.1 and 4.9 m. The ankle moves around its heel and forefoot
+during support. Follow the point touching the ground when looking for slip.
+The chest should turn against the hips while the opposite elbow leads the
+knee. Watch the shoulders overtake the belt on starting, tip into a corner
+and move back on release. The knees should absorb the landing before the
+character recovers. Check sharp reversals separately for a sliding shoe.
+
+The [before and after clips](../evidence/issue-224-motion/README.md) show all
+of this, with [the measurements](../evidence/issue-224-motion/SUPPORT.md) and
+their limits. The capture tool keeps its old labels `walk` and `run` for the
+controller's 6 and 10.5 m/s settings.
 
 **Motion reference.** The [Kingmakers announcement trailer from
 1:06–1:10](https://www.youtube.com/watch?v=OvezgDni8z4&t=66s) anchors a readable full-body sprint and

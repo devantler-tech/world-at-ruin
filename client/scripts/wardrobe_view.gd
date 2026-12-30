@@ -12,6 +12,9 @@ const REGIONS := {
 
 var _creator: CharacterCreator
 var _portrait: WardrobePortrait
+## Set while the player reads with larger text: the rows start below the hint,
+## however many lines it takes.
+var enlarged := false
 var _plate := Panel.new()
 var _groups := VBoxContainer.new()
 var _cards := VBoxContainer.new()
@@ -124,6 +127,9 @@ func _fit_sections() -> void:
 	_title.size = Vector2(split - margin * 2, roundf(30 * s))
 	_hint.position = Vector2(margin, roundf(41 * s))
 	_hint.size = Vector2(_title.size.x, roundf(22 * s))
+	if enlarged:
+		_hint.position.y = maxf(_hint.position.y, _title.position.y + _title.get_minimum_size().y)
+		top = maxf(top, _hint.position.y + _hint.get_minimum_size().y + roundf(3 * s))
 	_groups.position = Vector2(margin, top)
 	_groups.size = Vector2(region_width, bottom - top)
 	_cards.position = Vector2(margin * 2 + region_width, top)

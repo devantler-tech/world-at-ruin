@@ -112,11 +112,12 @@ func sync(store: ReplicaStore) -> void:
 			_detail.refresh(get_viewport(), _markers, false)
 		if _quiet_sec < STILL_AFTER_SEC:
 			_quiet_sec += get_process_delta_time()
-			if _quiet_sec >= STILL_AFTER_SEC:
-				for marker: ReplicaBody in _markers.values():
-					marker.stand()
+		if _quiet_sec >= STILL_AFTER_SEC:
+			for marker: ReplicaBody in _markers.values():
+				marker.stand(get_process_delta_time())
 		return
 	_quiet_sec = 0.0
+	var ticks := maxi(1, store.tick() - _last_tick) if store == _last_store else 1
 	_last_store = store
 	_last_tick = store.tick()
 	# Check the O(1) table count before ids() copies and sorts the keys, and
@@ -171,7 +172,7 @@ func sync(store: ReplicaStore) -> void:
 			float(e["y"]) / MM_PER_M,
 			float(e["z"]) / MM_PER_M,
 		)
-		marker.place(at, radius_m, ground_height_provider, entering)
+		marker.place(at, radius_m, ground_height_provider, entering, float(ticks) / GroundStep.TICK_HZ)
 	for id: Variant in _markers.keys():
 		if not live.has(id):
 			_free_marker(id as int)

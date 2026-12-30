@@ -363,8 +363,8 @@ const GAIT_TRANSITION_REFERENCE := (
 	"https://www.youtube.com/watch?v=OvezgDni8z4&t=66s"
 )
 const GAIT_TRANSITION_REMAINING_GAP := (
-	"walk and run now crossfade; authored starts, stops, turns, directional lean " +
-	"and landing impact remain open"
+	"A run and sprint share one contact phase. " +
+	"A sharp reversal can still slide a shoe outside its slowest moment."
 )
 
 ## The `gait_drive` scenario (#516): the real controller, not posed phases.
@@ -383,18 +383,12 @@ const GAIT_TRANSITION_REMAINING_GAP := (
 ## never at times; and a rehearsal drive runs the whole plan first at a
 ## different step-per-tick rate with no rendering in between, then the
 ## photographed drive must reproduce its per-step trace exactly.
-##
-## Where it runs: a straight line on open ground north-east of the shrine,
-## chosen by sweeping every 2 m grid start within 40 m of the shrine against 16
-## headings for 21 m of clear ground — 3 m more than the drive covers. Its
-## surface varies 0.25 m end to end with no local grade above 4.2 degrees, it
-## stays 24 m from the shrine (outside its 14 m discovery reach, so no toast
-## lands mid-sequence), at least 9 m from every settler, drifter and hound, and
-## no static collider sits within a body's width of it.
+## The longer 6 and 10.5 m/s strides require a longer unblocked lane.
+## Start four metres further south, on the same heading.
 ## Before it drives, the tool re-checks that line against the live world with
 ## [method gait_drive_path_problems]; while it drives, a measured segment that
 ## falls short of the controller's own speed fails as an obstructed path.
-const DRIVE_START := Vector2(22.0, 40.0)
+const DRIVE_START := Vector2(22.0, 44.0)
 const DRIVE_HEADING := Vector2(-0.382683, -0.923880)
 ## Steps with no input after placing the body, so both drives begin from the
 ## same rest on the ground whatever the body was doing before.

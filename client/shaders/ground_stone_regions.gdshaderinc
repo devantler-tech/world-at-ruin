@@ -3,24 +3,20 @@ uniform vec3 stone_region_sites[9];
 uniform vec2 stone_region_profiles[4];
 uniform float stone_region_blend_band = 9.0;
 
-// Regional exposure never re-deals the cellular stone identities or their substance.
-// Blend all competing regions, taking each region's strongest site once. Summing
-// same-region sites would create a density seam where their Voronoi cells meet.
+// A site's weight falls with distance, so only the closest site in each
+// region can supply its weight. Keep the four distances in profile order.
 vec2 regional_stone_thresholds(vec2 at) {
-	float nearest = 1e20;
+	vec4 closest = vec4(1e20);
 	for (int i = 0; i < 9; i++) {
-		nearest = min(nearest, distance(at, stone_region_sites[i].xy));
+		vec3 site = stone_region_sites[i];
+		float d = distance(at, site.xy);
+		int region = int(site.z);
+		closest = min(closest, vec4(
+			region == 0 ? d : 1e20, region == 1 ? d : 1e20,
+			region == 2 ? d : 1e20, region == 3 ? d : 1e20));
 	}
-	float weights[4];
-	for (int r = 0; r < 4; r++) {
-		weights[r] = 0.0;
-	}
-	for (int i = 0; i < 9; i++) {
-		int r = int(stone_region_sites[i].z);
-		float w = max(0.0, 1.0 - (distance(at, stone_region_sites[i].xy) - nearest)
-			/ stone_region_blend_band);
-		weights[r] = max(weights[r], w);
-	}
+	float nearest = min(min(closest.x, closest.y), min(closest.z, closest.w));
+	vec4 weights = max(vec4(0.0), vec4(1.0) - (closest - vec4(nearest)) / stone_region_blend_band);
 	vec2 profile = vec2(0.0);
 	float total = 0.0;
 	for (int r = 0; r < 4; r++) {
