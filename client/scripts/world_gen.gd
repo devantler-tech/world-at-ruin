@@ -569,6 +569,13 @@ func _build_ground_plates() -> void:
 	var mi := MeshInstance3D.new()
 	mi.name = GROUND_PLATES_NODE
 	mi.mesh = mesh
+	# Give the shared shader the original grid so it can locate the foot of
+	# each lip. Keep every generated vertex stream and collision face intact.
+	var grid := Image.create_from_data(
+		QUADS + 1, QUADS + 1, false, Image.FORMAT_RF, _heights.to_byte_array())
+	_terrain_material.set_shader_parameter("bed_heights", ImageTexture.create_from_image(grid))
+	_terrain_material.set_shader_parameter("bed_size", SIZE)
+	mi.set_instance_shader_parameter("raised_stone", true)
 	# No cast shadow: the lips are 6–14 cm, their side faces already darken by
 	# the sun's angle, and the shadow passes were most of the overlay's cost —
 	# measured with plate_geometry_budget at 1280×720 on Apple M2 Pro, the
