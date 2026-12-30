@@ -76,6 +76,13 @@ The view is ready for opt-in comparison, so it stays behind `WAR_WARDROBE=1`. Th
 is most visible in the simple lettering and the oldest, smoother equipment
 icons. A later compatible reader is needed for the Session choices to persist.
 
+The [later creator comparison](../issue-1985-creator/README.md) shows the
+worked-metal panels and wedge-cut title. For the current checkout, the native
+source capture pairs the normal Torso screen with a frame in which the title
+is transparent at 800 × 450 and 1920 × 1080. The capture checks for a difference
+inside the title bounds. The two pairs let a reviewer judge the lettering and
+the panel at both sizes without treating movement in the portrait as evidence.
+
 ## Reproduce
 
 Run from the repository root using Godot `4.8.stable.official.6b1d9928d`.
