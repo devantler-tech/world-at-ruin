@@ -210,15 +210,18 @@ func _ready() -> void:
 	for _i in WARMUP_FRAMES:
 		await get_tree().process_frame
 
+	if not await FrameMetrics.wait_for_ground(_main):
+		_fail("stone paint did not finish before the relief sweep")
+		return
 	var mat := _terrain_material()
 	if mat == null:
 		_fail("no terrain ShaderMaterial under World/Terrain — nothing to measure")
 		return
 	_quiet_the_world()
 
-	# The treatment is opt-in and default-off, so it has to be asserted here or
-	# every reading below would be of ground that has no plates and no seams.
-	mat.set_shader_parameter("plates_enabled", true)
+	# Bare boots have only the live shader. Enable its seam term explicitly.
+	if mat == FrameMetrics.terrain_material(_main):
+		mat.set_shader_parameter("plates_enabled", true)
 	var shipping_relief := _shipping_relief(mat)
 	if shipping_relief <= 0.0:
 		_fail("crack_relief ships at %.3f — there is no relief to measure, and every "
@@ -537,7 +540,8 @@ func _steepest_ground() -> Variant:
 
 
 func _terrain_material() -> ShaderMaterial:
-	return FrameMetrics.terrain_material(_main)
+	var terrain := _main.get_node_or_null("World/Terrain") as MeshInstance3D
+	return terrain.get_active_material(0) as ShaderMaterial if terrain and terrain.mesh else null
 
 
 func _fail(message: String) -> void:

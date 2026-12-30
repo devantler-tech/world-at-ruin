@@ -1,6 +1,6 @@
 class_name ExposedSlabField
 extends RefCounted
-## Pure CPU representation of the opt-in exposed-stone slab field.
+## Pure CPU representation of the exposed-stone slab field.
 ##
 ## The arithmetic in this first slice matches the shipping terrain shader for
 ## the current world: one 3×3 jittered-cell ownership search, the same
@@ -157,7 +157,7 @@ func ground_drift(world_xz: Vector2) -> float:
 	return _stone_drift(world_xz, DRIFT_SCALE)
 
 
-## The terrain shader's slope-aware bare-rock term on the opt-in path, mirrored
+## The terrain shader's slope-aware bare-rock term on the stone path, mirrored
 ## in binary32: `smoothstep(-aw, aw, slope + (drift - 0.5) * 0.22 - rock_slope)`
 ## with `aw` the ash contact width. `slope` is `1 - normal.y` of the flat-shaded
 ## terrain triangle, which is what the shader's `world_normal` carries, so static

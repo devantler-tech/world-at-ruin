@@ -269,7 +269,7 @@ func _after_draw() -> void:
 	_paint = ShaderMaterial.new()
 	_paint.shader = preload("res://shaders/stone_paint.gdshader")
 	for key in ["bed_heights", "region_stone_enabled", "stone_region_sites",
-			"stone_region_profiles", "stone_region_blend_band", "albedo_probe"]:
+			"stone_region_profiles", "stone_region_blend_band", "albedo_probe", "crack_relief"]:
 		var value: Variant = _terrain.get_shader_parameter(key)
 		if value != null:
 			_paint.set_shader_parameter(key, value)

@@ -77,9 +77,8 @@ const COL_EMBER := Color(1.0, 0.55, 0.18)
 ## Returned by surface_height_at outside the terrain grid: "no ground here".
 const NO_GROUND := -1.0e6
 
-## The opt-in raised exposed-stone overlay (#547, ADR 0001): one batched
-## `MeshInstance3D` sharing the terrain material, present only under
-## `WAR_GROUND_PLATES=1`.
+## The raised stone overlay (#547, ADR 0001) shares the terrain material.
+## Set `WAR_GROUND_PLATES=0` to boot without it.
 const GROUND_PLATES_NODE := "GroundPlates"
 ## The overlay's collision (#548): one static body whose trimesh is built from the
 ## very mesh the player sees, so the walked surface and the visible one cannot
@@ -425,12 +424,7 @@ func _build_terrain() -> void:
 	# carry (procedural, no textures — same approach as the cave rock).
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/terrain.gdshader")
-	# The plate treatment (#261) is opt-in until it clears the quality bar:
-	# player-visible art that still reads as unfinished does not ship
-	# default-on (product law 2). With it off the shader folds every
-	# plate-derived term back to the previous ash/rock surface, so a default
-	# boot is unchanged.
-	_ground_plates_enabled = OS.get_environment("WAR_GROUND_PLATES") == "1"
+	_ground_plates_enabled = GroundRegions.plates_at_boot()
 	mat.set_shader_parameter("plates_enabled", _ground_plates_enabled)
 	GroundRegions.configure_stone(mat, _region_sites, _region_stone_enabled)
 	_terrain_material = mat

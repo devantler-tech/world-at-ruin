@@ -1,6 +1,6 @@
 class_name ExposedSlabGeometry
 extends RefCounted
-## Batched raised tops and closed lip faces for the opt-in exposed-stone slab
+## Batched raised tops and closed lip faces for the exposed-stone slab
 ## field (#547, ADR 0001).
 ##
 ## The terrain shader paints the slabs; this gives them THICKNESS. Every slab the
@@ -24,7 +24,7 @@ extends RefCounted
 ## at the same crossings so their bottom edge follows the ground rather than
 ## cutting a chord through it.
 ##
-## Default-off. With `WAR_GROUND_PLATES` unset nothing here runs; with it set the
+## With `WAR_GROUND_PLATES=0` nothing here runs. Even with raised stone the
 ## base terrain, its collision, world height, cave and foliage placement are
 ## untouched, because this only ADDS an overlay above the ground. `WorldGen`
 ## builds the tops' collision from this very mesh and reads their heights back

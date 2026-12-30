@@ -187,6 +187,9 @@ func _ready() -> void:
 	for i in WARMUP_FRAMES:
 		await get_tree().process_frame
 
+	if not await FrameMetrics.wait_for_ground(main):
+		_fail("stone paint did not finish before the atmosphere comparison")
+		return
 	if not _bind(main):
 		return
 

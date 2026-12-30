@@ -232,6 +232,22 @@ static func quiet_terrain(main: Node, mover_names: Array[String], hide_canvases:
 	return hidden
 
 
+## A fixed warmup can end before asynchronous tile transfers do. Start a
+## comparison only once the ground material will stay put for both readings.
+static func wait_for_ground(main: Node) -> bool:
+	if not main.has_node("World/StonePaintTiles"):
+		return true
+	var material := terrain_material(main)
+	if not material:
+		return false
+	for _frame in 2048:
+		if material.get_shader_parameter("stone_tiles_ready"):
+			return true
+		await main.get_tree().process_frame
+	return false
+
+
+## Return the original material for tools that toggle the entire treatment.
 static func terrain_material(main: Node) -> ShaderMaterial:
 	var terrain := main.get_node_or_null("World/Terrain") as MeshInstance3D
 	if terrain == null or terrain.mesh == null:

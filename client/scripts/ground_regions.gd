@@ -518,6 +518,12 @@ static func _stone_profile(region: Dictionary) -> Vector2:
 	return Vector2(1.0 - float(region[&"stone_density"]), 1.0 - float(region[&"stone_scour"]))
 
 
+## Terrain and cave contact must agree before the first frame. An ordinary
+## launch gets raised stone. An explicit override still accepts only "1" as on.
+static func plates_at_boot() -> bool:
+	return not OS.has_environment("WAR_GROUND_PLATES") or OS.get_environment("WAR_GROUND_PLATES") == "1"
+
+
 ## Both ground shaders consume the same data and all-region weighting.
 static func configure_stone(material: ShaderMaterial, region_sites: Array[Site],
 		enabled: bool) -> void:
