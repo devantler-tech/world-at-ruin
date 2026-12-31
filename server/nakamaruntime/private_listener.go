@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"syscall"
 	"time"
 
 	"github.com/devantler-tech/world-at-ruin/server/internal/handoffidentity"
@@ -197,6 +198,10 @@ type privateListener struct {
 	done     chan struct{}
 }
 
+// errClaimsAddressInUse tells an occupied address from other startup failures. It
+// names no address.
+var errClaimsAddressInUse = errors.New("nakama handoff: private listener address already in use")
+
 // preparePrivateListener reserves the socket without accepting work. Serving
 // starts only after runtime registration has succeeded; rollback closes it.
 func preparePrivateListener(cfg privateConfig, life context.Context, gate *handlerGate, handler http.Handler) (*privateListener, error) {
@@ -208,6 +213,9 @@ func preparePrivateListener(cfg privateConfig, life context.Context, gate *handl
 		return nil, err
 	}
 	listener, err := (&net.ListenConfig{}).Listen(life, "tcp", cfg.address)
+	if errors.Is(err, syscall.EADDRINUSE) {
+		return nil, errClaimsAddressInUse
+	}
 	if err != nil {
 		return nil, errors.New("nakama handoff: private listener unavailable")
 	}
