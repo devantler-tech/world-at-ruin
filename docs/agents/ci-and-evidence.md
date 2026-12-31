@@ -262,8 +262,8 @@ the permanent blocking policy.
     mutation, retry, stale-session,
     real-boot and exit-flush probes. The stage selector does not replace
     the retained-reader release proof required by #658; see ADR 0003 and the active routing in ADR 0062.
-  - `go-vulnerability-scan.yaml` (`push` to `main`) scans both Go modules under their own declared
-    toolchains. It is the post-merge liveness signal for newly published advisories against code
+  - `go-vulnerability-scan.yaml` (`push` to `main`) scans the Go modules, and the native Nakama lock
+    that Dependabot leaves alone, under their own declared toolchains. It is the post-merge liveness signal for newly published advisories against code
     already on the default branch.
   - `dependabot-server-tidy.yaml` (hourly `schedule` from `main`, plus `workflow_dispatch`) runs
     `go mod tidy` in every module that replaces the server module with the local tree, on each

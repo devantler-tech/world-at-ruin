@@ -7,7 +7,9 @@
 
 - **Native Nakama acceptance:** the separate generated `server/nakama-runtime/go.mod`/`go.sum`
   graph builds Nakama 3.40 and its WAR plugin with runtime API 1.47, exact Go 1.27.5
-  and native CGO. Keep the ordinary server graph intact. The explicitly experimental
+  and native CGO. Keep the ordinary server graph intact. Dependabot is told to ignore
+  this lock, because it would empty it (#1710). When a vulnerability scan names it, update it
+  by hand: from `server/`, run `go get -modfile=nakama-runtime/go.mod <module>@<version>`. The explicitly experimental
   `server/Dockerfile.nakama-native` image is unpublished;
   `tools/smoke-nakama-native.sh <local-image> --experimental` requires every named
   scenario against fresh disposable PostgreSQL databases, including the built
