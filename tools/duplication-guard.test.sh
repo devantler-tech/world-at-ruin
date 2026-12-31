@@ -381,7 +381,11 @@ write_module gamma v2.0.0-20261222101500-0123456789ab
 bump_refused new-module 'a dependency block copied into a new Go module'
 git rm --cached --quiet gamma/go.mod
 rm -r gamma
+write_module alpha v1.3.0 'example.com/added v1.0.0'
+write_module beta v1.3.0 'example.com/added v1.0.0'
+bump_refused new-dependency 'a direct dependency newly shared by two Go modules'
 write_module alpha v1.3.0 'example.com/added v1.0.0 // indirect'
 write_module beta v1.3.0 'example.com/added v1.0.0 // indirect'
-bump_refused new-dependency 'a dependency newly shared by two Go modules'
-echo 'TEST PASS — real pinned scanner rejects added clones and stale entries; cleanup, frozen-reference splits and Go module version bumps pass'
+bump_check new-indirect
+[ "$(clones_in new-indirect)" = 1 ] # one block that holds the new line in both files
+echo 'TEST PASS — real pinned scanner rejects added clones and stale entries; cleanup, frozen-reference splits, Go module version bumps and shared indirect additions pass'

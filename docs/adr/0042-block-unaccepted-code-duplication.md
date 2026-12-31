@@ -78,11 +78,17 @@ Clones between two `go.mod` files are therefore still scanned, counted and
 reported, but judged by dependency instead of by hash. Each complete line in the
 clone must already be in both files at the base revision, ignoring its version
 and trailing comment, and no more often now than there. A block copied into a new
-module, or a dependency newly added to two modules, still fails. That includes an
-indirect dependency an update adds to several modules (#1938). The base
-files are compared rather than the base scan because a bump in one module splits a
-shared block and the same bump in its sibling makes it whole again. The generator
-writes no catalog entry for these pairs. Unreadable files and an unknown base fail.
+module, or a direct dependency newly added to two modules, still fails.
+
+An indirect dependency new to both files passes when the clone also holds a
+dependency both already shared, and each file lists the new one once (#1938). Go
+writes these lines itself when an update needs them, so no module can leave them
+out, and refusing them would hold back a security update with no way to fix it.
+The marker is Go's own `// indirect` comment, and both files must carry it.
+
+The base files are compared rather than the base scan because a bump in one module
+splits a shared block and the same bump in its sibling makes it whole again. The
+generator writes no catalog entry for these pairs. Unreadable files and an unknown base fail.
 
 ## Cleanup and final state
 
