@@ -1256,7 +1256,7 @@ jobs:
         id: capture-exported
         if: needs.detect-visual-changes.outputs.export_affecting == 'true'
         timeout-minutes: 15
-        uses: devantler-tech/world-at-ruin/.github/actions/capture-exported-head@a181975f3162405aad489e2251e53b907bdb0d8a
+        uses: devantler-tech/world-at-ruin/.github/actions/capture-exported-head@16df3efa609555e3cb78faf9293c957e9798558b
         with:
           archive-sha256: ${{ steps.export-client.outputs.archive-sha256 }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -1419,7 +1419,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Tolerate sites that refuse or do not answer
-        uses: devantler-tech/.github/.github/actions/tolerate-unavailable-sites@69d25d729b6e62abb0a724da8d29c4af254aa47e # v28.18.0
+        uses: devantler-tech/.github/.github/actions/tolerate-unavailable-sites@fb2dd18985956c408492ac541e57445ec1edc0fa # v28.22.2
       - name: Lint
         uses: oxsecurity/megalinter/flavors/go@f2fe8c1cba37091848df3e524066c8c23ef353ed # v10.2.0
         env:
@@ -1438,7 +1438,7 @@ jobs:
         if: ${{ !cancelled() }}
         # Only shows the list, so it must not fail a scan that passed.
         continue-on-error: true
-        uses: devantler-tech/.github/.github/actions/show-unchecked-links@69d25d729b6e62abb0a724da8d29c4af254aa47e # v28.18.0
+        uses: devantler-tech/.github/.github/actions/show-unchecked-links@fb2dd18985956c408492ac541e57445ec1edc0fa # v28.22.2
 
   duplication-gate:
     name: Block new code duplication
@@ -2900,13 +2900,13 @@ jobs:
     steps:
       - name: Capture the baked cloth comparison
         timeout-minutes: 15
-        uses: devantler-tech/world-at-ruin/.github/actions/capture-cloth-comparison@a181975f3162405aad489e2251e53b907bdb0d8a
+        uses: devantler-tech/world-at-ruin/.github/actions/capture-cloth-comparison@16df3efa609555e3cb78faf9293c957e9798558b
         with:
           mode: "off"
       - name: Capture the woven cloth default
         if: always() && !cancelled()
         timeout-minutes: 15
-        uses: devantler-tech/world-at-ruin/.github/actions/capture-cloth-comparison@a181975f3162405aad489e2251e53b907bdb0d8a
+        uses: devantler-tech/world-at-ruin/.github/actions/capture-cloth-comparison@16df3efa609555e3cb78faf9293c957e9798558b
         with:
           mode: "on"
 
@@ -3090,7 +3090,7 @@ jobs:
           CLOTH_RESULT: ${{ needs.frame-capture-cloth.result }}
           EVENT_NAME: ${{ github.event_name }}
         run: bash tools/client-proof-gate.sh
-      - uses: devantler-tech/.github/actions/aggregate-job-checks@69d25d729b6e62abb0a724da8d29c4af254aa47e # v28.18.0
+      - uses: devantler-tech/.github/actions/aggregate-job-checks@fb2dd18985956c408492ac541e57445ec1edc0fa # v28.22.2
         with:
           check-workflow-startup: "true"
           # The capture jobs and detect-visual-changes are
