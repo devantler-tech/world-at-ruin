@@ -38,6 +38,19 @@ updates:
       default-days: 7
       semver-major-days: 14
 
+  # Not a module of its own: this is a second lock for /server, read with -modfile.
+  # Dependabot tidies it as an empty module and removes every requirement (#1710), so it
+  # must not touch it. Its Go vulnerability scans report what needs an update; the update
+  # is made by hand from server/, see docs/agents/server.md.
+  - package-ecosystem: gomod
+    directory: /server/nakama-runtime
+    schedule:
+      interval: daily
+    cooldown:
+      default-days: 7
+    ignore:
+      - dependency-name: "*"
+
   # Workflow validation is an independent Go tool, not part of the game server.
   - package-ecosystem: gomod
     directory: /.github/scripts/release-credential-boundary
