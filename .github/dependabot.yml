@@ -46,6 +46,8 @@ updates:
     directory: /server/nakama-runtime
     schedule:
       interval: daily
+    cooldown:
+      default-days: 7
     ignore:
       - dependency-name: "*"
 
