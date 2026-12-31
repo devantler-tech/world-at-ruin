@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=https://devantler.tech/schemas/devantler-tech.schema.json
 ---
 applications:
   - key: world-at-ruin
