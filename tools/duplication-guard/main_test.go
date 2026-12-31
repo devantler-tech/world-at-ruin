@@ -630,7 +630,8 @@ func TestGenerationKeepsAnEmptyCatalogAnUpdate(t *testing.T) {
 
 // TestModuleBlockMayOnlyShareWhatTheBaseShared judges a clone between two go.mod
 // files by its dependency lines: each must already be in both files at the base,
-// whatever its version, and appear no more often now than it did there.
+// whatever its version, and appear no more often now than it did there. Only an
+// indirect dependency that Go added to both, beside one they shared, may be new.
 func TestModuleBlockMayOnlyShareWhatTheBaseShared(t *testing.T) {
 	module := func(lines ...string) string {
 		return "module example.com/m\n\nrequire (\n\t" + strings.Join(lines, "\n\t") + "\n)\n"
@@ -661,6 +662,21 @@ func TestModuleBlockMayOnlyShareWhatTheBaseShared(t *testing.T) {
 		{name: "a dependency new to both is refused", want: refused, start: 4, end: 7,
 			alpha: module("example.com/a v1.0.0", "example.com/b v1.0.0 // indirect", "example.com/n v1.0.0", "example.com/c v1.0.0"),
 			beta:  module("example.com/a v1.0.0", "example.com/b v1.0.0 // indirect", "example.com/n v1.0.0", "example.com/c v1.0.0")},
+		{name: "an indirect dependency new to both passes in a shared block", start: 4, end: 7,
+			alpha: module("example.com/a v1.0.0", "example.com/b v1.0.0 // indirect", "example.com/n v1.0.0 // indirect", "example.com/c v1.0.0"),
+			beta:  module("example.com/a v1.0.0", "example.com/b v1.0.0 // indirect", "example.com/n v1.0.0 // indirect", "example.com/c v1.0.0")},
+		{name: "an indirect dependency new to both is refused when one needs it directly", want: refused, start: 4, end: 7,
+			alpha: module("example.com/a v1.0.0", "example.com/b v1.0.0 // indirect", "example.com/n v1.0.0 // indirect", "example.com/c v1.0.0"),
+			beta:  module("example.com/a v1.0.0", "example.com/b v1.0.0 // indirect", "example.com/n v1.0.0", "example.com/c v1.0.0")},
+		{name: "a comment that only mentions indirect does not mark it", want: refused, start: 4, end: 7,
+			alpha: module("example.com/a v1.0.0", "example.com/b v1.0.0 // indirect", "example.com/n v1.0.0 // not indirect", "example.com/c v1.0.0"),
+			beta:  module("example.com/a v1.0.0", "example.com/b v1.0.0 // indirect", "example.com/n v1.0.0 // not indirect", "example.com/c v1.0.0")},
+		{name: "new indirect dependencies without a shared one are refused", want: refused, start: 7, end: 8,
+			alpha: module("example.com/a v1.0.0", "example.com/b v1.0.0 // indirect", "example.com/c v1.0.0", "example.com/n v1.0.0 // indirect", "example.com/o v1.0.0 // indirect"),
+			beta:  module("example.com/a v1.0.0", "example.com/b v1.0.0 // indirect", "example.com/c v1.0.0", "example.com/n v1.0.0 // indirect", "example.com/o v1.0.0 // indirect")},
+		{name: "a new indirect dependency listed twice is refused", want: refused, start: 4, end: 7,
+			alpha: module("example.com/a v1.0.0", "example.com/b v1.0.0 // indirect", "example.com/n v1.0.0 // indirect", "example.com/c v1.0.0", "example.com/n v1.0.1 // indirect"),
+			beta:  module("example.com/a v1.0.0", "example.com/b v1.0.0 // indirect", "example.com/n v1.0.0 // indirect", "example.com/c v1.0.0")},
 		{name: "a dependency new to one is refused", want: refused, start: 4, end: 6,
 			alpha: module("example.com/a v1.0.0", "example.com/n v1.0.0", "example.com/c v1.0.0"),
 			beta:  module("example.com/a v1.0.0", "example.com/n v1.0.0", "example.com/c v1.0.0")},

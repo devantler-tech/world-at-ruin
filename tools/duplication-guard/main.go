@@ -44,6 +44,8 @@ var (
 	moduleVersion   = regexp.MustCompile(`\sv[0-9]+\.[0-9]+\.[0-9]+\S*`)
 	moduleToolchain = regexp.MustCompile(`^(go|toolchain)\s+\S+$`)
 	moduleSyntax    = regexp.MustCompile(`^(?:|[()]|[a-z]+ \()$`)
+	// Go writes this comment itself on a requirement that only other modules need.
+	moduleIndirect = regexp.MustCompile(`\s//\s*indirect\s*(?:;.*)?$`)
 )
 
 // Hash of the catalog measured by jscpd 5.4.2 on the exact protected adoption
@@ -505,9 +507,11 @@ func moduleLines(data []byte) []string {
 
 // moduleSharedAtBase accepts a clone between two go.mod files only when both files
 // already held every dependency line in it at the base revision, at any version and
-// at least as often as now. The files are compared, not an earlier scan: a bump in
-// one module splits a shared block, and the same bump in its sibling makes the block
-// whole again without adding anything to it. A first or last line that differs is
+// at least as often as now. A line that is new may also pass when Go added it as an
+// indirect requirement to both, once each, inside a block that still holds a dependency
+// both already shared: no module can leave that line out. The files are compared, not
+// an earlier scan: a bump in one module splits a shared block, and the same bump in its
+// sibling makes the block whole again without adding anything to it. A first or last line that differs is
 // only partly inside the clone, so it is not a shared dependency. Anything that
 // cannot be read is refused.
 func moduleSharedAtBase(copy clone, revision string) bool {
@@ -517,6 +521,7 @@ func moduleSharedAtBase(copy clone, revision string) bool {
 	sides := [2]location{copy.First, copy.Second}
 	var blocks [2][]string
 	var head, base [2]map[string]int
+	var indirect [2]map[string]bool
 	for i, side := range sides {
 		current, err := os.ReadFile(side.Name)
 		before, ok := atRevision(revision, side.Name)
@@ -529,6 +534,12 @@ func moduleSharedAtBase(copy clone, revision string) bool {
 		}
 		blocks[i] = lines[side.Start-1 : side.End]
 		head[i], base[i] = make(map[string]int), make(map[string]int)
+		indirect[i] = make(map[string]bool)
+		for n, line := range strings.Split(string(current), "\n") {
+			if moduleIndirect.MatchString(line) {
+				indirect[i][lines[n]] = true
+			}
+		}
 		for _, line := range lines {
 			head[i][line]++
 		}
@@ -551,6 +562,9 @@ func moduleSharedAtBase(copy clone, revision string) bool {
 			continue
 		}
 		if head[0][line] > base[0][line] || head[1][line] > base[1][line] {
+			if head[0][line] == 1 && head[1][line] == 1 && indirect[0][line] && indirect[1][line] {
+				continue
+			}
 			return false
 		}
 		shared++
