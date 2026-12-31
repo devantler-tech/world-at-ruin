@@ -106,6 +106,9 @@ func initializeWithClaimsMaterial(ctx context.Context, nk runtime.NakamaModule, 
 	if err != nil {
 		cancel()
 		closeDependencies()
+		if errors.Is(err, errClaimsAddressInUse) {
+			return errClaimsAddressInUse
+		}
 		return errors.New("nakama handoff: configure private listener")
 	}
 	rollback := func() {

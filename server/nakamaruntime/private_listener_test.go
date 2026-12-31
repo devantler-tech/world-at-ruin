@@ -110,6 +110,9 @@ func TestPrivateListenerConfigurationAndStartupRollback(t *testing.T) {
 				if err == nil || strings.Contains(err.Error(), "private-missing-credential") || strings.Contains(err.Error(), "private registration error") {
 					t.Fatalf("startup error absent or leaked: %v", err)
 				}
+				if inUse := errors.Is(err, errClaimsAddressInUse); inUse != (stage == "occupied") {
+					t.Fatalf("startup error names an occupied address=%t: %v", inUse, err)
+				}
 				if r.rpc != nil {
 					if _, err := r.rpc(signedContext(), nil, nil, f.storage, `{}`); err == nil {
 						t.Fatal("failed startup left a serving RPC")
@@ -562,17 +565,9 @@ func newListenerFixture(t *testing.T) listenerFixture {
 	t.Helper()
 	serverCfg, _, serverRoots := certificateFixture(t, t.TempDir())
 	workloadCfg, certificate, _ := certificateFixture(t, t.TempDir(), "spiffe://claims.example/zone/world-at-ruin/uid-one")
-	reserved, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	address := reserved.Addr().String()
-	if err := reserved.Close(); err != nil {
-		t.Fatal(err)
-	}
 	env := validEnvironment()
 	env["WAR_HANDOFF_CLAIMS_ENABLED"] = "true"
-	env["WAR_HANDOFF_CLAIMS_ADDRESS"] = address
+	env["WAR_HANDOFF_CLAIMS_ADDRESS"] = loopbackAddress(t)
 	env["WAR_HANDOFF_CLAIMS_CERT_FILE"] = serverCfg.allocatorCert
 	env["WAR_HANDOFF_CLAIMS_KEY_FILE"] = serverCfg.allocatorKey
 	env["WAR_HANDOFF_CLAIMS_CA_FILE"] = workloadCfg.allocatorCA
