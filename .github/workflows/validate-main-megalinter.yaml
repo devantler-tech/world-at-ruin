@@ -26,7 +26,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Tolerate sites that refuse or do not answer
-        uses: devantler-tech/.github/.github/actions/tolerate-unavailable-sites@fb2dd18985956c408492ac541e57445ec1edc0fa # v28.22.2
+        uses: devantler-tech/.github/.github/actions/tolerate-unavailable-sites@80621c39a589072599a43d4813b5174a262a1e44 # v28.22.10
       - name: Lint
         uses: oxsecurity/megalinter/flavors/go@f2fe8c1cba37091848df3e524066c8c23ef353ed # v10.2.0
         env:
@@ -42,4 +42,4 @@ jobs:
         if: ${{ !cancelled() }}
         # Only shows the list, so it must not fail a scan that passed.
         continue-on-error: true
-        uses: devantler-tech/.github/.github/actions/show-unchecked-links@fb2dd18985956c408492ac541e57445ec1edc0fa # v28.22.2
+        uses: devantler-tech/.github/.github/actions/show-unchecked-links@80621c39a589072599a43d4813b5174a262a1e44 # v28.22.10

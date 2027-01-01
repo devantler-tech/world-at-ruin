@@ -1156,7 +1156,7 @@ jobs:
       ]
     if: ${{ always() }}
     steps:
-      - uses: devantler-tech/.github/actions/aggregate-job-checks@fb2dd18985956c408492ac541e57445ec1edc0fa # v28.22.2
+      - uses: devantler-tech/.github/actions/aggregate-job-checks@80621c39a589072599a43d4813b5174a262a1e44 # v28.22.10
         with:
           job-results: >-
             ${{ needs.publish-macos.result }}
