@@ -93,6 +93,12 @@ if [ -z "$timeout_command" ]; then
   echo "::error::$phase could not execute: GNU coreutils timeout is required" >&2
   exit 2
 fi
+# Report only the admitted phase and its result, keeping command stdout intact.
+phase_started_at=$SECONDS
+trap '
+  printf "trusted phase: %s (%ss, exit %s)\n" \
+    "$phase" "$((SECONDS - $phase_started_at))" "$?" >&2 || true
+' EXIT
 pid=""
 phase_state="$(mktemp -d "${TMPDIR:-/tmp}/trusted-regression-phase.XXXXXX")"
 verdict_record="$phase_state/verdict"
