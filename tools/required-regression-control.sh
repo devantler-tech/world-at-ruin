@@ -234,19 +234,26 @@ if grep -qE 'SCRIPT ERROR|^ERROR' "${host_logs}/import.log"; then
   exit 1
 fi
 
-# Preserve one import, then give each of two bounded execution slots its own
-# project and writable user state. Sandbox import metadata remains read-only.
-cp -R "$evaluation_root" "$scratch_root/candidate-1"
-slot_roots=("$evaluation_root" "$scratch_root/candidate-1")
-slot_names=("" "")
-trusted_parallel_pids=("" "")
-for slot in 0 1; do
+# Preserve one import, then give each bounded execution slot its own project
+# and writable user state. Sandbox import metadata remains read-only. A scene
+# keeps about one core busy, and the hosted runners have four.
+readonly slot_count=2
+slot_roots=("$evaluation_root")
+slot_names=()
+trusted_parallel_pids=()
+for ((slot = 0; slot < slot_count; slot++)); do
+  if ((slot > 0)); then
+    slot_roots[slot]="$scratch_root/candidate-$slot"
+    cp -R "$evaluation_root" "${slot_roots[slot]}"
+  fi
+  slot_names[slot]=""
+  trusted_parallel_pids[slot]=""
   mkdir -p "$host_logs/state-$slot/data" "$host_logs/state-$slot/cache" "$host_logs/state-$slot/config"
 done
 ran=0
 next=0
 while [ "$ran" -lt "${#trusted_scenes[@]}" ]; do
-  for slot in 0 1; do
+  for ((slot = 0; slot < slot_count; slot++)); do
     pid="${trusted_parallel_pids[$slot]}"
     if [ -n "$pid" ]; then
       if kill -0 "$pid" 2>/dev/null; then continue; fi
