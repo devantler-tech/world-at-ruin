@@ -237,7 +237,7 @@ fi
 # Preserve one import, then give each bounded execution slot its own project
 # and writable user state. Sandbox import metadata remains read-only. A scene
 # keeps about one core busy, and the hosted runners have four.
-readonly slot_count=2
+readonly slot_count=4
 slot_roots=("$evaluation_root")
 slot_names=()
 trusted_parallel_pids=()
