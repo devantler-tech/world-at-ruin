@@ -7,6 +7,18 @@ trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/bin" "$tmp/work/client/tests" "$tmp/work/server/wire" "$tmp/work/.github/workflows" "$tmp/metadata" "$tmp/containers"
 mkdir "$tmp/state"
 export TMPDIR="$tmp/state"
+
+bash "$root/tools/trusted-regression-phase.sh" 'runtime image inspection' \
+  printf '%s\n' 'phase stdout' >"$tmp/timing-ok.out" 2>"$tmp/timing-ok.err"
+[[ $(cat "$tmp/timing-ok.out") == 'phase stdout' ]]
+grep -Eq '^trusted phase: runtime image inspection \([0-9]+s, exit 0\)$' "$tmp/timing-ok.err"
+
+timing_status=0
+bash "$root/tools/trusted-regression-phase.sh" 'ordinary client step' \
+  bash -c 'exit 19' >"$tmp/timing-fail.out" 2>"$tmp/timing-fail.err" || timing_status=$?
+[[ $timing_status == 19 && ! -s "$tmp/timing-fail.out" ]]
+grep -Eq '^trusted phase: ordinary client step \([0-9]+s, exit 19\)$' "$tmp/timing-fail.err"
+
 # A cooperative process handles repeated TERM atomically in its native signal
 # handler. Shell trap dispatch can instead exit by signal before its body runs.
 cat >"$tmp/cooperative.go" <<'GO'
