@@ -21,6 +21,16 @@ before exec without moving the child out of the owned process group.
 | Trusted sandbox client proof job | 75 minutes | Independent checkout, verified engine and the complete sandbox step. |
 | Client validation and required aggregation | 5 minutes | Require both successful, cleaned proofs of the event integration SHA, then aggregate all required dependencies in the same job. |
 
+## Sandbox phase timings
+
+The candidate sandbox CI step writes a timing receipt to stderr after each successful phase.
+The format is `Trusted sandbox phase <label> took <integer>s`, with elapsed time in whole seconds.
+The fixed labels are `runtime-build`, `image-inspection`, `containment-checks` and `scene-suite`.
+
+Use the receipts to see where the sandbox step spends time. An absent receipt leaves that phase
+unconfirmed. Record the required job duration and queue delay separately when evaluating the
+15-minute feedback budget for #1495.
+
 ## Trusted scene concurrency
 
 The reviewed controller imports the candidate once, then executes its complete base-selected scene

@@ -93,13 +93,24 @@ export GODOT_SANDBOX_METADATA="$tmp/import-metadata"
 printf 'source data\n' >"$tmp/frozen-frame.png"
 export GODOT_SANDBOX_FRAME="$tmp/frozen-frame.png"
 cp "$root/client/icon.svg" "$tmp/work/client/icon.svg"
+
+report_phase_time() {
+  printf 'Trusted sandbox phase %s took %ds\n' "$1" "$((SECONDS - $2))" >&2
+}
+
+phase_started=$SECONDS
 WAR_TRUSTED_RUNTIME_INVENTORY="${WAR_TRUSTED_RUNTIME_INVENTORY_PROBE:-0}" trusted_wait bash "$root/tools/build-trusted-regression-runtime.sh" >"$tmp/image"
+report_phase_time runtime-build "$phase_started"
 image="$(cat "$tmp/image")"
+phase_started=$SECONDS
 trusted_wait bash "$root/tools/trusted-regression-phase.sh" 'runtime image inspection' \
   bash "$root/tools/probe-trusted-runtime-package-refusal.sh" "$image" "$tmp"
 if [ "${WAR_TRUSTED_RUNTIME_FOOTPRINT:-}" = 1 ]; then
   trusted_wait bash "$root/tools/trusted-regression-phase.sh" 'runtime image inspection' "$tmp/runtime-footprint" "$image"
 fi
+report_phase_time image-inspection "$phase_started"
+
+phase_started=$SECONDS
 cd "$tmp/work"
 # Require a concrete refusal from one real containment control.
 # Display private probe captures and fail without accepting incomplete containment evidence.
@@ -150,9 +161,11 @@ grep -Fq 'sandbox execution timed out' "$tmp/held.log"
 if [ "$status" -eq 2 ]; then grep -Fq 'private state retained' "$tmp/held.log"; fi
 test -z "$(ls -A "$GODOT_SANDBOX_CONTAINERS")"
 echo 'TEST PASS -- held real engine times out and owned container absence is verified'
+report_phase_time containment-checks "$phase_started"
 
 # Exercise the production controller and every real scene under that same boundary.
 # This candidate-controlled CI trial is evidence, not the base-owned required verdict.
+phase_started=$SECONDS
 trusted_data="$root"
 # Hosted evaluation keeps actual historical data distinct from workflow control.
 if [ -n "${GITHUB_EVENT_PATH:-}" ]; then
@@ -173,3 +186,4 @@ fi
 # shellcheck source=tools/sandbox-regression-context.sh
 source "$root/tools/sandbox-regression-context.sh"
 trusted_wait run_sandboxed_regression_context "$trusted_data" "$root" "$image"
+report_phase_time scene-suite "$phase_started"
