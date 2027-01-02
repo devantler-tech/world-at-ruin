@@ -61,6 +61,7 @@ func _ready() -> void:
 	_test_region_context(field)
 	_test_candidate_bound(field, field_script)
 	_test_polygons(field, field_script)
+	_test_clip_leaves_inner_polygon(field_script)
 	_report()
 
 
@@ -334,6 +335,27 @@ func _test_polygons(field: RefCounted, field_script: Script) -> void:
 				_fail("polygon %s edge %d enters shader cell %s at %s"
 					% [identity, index, sample.get(&"id"), inside_probe])
 				return
+
+
+## A clip that removes nothing hands the polygon back as it was. It must still weld
+## two corners that are closer than the weld distance, also across the last and
+## first corner, and it must still cut when one corner lies outside.
+func _test_clip_leaves_inner_polygon(field_script: Script) -> void:
+	var square := PackedVector2Array([
+		Vector2(0.0, 0.0), Vector2(1.0, 0.0), Vector2(1.0, 1.0), Vector2(0.0, 1.0)])
+	var beyond := Vector2(2.0, 0.0)
+	var out := Vector2(1.0, 0.0)
+	if field_script.call("clip_half_plane", square, beyond, out, EPS, 0.01) != square:
+		_fail("a clip that removes nothing changed the polygon")
+	for near: Vector2 in [Vector2(0.001, 1.0), Vector2(0.0, 0.001)]:
+		var doubled := square.duplicate()
+		doubled.append(near)
+		var welded := field_script.call("clip_half_plane", doubled, beyond, out, EPS, 0.01) as PackedVector2Array
+		if welded != square:
+			_fail("a clip that removes nothing kept two corners closer than the weld distance: %s" % [welded])
+	var halved := field_script.call("clip_half_plane", square, Vector2(0.5, 0.0), out, EPS, 0.01) as PackedVector2Array
+	if not is_equal_approx(absf(_signed_area(halved)), 0.5):
+		_fail("a clip through the middle left %s" % [halved])
 
 
 func _signed_area(polygon: PackedVector2Array) -> float:

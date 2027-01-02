@@ -1,0 +1,9 @@
+{
+  "version": "next",
+  "date": "2027-01-02",
+  "title": "A shorter wait before you wake",
+  "notes": [
+    "The game builds its world about a quarter faster when it starts. In our measurement it went from 8.3 to 6.3 seconds.",
+    "The world itself is the same: every stone, cave wall and step is where it was."
+  ]
+}
