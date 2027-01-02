@@ -24,8 +24,8 @@ before exec without moving the child out of the owned process group.
 ## Trusted scene concurrency
 
 The reviewed controller imports the candidate once, then executes its complete base-selected scene
-inventory through at most two slots. Each slot has its own copied project and private data, cache
-and configuration directories; scene logs have distinct names. It invokes the same trusted verdict
+inventory through at most four slots, one for each core of a hosted runner. Each slot has its own
+copied project and private data, cache and configuration directories; scene logs have distinct names. It invokes the same trusted verdict
 runner once per selected scene and counts only successful joined executions. It does not reuse a
 cached verdict, change a fixture, or lower the required scene set. Captured runner output is replayed
 one completed log at a time, so parallel candidate output cannot interleave workflow-command fences.
@@ -39,9 +39,9 @@ execution bounds, not evidence that complete feedback has already met 15 minutes
 timings and queue observations remain part of #1495.
 
 Run the required-controller, sandbox-wrapper, lifecycle and deadline `.test.sh` suites after changing
-this boundary. Their controls cover overlapping scenes with distinct writable state, a three-scene
-complete union capped at two active scenes, sibling cancellation, cleanup refusal, unknown joins and
-preservation of an independently owned container.
+this boundary. Their controls cover overlapping scenes with distinct writable state, a six-scene
+complete union that fills four slots and never more, sibling cancellation, cleanup refusal, unknown
+joins and preservation of an independently owned container.
 
 ## Phase and completion ownership
 

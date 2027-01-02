@@ -75,12 +75,23 @@ if [[ -n ${REQUIRED_REGRESSION_PARALLEL_PROBE:-} ]]; then
   [[ -n ${XDG_DATA_HOME:-} && $XDG_DATA_HOME == /* ]] || exit 88
   mkdir -p "$probe/active"
   mkdir "$probe/active/$name"
-  if [[ $(find "$probe/active" -mindepth 1 -maxdepth 1 -type d | wc -l) -gt 2 ]]; then
-    echo 'trusted scene concurrency exceeded two' >&2
+  if [[ $(find "$probe/active" -mindepth 1 -maxdepth 1 -type d | wc -l) -gt 4 ]]; then
+    echo 'trusted scene concurrency exceeded four' >&2
     exit 87
   fi
   printf '%s\n%s\n' "$PWD" "$XDG_DATA_HOME" >"$probe/$name.identity"
   touch "$probe/$name.ready"
+  # The bound is worth nothing unless the slots are really used.
+  if [[ -n ${REQUIRED_REGRESSION_FULL_PROBE:-} ]]; then
+    for ((i = 0; i < 100; i++)); do
+      [[ $(find "$probe" -maxdepth 1 -name '*.ready' | wc -l) -ge 4 ]] && break
+      sleep 0.05
+    done
+    [[ $(find "$probe" -maxdepth 1 -name '*.ready' | wc -l) -ge 4 ]] || {
+      echo 'trusted scene workers left slots empty' >&2
+      exit 88
+    }
+  fi
   for ((i=0;i<40;i++)); do
     [[ -f $probe/alpha_test.ready && -f $probe/beta_test.ready ]] && break
     sleep 0.05
@@ -215,17 +226,20 @@ else
     [[ $(sort "$run_log") == "$expected_runs" ]] || fail 'parallel execution changed exact trusted coverage'
   fi
 
-  printf '%s\n' 'trusted gamma harness' >"$trusted/client/tests/gamma_test.tscn"
-  mkdir "$tmp_dir/three-scene-probe"
+  extra_scenes=(delta epsilon gamma zeta)
+  for scene in "${extra_scenes[@]}"; do
+    printf 'trusted %s harness\n' "$scene" >"$trusted/client/tests/${scene}_test.tscn"
+  done
+  mkdir "$tmp_dir/six-scene-probe"
   : >"$run_log"
   if ! PATH="$bin_dir:$PATH" REQUIRED_REGRESSION_RUN_LOG="$run_log" \
-    REQUIRED_REGRESSION_PARALLEL_PROBE="$tmp_dir/three-scene-probe" \
+    REQUIRED_REGRESSION_PARALLEL_PROBE="$tmp_dir/six-scene-probe" REQUIRED_REGRESSION_FULL_PROBE=1 \
     /bin/bash "$control" "$trusted" "$candidate" >"$control_output" 2>&1; then
-    fail "trusted concurrency was not bounded at two: $(<"$control_output")"
-  elif [[ $(sort "$run_log") != $'alpha_test\nbeta_test\ngamma_test' ]]; then
-    fail 'three-scene execution omitted or replayed a trusted scene'
+    fail "trusted concurrency did not use exactly four slots: $(<"$control_output")"
+  elif [[ $(sort "$run_log") != $'alpha_test\nbeta_test\ndelta_test\nepsilon_test\ngamma_test\nzeta_test' ]]; then
+    fail 'six-scene execution omitted or replayed a trusted scene'
   fi
-  rm "$trusted/client/tests/gamma_test.tscn"
+  for scene in "${extra_scenes[@]}"; do rm "$trusted/client/tests/${scene}_test.tscn"; done
 
   for cleanup_verdict in 130 2; do
     probe="$tmp_dir/cancel-$cleanup_verdict"
