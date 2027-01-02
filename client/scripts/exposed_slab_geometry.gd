@@ -385,21 +385,21 @@ static func _emit_slab(surface: SlabSurface, polygon: PackedVector2Array, thickn
 	# it — a top corner, the lip's top and the lip's buried edge — so it is
 	# resolved once per footprint rather than once per emitted vertex.
 	var colors := {}
-	var ups := {}
 	var count := 0
 	for piece in split_by_terrain_grid(polygon, half, step):
-		var lifted := PackedVector3Array()
-		lifted.resize(piece.size())
+		surface.begin_face(piece.size())
 		for index in piece.size():
 			var p := piece[index]
-			lifted[index] = Vector3(p.x, float(height.call(p.x, p.y)) + thickness, p.y)
-			ups[Vector2(p.x, p.y)] = normal.call(p.x, p.y)
+			if not colors.has(p):
+				colors[p] = color.call(p.x, p.y)
+			surface.set_corner(index, Vector3(p.x, float(height.call(p.x, p.y)) + thickness, p.y),
+				normal.call(p.x, p.y), colors[p])
 		for index in range(1, piece.size() - 1):
 			var fan_area := absf(
 				(piece[index] - piece[0]).cross(piece[index + 1] - piece[0])) * 0.5
 			if fan_area < MIN_TRIANGLE_AREA:
 				continue
-			_add_triangle(surface, lifted[0], lifted[index], lifted[index + 1], Vector3.UP, color, colors, ups)
+			surface.add_triangle(0, index, index + 1, Vector3.UP)
 			count += 1
 	for index in polygon.size():
 		if not flush.is_empty() and flush[index] != 0:
@@ -419,6 +419,7 @@ static func _emit_slab(surface: SlabSurface, polygon: PackedVector2Array, thickn
 		if outward.dot((a + b) * 0.5 - slab_centre) < 0.0:
 			outward = -outward
 		var side_normal := Vector3(outward.x, 0.0, outward.y)
+		var flat := side_normal.normalized()
 		var ts := edge_crossings(a, b, half, step)
 		for k in range(ts.size() - 1):
 			var p := a.lerp(b, ts[k])
@@ -427,40 +428,30 @@ static func _emit_slab(surface: SlabSurface, polygon: PackedVector2Array, thickn
 				continue
 			var hp := float(height.call(p.x, p.y))
 			var hq := float(height.call(q.x, q.y))
-			var top_p := Vector3(p.x, hp + thickness, p.y)
-			var top_q := Vector3(q.x, hq + thickness, q.y)
-			var bottom_p := Vector3(p.x, hp - SKIRT, p.y)
-			var bottom_q := Vector3(q.x, hq - SKIRT, q.y)
-			# Two triangles facing `side_normal`; `_add_triangle` orients the
+			if not colors.has(p):
+				colors[p] = color.call(p.x, p.y)
+			if not colors.has(q):
+				colors[q] = color.call(q.x, q.y)
+			surface.begin_face(4)
+			surface.set_corner(0, Vector3(p.x, hp - SKIRT, p.y), flat, colors[p])
+			surface.set_corner(1, Vector3(q.x, hq - SKIRT, q.y), flat, colors[q])
+			surface.set_corner(2, Vector3(q.x, hq + thickness, q.y), flat, colors[q])
+			surface.set_corner(3, Vector3(p.x, hp + thickness, p.y), flat, colors[p])
+			# Two triangles facing `side_normal`; `add_triangle` orients the
 			# winding, so the edge direction need not be known here.
-			_add_triangle(surface, bottom_p, bottom_q, top_q, side_normal, color, colors)
-			_add_triangle(surface, bottom_p, top_q, top_p, side_normal, color, colors)
+			surface.add_triangle(0, 1, 2, side_normal)
+			surface.add_triangle(0, 2, 3, side_normal)
 			count += 2
 	return count
-
-
-## Emit a triangle so its front face points along `facing`. Godot front faces
-## wind CLOCKWISE, so a triangle whose right-hand normal (b - a) × (c - a)
-## already agrees with `facing` goes out as a, c, b — the same convention
-## `WorldGen._add_tri` uses for the terrain this sits on — and one that
-## disagrees goes out as a, b, c. Either way the face points where asked.
-## `normals` holds the light direction per footprint; without it the face is flat.
-static func _add_triangle(surface: SlabSurface, a: Vector3, b: Vector3, c: Vector3,
-		facing: Vector3, color: Callable, colors: Dictionary, normals := {}) -> void:
-	var order := [a, c, b]
-	if (b - a).cross(c - a).dot(facing) < 0.0:
-		order = [a, b, c]
-	var flat := facing.normalized()
-	for v: Vector3 in order:
-		var footprint := Vector2(v.x, v.z)
-		if not colors.has(footprint):
-			colors[footprint] = color.call(v.x, v.z)
-		surface.add(v, flat if normals.is_empty() else normals[footprint], colors[footprint])
 
 
 ## Index while emitting. Keeping a full SurfaceTool vertex for every
 ## triangle corner until the final index pass was the peak allocation.
 ## A top and its lip share positions, but have different normals.
+##
+## Emission is one flat face at a time: name its corners once, then its triangles.
+## Neighbouring triangles of a face share most corners, so each corner is looked
+## up in the mesh the first time a triangle uses it, and never again.
 class SlabSurface:
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
@@ -468,21 +459,60 @@ class SlabSurface:
 	var indices := PackedInt32Array()
 	var _head: Dictionary[Vector3, int] = {}
 	var _previous := PackedInt32Array()
+	var _corner_points := PackedVector3Array()
+	var _corner_normals := PackedVector3Array()
+	var _corner_colors := PackedColorArray()
+	# Each corner's place in `vertices`, or -1 while no triangle has used it.
+	var _corner_indices := PackedInt32Array()
 
-	func add(point: Vector3, normal: Vector3, color: Color) -> void:
+	func begin_face(corner_count: int) -> void:
+		_corner_points.resize(corner_count)
+		_corner_normals.resize(corner_count)
+		_corner_colors.resize(corner_count)
+		_corner_indices.resize(corner_count)
+		_corner_indices.fill(-1)
+
+	func set_corner(corner: int, point: Vector3, normal: Vector3, color: Color) -> void:
+		_corner_points[corner] = point
+		_corner_normals[corner] = normal
+		_corner_colors[corner] = color
+
+	## Emit a triangle so its front face points along `facing`. Godot front faces
+	## wind CLOCKWISE, so a triangle whose right-hand normal (b - a) × (c - a)
+	## already agrees with `facing` goes out as a, c, b — the same convention
+	## `WorldGen._add_tri` uses for the terrain this sits on — and one that
+	## disagrees goes out as a, b, c. Either way the face points where asked.
+	func add_triangle(a: int, b: int, c: int, facing: Vector3) -> void:
+		var origin := _corner_points[a]
+		_use(a)
+		if (_corner_points[b] - origin).cross(_corner_points[c] - origin).dot(facing) < 0.0:
+			_use(b)
+			_use(c)
+		else:
+			_use(c)
+			_use(b)
+
+	func _use(corner: int) -> void:
+		var index := _corner_indices[corner]
+		if index < 0:
+			index = _vertex(_corner_points[corner], _corner_normals[corner], _corner_colors[corner])
+			_corner_indices[corner] = index
+		indices.append(index)
+
+	func _vertex(point: Vector3, normal: Vector3, color: Color) -> int:
 		var head: int = _head.get(point, -1)
 		var index := head
 		while index >= 0:
 			if normals[index] == normal and colors[index] == color:
-				indices.append(index)
-				return
+				return index
 			index = _previous[index]
-		_head[point] = vertices.size()
+		index = vertices.size()
+		_head[point] = index
 		_previous.append(head)
-		indices.append(vertices.size())
 		vertices.append(point)
 		normals.append(normal)
 		colors.append(color)
+		return index
 
 	func commit() -> ArrayMesh:
 		_head.clear()

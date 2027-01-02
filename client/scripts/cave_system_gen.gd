@@ -207,12 +207,75 @@ static func layout(p_seed: int) -> Dictionary:
 		"mouth": mouth,
 		"rooms": rooms,
 		"tunnels": tunnels,
+		"massif": Massif.new(rooms, tunnels),
 		"path": path,
 		"floors": floors,
 		# The wanderer wakes at the back of the main chamber, facing out.
 		"spawn": rooms[2]["center"] + Vector3(-1.5, 0, 0.8),
 		"spawn_floor": rooms[2]["floor"],
 	}
+
+
+## The rooms and tunnels of one layout, unpacked once. A cave asks for its two
+## fields about a hundred thousand times, and reading every room and tunnel out of
+## its Dictionary each time was most of the cost of building one.
+class Massif:
+	## The two signed fields at the last measured point. `hull` < 0 inside the grown
+	## rock shell; `caves` < 0 inside a carved room or tunnel. Both stay 64-bit: a
+	## Vector2 would truncate them and move every vertex the goldens pin.
+	var hull := 0.0
+	var caves := 0.0
+
+	var _centers := PackedVector3Array()
+	var _radii := PackedFloat64Array()
+	var _floors := PackedFloat64Array()
+	var _starts := PackedVector3Array()
+	var _spans := PackedVector3Array()
+	var _tunnel_radii := PackedFloat64Array()
+	var _start_floors := PackedFloat64Array()
+	var _end_floors := PackedFloat64Array()
+	var _bores := PackedByteArray()
+
+	func _init(rooms: Array, tunnels: Array) -> void:
+		for room: Dictionary in rooms:
+			_centers.append(room["center"])
+			_radii.append(room["r"])
+			_floors.append(room["floor"])
+		for t: Dictionary in tunnels:
+			_starts.append(t["a"])
+			_spans.append(t["b"] - t["a"])
+			_tunnel_radii.append(t["r"])
+			_start_floors.append(t["floor_a"])
+			_end_floors.append(t["floor_b"])
+			_bores.append(1 if t.get("bore", false) else 0)
+
+	func measure(p: Vector3) -> void:
+		const HULL_K := SMIN_K * 1.6
+		var void_at := 1.0e6
+		var hull_at := 1.0e6
+		for i in _centers.size():
+			var to_c := p.distance_to(_centers[i])
+			var s := maxf(to_c - _radii[i], _floors[i] - p.y)  # Solid below this room's floor.
+			var h := clampf(0.5 + 0.5 * (s - void_at) / SMIN_K, 0.0, 1.0)
+			void_at = lerpf(s, void_at, h) - SMIN_K * h * (1.0 - h)
+			var shell := to_c - (_radii[i] + HULL_ROCK)
+			h = clampf(0.5 + 0.5 * (shell - hull_at) / HULL_K, 0.0, 1.0)
+			hull_at = lerpf(shell, hull_at, h) - HULL_K * h * (1.0 - h)
+		for i in _starts.size():
+			var a := _starts[i]
+			var ab := _spans[i]
+			var u := clampf((p - a).dot(ab) / ab.length_squared(), 0.0, 1.0)
+			var to_seg := p.distance_to(a + ab * u)
+			var s := maxf(to_seg - _tunnel_radii[i],
+				lerpf(_start_floors[i], _end_floors[i], u) - p.y)
+			var h := clampf(0.5 + 0.5 * (s - void_at) / SMIN_K, 0.0, 1.0)
+			void_at = lerpf(s, void_at, h) - SMIN_K * h * (1.0 - h)
+			if _bores[i] == 0:
+				var shell := to_seg - (_tunnel_radii[i] + HULL_ROCK)
+				h = clampf(0.5 + 0.5 * (shell - hull_at) / HULL_K, 0.0, 1.0)
+				hull_at = lerpf(shell, hull_at, h) - HULL_K * h * (1.0 - h)
+		hull = hull_at
+		caves = void_at
 
 
 ## Signed density at a local point: negative = void (cave interior, or the
@@ -224,41 +287,13 @@ static func layout(p_seed: int) -> Dictionary:
 ## meet at a buried skirt (a heightfield cannot have holes; the massif IS
 ## the above-ground rock).
 static func density(p: Vector3, lay: Dictionary, noise: FastNoiseLite) -> float:
-	var parts := _field_parts(p, lay)
+	var massif: Massif = lay["massif"]
+	massif.measure(p)
 	# Rock = inside the hull and not inside a cave; undulate the walls at low
 	# frequency only — high-frequency displacement is exactly the
 	# crumpled-foil look this rewrite retires.
-	var d := minf(-(parts[0] as float), parts[1] as float)
+	var d := minf(-massif.hull, massif.caves)
 	return d + noise.get_noise_3dv(p * 2.2) * WALL_NOISE
-
-
-## The two signed fields the massif is composed from, before wall noise:
-## `[hull, caves]`. `hull` < 0 inside the grown rock shell; `caves` < 0 inside
-## a carved room/tunnel void. Split from `density` so the mesher's shading can
-## ask WHICH void a surface point faces (open sky vs cave interior) with the
-## same arithmetic that shaped the rock. Returned as an untyped Array on
-## purpose: a Vector2 would truncate both fields to 32-bit floats and move
-## every vertex the goldens pin.
-static func _field_parts(p: Vector3, lay: Dictionary) -> Array:
-	var caves := 1.0e6
-	var hull := 1.0e6
-	for room: Dictionary in lay["rooms"]:
-		var to_c: float = p.distance_to(room["center"])
-		var s: float = to_c - room["r"]
-		s = maxf(s, room["floor"] - p.y)  # Solid below this room's floor.
-		caves = _smin(caves, s, SMIN_K)
-		hull = _smin(hull, to_c - (room["r"] + HULL_ROCK), SMIN_K * 1.6)
-	for t: Dictionary in lay["tunnels"]:
-		var a: Vector3 = t["a"]
-		var ab: Vector3 = t["b"] - a
-		var u := clampf((p - a).dot(ab) / ab.length_squared(), 0.0, 1.0)
-		var to_seg: float = p.distance_to(a + ab * u)
-		var s: float = to_seg - t["r"]
-		s = maxf(s, lerpf(t["floor_a"], t["floor_b"], u) - p.y)
-		caves = _smin(caves, s, SMIN_K)
-		if not t.get("bore", false):
-			hull = _smin(hull, to_seg - ((t["r"] as float) + HULL_ROCK), SMIN_K * 1.6)
-	return [hull, caves]
 
 
 ## How exposed to open sky a surface point is: 1.0 on the massif's outer hull,
@@ -269,13 +304,9 @@ static func _field_parts(p: Vector3, lay: Dictionary) -> Array:
 ## `hull` is that far negative. Wall noise shifts WHERE the surface lies, not
 ## which field claims it, so the classification is stable under undulation.
 static func exposure(p: Vector3, lay: Dictionary) -> float:
-	var parts := _field_parts(p, lay)
-	return smoothstep(-1.5, 1.5, (parts[0] as float) + (parts[1] as float))
-
-
-static func _smin(a: float, b: float, k: float) -> float:
-	var h := clampf(0.5 + 0.5 * (b - a) / k, 0.0, 1.0)
-	return lerpf(b, a, h) - k * h * (1.0 - h)
+	var massif: Massif = lay["massif"]
+	massif.measure(p)
+	return smoothstep(-1.5, 1.5, massif.hull + massif.caves)
 
 
 ## The wall-undulation noise for a seed. ONE definition, shared by the mesher
@@ -374,18 +405,28 @@ static func build_geometry(p_seed: int, terrain_h: Callable = Callable(),
 	var cx := nx - 1
 	var cy := ny - 1
 	var cz := nz - 1
+	# Most cells lie wholly in rock or wholly in the open. Count each cell's open
+	# corners from one byte per corner, and read the field only where it changes sign.
+	var open := PackedByteArray()
+	open.resize(field.size())
+	for i in field.size():
+		if field[i] < 0.0:
+			open[i] = 1
 	for ix in cx:
 		for iy in cy:
+			var row := (ix * ny + iy) * nz
+			var side := row + ny * nz
+			var near := open[row] + open[side] + open[row + nz] + open[side + nz]
 			for iz in cz:
-				var corners: Array[float] = []
-				var inside := 0
-				for c in 8:
-					var v: float = field[((ix + (c & 1)) * ny + (iy + ((c >> 1) & 1))) * nz + (iz + ((c >> 2) & 1))]
-					corners.append(v)
-					if v < 0.0:
-						inside += 1
+				var at := row + iz + 1
+				var far := open[at] + open[at + ny * nz] + open[at + nz] + open[at + ny * nz + nz]
+				var inside := near + far
+				near = far
 				if inside == 0 or inside == 8:
 					continue
+				var corners: Array[float] = []
+				for c in 8:
+					corners.append(field[((ix + (c & 1)) * ny + (iy + ((c >> 1) & 1))) * nz + (iz + ((c >> 2) & 1))])
 				var sum := Vector3.ZERO
 				var count := 0
 				for e: Array in _CELL_EDGES:

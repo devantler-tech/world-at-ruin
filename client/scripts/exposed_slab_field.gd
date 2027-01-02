@@ -42,6 +42,11 @@ const CLIP_EPSILON := 0.0000001
 ## `polygon_for`, and once by `site_for`, so a 36,100-cell world would otherwise
 ## recompute each of its two hashes some sixteen times over.
 var _centres := {}
+## The four corner values of each noise cell. One cell of the broad drift spans
+## many slabs, and its hashes were most of the cost of raised stone. A hash is a
+## 24-bit fraction, so binary32 holds it exactly.
+var _noise_corners: Dictionary[Vector3i, Vector4] = {}
+const NO_CORNERS := Vector4(-1.0, -1.0, -1.0, -1.0)
 
 
 ## Resolve the field at one world-space XZ point. `region_context.rock_mix`
@@ -115,12 +120,19 @@ func polygon_for(identity: Vector3i) -> PackedVector2Array:
 		own_centre + Vector2(CLIP_RADIUS, CLIP_RADIUS),
 		own_centre + Vector2(-CLIP_RADIUS, CLIP_RADIUS),
 	])
+	var reach := 2.0 * CLIP_RADIUS * CLIP_RADIUS
 	for j in range(-2, 3):
 		for i in range(-2, 3):
 			if i == 0 and j == 0:
 				continue
-			polygon = _clip_to_bisector(
-				polygon, own_centre, _centre(id + Vector2i(i, j)))
+			var other_centre := _centre(id + Vector2i(i, j))
+			# A neighbour whose bisector lies beyond the farthest corner cuts nothing.
+			if own_centre.distance_squared_to(other_centre) > 4.0 * reach:
+				continue
+			polygon = _clip_to_bisector(polygon, own_centre, other_centre)
+			reach = 0.0
+			for corner in polygon:
+				reach = maxf(reach, own_centre.distance_squared_to(corner))
 	var world_polygon := PackedVector2Array()
 	world_polygon.resize(polygon.size())
 	for index in polygon.size():
@@ -198,6 +210,8 @@ func _plate_id(uv: Vector2) -> Vector2i:
 ## coarser weld, and neither carries a second copy of the algorithm.
 static func clip_half_plane(polygon: PackedVector2Array, point: Vector2, outside: Vector2,
 		inside_epsilon: float, weld: float) -> PackedVector2Array:
+	if _keeps_every_corner(polygon, point, outside, inside_epsilon, weld):
+		return polygon
 	var clipped := PackedVector2Array()
 	if polygon.is_empty():
 		return clipped
@@ -221,6 +235,23 @@ static func clip_half_plane(polygon: PackedVector2Array, point: Vector2, outside
 			and clipped[0].distance_squared_to(clipped[clipped.size() - 1]) <= weld * weld:
 		clipped.remove_at(clipped.size() - 1)
 	return clipped
+
+
+## True when one clip would hand back the same polygon: every corner is inside and
+## no two neighbours would weld into one point. Most clips end here, and the full
+## pass then only copies the corners one by one.
+static func _keeps_every_corner(polygon: PackedVector2Array, point: Vector2, outside: Vector2,
+		inside_epsilon: float, weld: float) -> bool:
+	if polygon.is_empty():
+		return false
+	var previous := polygon[polygon.size() - 1]
+	var reach := weld * weld
+	for current in polygon:
+		if (current - point).dot(outside) > inside_epsilon \
+				or current.distance_squared_to(previous) <= reach:
+			return false
+		previous = current
+	return true
 
 
 func _clip_to_bisector(
@@ -298,11 +329,18 @@ func _cell_noise(p: Vector2, salt: int) -> float:
 	var cell := p.floor()
 	var fraction := p - cell
 	var blend := fraction * fraction * (Vector2.ONE * 3.0 - fraction * 2.0)
-	var id := Vector2i(cell)
-	return _lerp_f32(
-		_lerp_f32(cell_hash(id, salt), cell_hash(id + Vector2i(1, 0), salt), blend.x),
-		_lerp_f32(cell_hash(id + Vector2i(0, 1), salt), cell_hash(id + Vector2i(1, 1), salt),
-			blend.x), blend.y)
+	var id := Vector3i(int(cell.x), int(cell.y), salt)
+	var corners: Vector4 = _noise_corners.get(id, NO_CORNERS)
+	if corners == NO_CORNERS:
+		var at := Vector2i(id.x, id.y)
+		corners = Vector4(cell_hash(at, salt), cell_hash(at + Vector2i(1, 0), salt),
+			cell_hash(at + Vector2i(0, 1), salt), cell_hash(at + Vector2i(1, 1), salt))
+		_noise_corners[id] = corners
+	# Both rows at once. Each vector operation rounds to binary32 by itself, as
+	# the shader does, so this equals two calls of _lerp_f32.
+	var near := Vector2(corners.x, corners.z)
+	var rows := near + (Vector2(corners.y, corners.w) - near) * blend.x
+	return _lerp_f32(rows.x, rows.y, blend.y)
 
 
 ## One cell's random number in [0, 1) — the shader's `terrain_cell_hash`: 32-bit
